@@ -1,22 +1,43 @@
 import type { Metadata } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
 import "./globals.css";
-import { Sidebar } from "@/components/Sidebar";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "@/components/theme-provider";
+import { intlLocale } from "@/i18n/config";
 
 export const metadata: Metadata = {
-  title: "Viral Video Studio — Local AI Production Suite",
-  description: "Next-gen AI short-form video editor powered by local Intel Quick Sync acceleration",
+  title: "SupoClip Studio - Viral Video Engine",
+  description: "Local-first AI viral video clipping and timeline studio",
+  icons: {
+    icon: "/icon.png",
+  },
 };
 
-export default function RootLayout({
+/**
+ * Root Application Layout
+ * Provides Theme, i18n, and Tooltip context for the local studio.
+ */
+export default async function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
+  const locale = await getLocale();
+  const messages = await getMessages();
+
   return (
-    <html lang="en" className="dark h-full bg-[#0a0a0c]">
-      <body className="h-full flex overflow-hidden text-gray-100 antialiased">
-        <Sidebar />
-        <div className="flex-1 flex flex-col overflow-hidden">{children}</div>
+    <html lang={intlLocale(locale)} suppressHydrationWarning>
+      <body className="antialiased min-h-screen bg-background text-foreground font-sans">
+        <ThemeProvider>
+          <NextIntlClientProvider locale={locale} messages={messages}>
+            <TooltipProvider>
+              {children}
+              <Toaster />
+            </TooltipProvider>
+          </NextIntlClientProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
