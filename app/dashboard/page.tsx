@@ -38,7 +38,7 @@ export default function DashboardPage() {
               <span className="text-lg">👋</span>
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
-              Paste long-form videos to extract high-retention 9:16 viral shorts.
+              Turn your long videos into viral, ready-to-post vertical shorts in one click.
             </p>
           </div>
         </div>

@@ -52,9 +52,9 @@ export default function TemplatesPage() {
               <Layers className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-xl font-black text-white">Brand Subtitle Templates</h2>
+              <h2 className="text-xl font-black text-white">Subtitle Styles</h2>
               <p className="text-gray-400 mt-0.5">
-                Hover any card for live video preview with animated word pill subtitles.
+                Hover any card below to see how subtitles pop up on a real video.
               </p>
             </div>
           </div>
@@ -65,10 +65,10 @@ export default function TemplatesPage() {
           <div className="flex items-center justify-between border-b border-white/5 pb-3">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-emerald-400" />
-              <span className="font-bold text-sm text-white">Live ASS Subtitle Render Stage</span>
+              <span className="font-bold text-sm text-white">Live Subtitle Preview</span>
             </div>
             <div className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">
-              60 FPS SIMULATION
+              LIVE PREVIEW
             </div>
           </div>
 

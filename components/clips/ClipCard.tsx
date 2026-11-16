@@ -43,10 +43,10 @@ export function ClipCard({ clip, rank }: { clip: ClipItem; rank: number }) {
     payoff_score: 89,
     pacing_wpm: 162,
     why_viral: [
-      "Curiosity Hook: Opening 3.5s triggers immediate stop-rate and viewer hook on TikTok/Shorts.",
-      "Vocal Cadence: 162 WPM sustains intense auditory momentum without viewer fatigue.",
-      "Emotional Payoff: Complete climax resolution prevents sudden drops.",
-      "Retention Anchor: 9:16 vertical layout with active word pill subtitles.",
+      "Catches Attention Fast: The opening 3 seconds hook viewers before they scroll.",
+      "Energetic Voice: 162 words per minute keeps listeners excited and engaged.",
+      "Satisfying Ending: Finishes the story cleanly so viewers feel satisfied.",
+      "Mobile-Ready Captions: Eye-catching subtitles keep viewers watching even on mute.",
     ],
   };
 
@@ -158,21 +158,21 @@ export function ClipCard({ clip, rank }: { clip: ClipItem; rank: number }) {
             <div className="space-y-3.5 p-4 rounded-xl bg-dark-900/60 border border-white/5">
               <div className="grid grid-cols-3 gap-3">
                 <div className="p-3 rounded-lg bg-dark-800/80 border border-white/5">
-                  <div className="text-[10px] text-gray-400 font-mono">Hook Velocity</div>
+                  <div className="text-[10px] text-gray-400 font-mono">Opening Hook</div>
                   <div className="text-sm font-black text-emerald-400 mt-0.5">{rationale.hook_score}/100</div>
                 </div>
                 <div className="p-3 rounded-lg bg-dark-800/80 border border-white/5">
-                  <div className="text-[10px] text-gray-400 font-mono">Vocal Pacing</div>
+                  <div className="text-[10px] text-gray-400 font-mono">Speaking Speed</div>
                   <div className="text-sm font-black text-cyan-400 mt-0.5">{rationale.pacing_wpm} WPM</div>
                 </div>
                 <div className="p-3 rounded-lg bg-dark-800/80 border border-white/5">
-                  <div className="text-[10px] text-gray-400 font-mono">Payoff Climax</div>
+                  <div className="text-[10px] text-gray-400 font-mono">Ending Impact</div>
                   <div className="text-sm font-black text-amber-400 mt-0.5">{rationale.payoff_score}/100</div>
                 </div>
               </div>
 
               <div className="space-y-2 pt-1">
-                <div className="text-xs font-bold text-gray-300">Audience Retention Breakdown:</div>
+                <div className="text-xs font-bold text-gray-300">Why viewers love this clip:</div>
                 <ul className="space-y-1.5 text-xs text-gray-400 leading-relaxed">
                   {rationale.why_viral.map((reason, i) => (
                     <li key={i} className="flex items-start gap-2">
@@ -210,7 +210,7 @@ export function ClipCard({ clip, rank }: { clip: ClipItem; rank: number }) {
               className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs flex items-center gap-2 transition shadow-md shadow-emerald-500/20"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Edit in Studio Timeline</span>
+              <span>Open Video Editor</span>
             </Link>
 
             <a
@@ -218,7 +218,7 @@ export function ClipCard({ clip, rank }: { clip: ClipItem; rank: number }) {
               download={clip.filename}
               className="px-3 py-2 rounded-xl bg-dark-800 hover:bg-dark-700 text-gray-300 text-xs font-bold flex items-center gap-1.5 border border-white/10 transition"
             >
-              <span>Download 9:16</span>
+              <span>Download Clip</span>
             </a>
           </div>
         </div>

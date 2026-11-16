@@ -25,9 +25,9 @@ export function EditorHeader({
         </Link>
 
         <div className="flex items-center gap-2">
-          <span className="font-black text-sm tracking-tight text-white uppercase">SIMPLE TOOL</span>
+          <span className="font-black text-sm tracking-tight text-white uppercase">VIDEO STUDIO</span>
           <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono font-bold">
-            PRO NLE
+            EASY EDITOR
           </span>
         </div>
       </div>
@@ -63,7 +63,7 @@ export function EditorHeader({
           className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-emerald-500/20 transition disabled:opacity-50"
         >
           <Bolt className="w-3.5 h-3.5 fill-black" />
-          <span>{isExporting ? "Compiling QSV..." : "EXPORT"}</span>
+          <span>{isExporting ? "Saving Video..." : "EXPORT VIDEO"}</span>
         </button>
 
         <button className="p-2 rounded-xl bg-dark-800 text-gray-400 hover:text-white border border-white/5" title="Media Library">

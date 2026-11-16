@@ -57,7 +57,7 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
 
     setErrorMsg(null);
     setIsSubmitting(true);
-    setStatusMsg(selectedFile ? "Uploading local media to pipeline..." : "Initializing pipeline...");
+    setStatusMsg(selectedFile ? "Uploading your video..." : "Preparing to create clips...");
     try {
       let inputSource = urlInput.trim();
       if (selectedFile) {
@@ -65,7 +65,7 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
         inputSource = uploadRes.path;
       }
 
-      setStatusMsg("Launching production pipeline...");
+      setStatusMsg("AI is finding the best moments...");
       const isShorts = activeMode === "viral_shorts";
       await startPipeline({
         input_source: inputSource,
@@ -136,7 +136,7 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
         </div>
         <div className="flex items-center gap-1.5 px-2 text-[11px] text-amber-400/90 font-medium">
           <Lock className="w-3 h-3" />
-          <span>Local Intel Iris Xe Hardware active. Unlimited clips &bull; Zero subscription fees.</span>
+          <span>Runs 100% free on your computer. Unlimited clips &bull; Zero subscription fees.</span>
         </div>
       </div>
 
@@ -149,7 +149,7 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
         {isSubmitting ? (
           <>
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span>{statusMsg || "Streaming to Intel QSV Pipeline..."}</span>
+            <span>{statusMsg || "Creating your clips..."}</span>
           </>
         ) : (
           <>
@@ -191,7 +191,7 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
           >
             <Sparkles className="w-4 h-4 text-emerald-400 mb-1" />
             <div className="text-xs font-bold text-white">Viral Shorts</div>
-            <div className="text-[10px] text-gray-400 mt-0.5">9:16 vertical reframe with retention scoring.</div>
+            <div className="text-[10px] text-gray-400 mt-0.5">Turn video vertical and pick the best moments.</div>
           </div>
 
           <div
@@ -204,7 +204,7 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
           >
             <Gamepad2 className="w-4 h-4 text-cyan-400 mb-1" />
             <div className="text-xs font-bold text-white">Gameplay Split</div>
-            <div className="text-[10px] text-gray-400 mt-0.5">Speaker top + Minecraft parkour bottom.</div>
+            <div className="text-[10px] text-gray-400 mt-0.5">Speaker on top and gaming parkour on the bottom.</div>
           </div>
 
           <div
@@ -217,7 +217,7 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
           >
             <Users className="w-4 h-4 text-amber-400 mb-1" />
             <div className="text-xs font-bold text-white">Podcast Dual</div>
-            <div className="text-[10px] text-gray-400 mt-0.5">Stacked 1080x960 face-tracking layout.</div>
+            <div className="text-[10px] text-gray-400 mt-0.5">Show both speakers neatly stacked together.</div>
           </div>
         </div>
       </div>

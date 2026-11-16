@@ -43,8 +43,8 @@ export function VideosTable({
           <tbody className="divide-y divide-white/5">
             {projects.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-gray-500 font-mono">
-                  No video projects found. Paste a video link or drop a file above to begin.
+                <td colSpan={6} className="py-8 text-center text-gray-400">
+                  No videos yet. Paste a link or upload a file above to create your first clip!
                 </td>
               </tr>
             ) : (

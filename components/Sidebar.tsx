@@ -44,7 +44,7 @@ export function Sidebar() {
             <div className="font-bold text-gray-200 flex items-center gap-1.5">
               <span>shubh&apos;s Workspace</span>
             </div>
-            <div className="text-[10px] text-gray-400 font-mono">Owner &bull; Local GPU</div>
+            <div className="text-[10px] text-gray-400 font-mono">Owner &bull; Free Forever</div>
           </div>
         </div>
         <ChevronDown className="w-3.5 h-3.5 text-gray-500" />
@@ -112,10 +112,10 @@ export function Sidebar() {
         <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-950/30 to-dark-800 border border-emerald-500/20 space-y-1.5">
           <div className="flex items-center gap-2 text-emerald-400 font-bold">
             <Cpu className="w-3.5 h-3.5" />
-            <span className="text-[11px]">Intel Iris Xe Hardware</span>
+            <span className="text-[11px]">100% Free & Unlimited</span>
           </div>
           <p className="text-[10px] text-gray-400 leading-relaxed">
-            Zero cloud rendering costs. Quick Sync QSV hardware encoding at 140+ FPS.
+            Runs privately on your computer. No subscription, no cloud fees, and super fast.
           </p>
         </div>
       </div>

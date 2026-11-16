@@ -31,9 +31,9 @@ export default function UsagePage() {
               <Cpu className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-xl font-black text-white">Local Hardware & Minutes Usage</h2>
+              <h2 className="text-xl font-black text-white">Computer Performance & Savings</h2>
               <p className="text-gray-400 mt-0.5">
-                Real-time Intel Iris Xe hardware acceleration telemetry and memory guard metrics.
+                Check how fast your computer is running and how much money you are saving.
               </p>
             </div>
           </div>
@@ -43,40 +43,40 @@ export default function UsagePage() {
         <div className="grid grid-cols-4 gap-4">
           <div className="glass-card rounded-2xl p-4 border border-white/10 space-y-2">
             <div className="text-gray-400 text-[11px] font-mono flex items-center justify-between">
-              <span>Intel Quick Sync</span>
+              <span>Speed Booster</span>
               <Zap className="w-3.5 h-3.5 text-blue-400" />
             </div>
             <div className="text-lg font-black text-white">
-              {telemetry?.intel_qsv ? "Active (QSV)" : "CPU Fallback"}
+              {telemetry?.intel_qsv ? "Fast Mode On" : "Standard Mode"}
             </div>
-            <div className="text-[10px] text-emerald-400 font-mono">140+ FPS Hardware Enc</div>
+            <div className="text-[10px] text-emerald-400 font-mono">Instant Video Exporting</div>
           </div>
 
           <div className="glass-card rounded-2xl p-4 border border-white/10 space-y-2">
             <div className="text-gray-400 text-[11px] font-mono flex items-center justify-between">
-              <span>Free System RAM</span>
+              <span>Available Memory</span>
               <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
             </div>
             <div className="text-lg font-black text-white">{ramMb} MB</div>
-            <div className="text-[10px] text-gray-400 font-mono">8192 MB Total Budget</div>
+            <div className="text-[10px] text-gray-400 font-mono">Running Smoothly</div>
           </div>
 
           <div className="glass-card rounded-2xl p-4 border border-white/10 space-y-2">
             <div className="text-gray-400 text-[11px] font-mono flex items-center justify-between">
-              <span>Pressure Tier</span>
+              <span>Computer Health</span>
               <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
             </div>
-            <div className="text-lg font-black text-emerald-400">{telemetry?.tier || "NORMAL"}</div>
-            <div className="text-[10px] text-gray-400 font-mono">OOM Guard Active</div>
+            <div className="text-lg font-black text-emerald-400">{telemetry?.tier === "NORMAL" ? "Great" : "Protected"}</div>
+            <div className="text-[10px] text-gray-400 font-mono">Protected From Freezing</div>
           </div>
 
           <div className="glass-card rounded-2xl p-4 border border-white/10 space-y-2">
             <div className="text-gray-400 text-[11px] font-mono flex items-center justify-between">
-              <span>Monthly Cloud Cost</span>
+              <span>Your Cost</span>
               <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
             </div>
             <div className="text-lg font-black text-emerald-400">$0.00 / mo</div>
-            <div className="text-[10px] text-emerald-400 font-mono">100% Local Processing</div>
+            <div className="text-[10px] text-emerald-400 font-mono">100% Free Forever</div>
           </div>
         </div>
 
@@ -85,9 +85,9 @@ export default function UsagePage() {
           <div className="flex items-center justify-between font-bold text-gray-200">
             <span className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-emerald-400" />
-              <span>Available Memory Headroom (Windows 11 Iris Xe)</span>
+              <span>Available Computer Memory</span>
             </span>
-            <span className="font-mono text-emerald-400">{ramPercent}% Available</span>
+            <span className="font-mono text-emerald-400">{ramPercent}% Free</span>
           </div>
           <div className="w-full bg-dark-900 h-3 rounded-full overflow-hidden border border-white/5">
             <div
@@ -96,7 +96,7 @@ export default function UsagePage() {
             />
           </div>
           <p className="text-[11px] text-gray-400 leading-relaxed">
-            The studio dynamically gates Remotion worker concurrency and drops Whisper memory caches to keep system RAM comfortably within 8GB boundaries without ever thrashing or crashing.
+            The app automatically balances work in the background so your computer stays cool, responsive, and never crashes.
           </p>
         </div>
 

@@ -78,9 +78,9 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
         split_gameplay: splitGameplay,
         gameplay_theme: gameplayTheme,
       });
-      alert(`Intel QSV Render complete!\nDeliverable: ${res.output_filename}`);
+      alert(`Your video is ready!\nSaved as: ${res.output_filename}`);
     } catch (err: any) {
-      alert("Export failed: " + err.message);
+      alert("Could not export video: " + err.message);
     } finally {
       setIsExporting(false);
     }
