@@ -124,6 +124,18 @@ export async function startPipeline(payload: {
   return await res.json();
 }
 
+/** Lists all available animated caption templates */
+export async function getTemplates(): Promise<Record<string, any>> {
+  try {
+    const res = await fetch(`${API_BASE}/templates`);
+    if (!res.ok) return {};
+    const data = await res.json();
+    return data.templates || {};
+  } catch {
+    return {};
+  }
+}
+
 /** Compiles multi-track timeline cuts and subtitle styling via Intel QSV */
 export async function renderTimeline(payload: {
   clip_id: string;
