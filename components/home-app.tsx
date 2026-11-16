@@ -376,7 +376,14 @@ export default function HomeApp() {
   useEffect(() => {
     fetch("/api/caption-templates")
       .then((response) => (response.ok ? response.json() : null))
-      .then((data) => { if (data) setAvailableTemplates(data.templates || []); })
+      .then((data) => {
+        if (!data) return;
+        const raw = data.templates || data;
+        const list: CaptionTemplate[] = Array.isArray(raw)
+          ? raw
+          : Object.entries(raw).map(([id, val]) => ({ id, ...(val as any) }));
+        setAvailableTemplates(list);
+      })
       .catch((error) => console.error("Failed to load caption templates:", error));
     // B-roll is only offered when the server has a stock footage provider.
     fetch("/api/broll/status")
@@ -604,7 +611,9 @@ export default function HomeApp() {
     hasPaidAccess(billingSummary.plan, billingSummary.subscription_status, billingSummary.subscription_provider);
 
   // Effective values for the live preview only — the submitted payload keeps nulls.
-  const selectedTemplate = availableTemplates.find((template) => template.id === captionTemplate);
+  const selectedTemplate = Array.isArray(availableTemplates)
+    ? availableTemplates.find((template) => template.id === captionTemplate)
+    : undefined;
   const previewFontFamily = fontFamily ?? selectedTemplate?.font_family ?? "TikTokSans-Regular";
   const previewFontSize = fontSize ?? selectedTemplate?.font_size ?? 24;
   const previewFontColor = fontColor ?? selectedTemplate?.font_color ?? "#FFFFFF";
@@ -773,6 +782,8 @@ export default function HomeApp() {
 
       const request: Record<string, unknown> = {
         source: { url: videoUrl, title: sourceType === "upload" && file?.name ? file.name.slice(0, 500) : null },
+        source_url: videoUrl,
+        file_path: videoUrl,
         font_options: fontOptions,
         caption_template: captionTemplate,
         processing_mode: "fast",

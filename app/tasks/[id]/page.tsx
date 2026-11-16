@@ -432,7 +432,14 @@ export default function TaskPage() {
         const response = await fetch("/api/caption-templates");
         if (response.ok) {
           const data = await response.json();
-          setAvailableTemplates(data.templates || []);
+          const templatesList = Array.isArray(data)
+            ? data
+            : Array.isArray(data.templates)
+            ? data.templates
+            : typeof data === "object" && data !== null
+            ? Object.entries(data).map(([id, val]: [string, any]) => ({ id, ...val }))
+            : [];
+          setAvailableTemplates(templatesList);
         }
       } catch (error) {
         console.error("Failed to load caption templates:", error);
@@ -1201,11 +1208,11 @@ export default function TaskPage() {
                 <Select value={projectCaptionTemplate} onValueChange={setProjectCaptionTemplate}>
                   <SelectTrigger>
                     <SelectValue>
-                      {availableTemplates.find((template) => template.id === projectCaptionTemplate)?.name || t("selectStyle")}
+                      {(Array.isArray(availableTemplates) ? availableTemplates : []).find((template) => template.id === projectCaptionTemplate)?.name || t("selectStyle")}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {availableTemplates.map((template) => (
+                    {(Array.isArray(availableTemplates) ? availableTemplates : []).map((template) => (
                       <SelectItem key={template.id} value={template.id}>
                         <div>
                           <div className="font-medium">{template.name}</div>
@@ -1213,7 +1220,7 @@ export default function TaskPage() {
                         </div>
                       </SelectItem>
                     ))}
-                    {availableTemplates.length === 0 && <SelectItem value="default">{t("defaultTemplate")}</SelectItem>}
+                    {(!Array.isArray(availableTemplates) || availableTemplates.length === 0) && <SelectItem value="default">{t("defaultTemplate")}</SelectItem>}
                   </SelectContent>
                 </Select>
               </div>
