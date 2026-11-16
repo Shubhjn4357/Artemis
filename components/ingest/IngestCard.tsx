@@ -32,9 +32,19 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const formatSize = (bytes: number) => {
+    if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      setSelectedFile(e.target.files[0]);
+      const file = e.target.files[0];
+      if (file.size > 3 * 1024 * 1024 * 1024) {
+        setErrorMsg(`File exceeds 3GB limit (${formatSize(file.size)}). Please select a smaller file.`);
+        return;
+      }
+      setSelectedFile(file);
       setErrorMsg(null);
     }
   };
@@ -156,8 +166,10 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
           className="flex items-center gap-2 text-gray-400 hover:text-white transition"
         >
           <Upload className="w-3.5 h-3.5" />
-          <span className="font-bold">{selectedFile ? selectedFile.name : "Upload file"}</span>
-          <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 text-[9px] font-mono">LOCAL PRO</span>
+          <span className="font-bold">
+            {selectedFile ? `${selectedFile.name} (${formatSize(selectedFile.size)})` : "Upload file"}
+          </span>
+          <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 text-[9px] font-mono">MAX 3GB</span>
         </button>
         <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileChange} className="hidden" />
 

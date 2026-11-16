@@ -9,10 +9,10 @@ const nextConfig: NextConfig = {
     "127.0.0.1",
   ],
   experimental: {
-    proxyClientMaxBodySize: "2gb",
-    proxyTimeout: 600000,
+    proxyClientMaxBodySize: "3gb",
+    proxyTimeout: 1800000,
     serverActions: {
-      bodySizeLimit: "2gb",
+      bodySizeLimit: "3gb",
     },
   },
   async rewrites() {

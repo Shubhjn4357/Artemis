@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Header } from "@/components/Header";
 import { IngestCard } from "@/components/ingest/IngestCard";
 import { VideosTable } from "@/components/ingest/VideosTable";
-import { listProjects, ProjectItem } from "@/lib/api";
+import { listProjects, deleteProject, ProjectItem } from "@/lib/api";
 import { usePipelineSocket } from "@/hooks/usePipelineSocket";
 import { Activity, Terminal } from "lucide-react";
 
@@ -21,12 +21,8 @@ export default function DashboardPage() {
   }, []);
 
   const handleDeleteProject = async (id: string) => {
-    try {
-      await fetch(`/api/backend/projects/${id}`, { method: "DELETE" });
-      loadData();
-    } catch {
-      // Ignored
-    }
+    await deleteProject(id);
+    loadData();
   };
 
   return (

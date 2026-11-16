@@ -116,7 +116,7 @@ export async function getClipDetails(clipId: string): Promise<ClipItem | null> {
   }
 }
 
-/** Streams multipart video upload directly to FastAPI without proxy limits */
+/** Streams multipart video upload directly to FastAPI with fallback, supporting up to 3GB */
 export async function uploadMedia(file: File): Promise<{ filename: string; path: string; project_id: string }> {
   const formData = new FormData();
   formData.append("file", file);
@@ -128,10 +128,28 @@ export async function uploadMedia(file: File): Promise<{ filename: string; path:
     }
     return await res.json();
   } catch (err: any) {
+    try {
+      const fallbackRes = await fetch("/api/backend/upload", { method: "POST", body: formData });
+      if (fallbackRes.ok) {
+        return await fallbackRes.json();
+      }
+    } catch {
+      // Ignore fallback failure and rethrow original error
+    }
     if (err.message && err.message.includes("Upload failed")) {
       throw err;
     }
     throw new Error(`Cannot reach pipeline backend at ${getApiBase()}. Ensure 'npm run full:dev' is running.`);
+  }
+}
+
+/** Deletes an existing project record */
+export async function deleteProject(projectId: string): Promise<boolean> {
+  try {
+    const res = await apiFetch(`/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 
