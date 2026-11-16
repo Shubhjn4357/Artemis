@@ -49,3 +49,30 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #3c3c4d;
 }
+
+@keyframes retro-shake {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(-2px, 1.5px) rotate(-0.5deg); }
+  50% { transform: translate(1.5px, -1.5px) rotate(0.5deg); }
+  75% { transform: translate(-1px, -1px) rotate(-0.2deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+@keyframes dizzy-zoom {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+.effect-shake {
+  animation: retro-shake 0.2s infinite ease-in-out;
+}
+
+.effect-dizzy {
+  animation: dizzy-zoom 1.5s infinite ease-in-out;
+}
+
+.vhs-scanlines {
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.5) 50%);
+  background-size: 100% 4px;
+}
+

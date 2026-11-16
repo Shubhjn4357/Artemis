@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { Header } from "@/components/Header";
-import { Layers, Play, Check, Sparkles, Sliders, Type, Flame } from "lucide-react";
+import { Layers, Check, Sparkles, Flame } from "lucide-react";
+import { HoverDemoVideo } from "@/components/editor/HoverDemoVideo";
 
 interface TemplateStyle {
   id: string;
@@ -28,6 +29,7 @@ export default function TemplatesPage() {
   const [sampleText, setSampleText] = useState("THIS VIRAL SECRET WILL COMPLETELY BLOW YOUR MIND");
   const [activeWordIdx, setActiveWordIdx] = useState(0);
   const [fontSize, setFontSize] = useState(48);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const words = sampleText.split(/\s+/);
 
@@ -39,7 +41,7 @@ export default function TemplatesPage() {
   }, [words.length]);
 
   return (
-    <div className="h-full flex flex-col overflow-hidden bg-dark-900">
+    <div className="h-full flex flex-col overflow-hidden bg-dark-900 select-none">
       <Header title="Templates" breadcrumb="Brand Templates" />
 
       <main className="flex-1 overflow-y-auto p-8 space-y-6 max-w-5xl mx-auto w-full text-xs">
@@ -52,7 +54,7 @@ export default function TemplatesPage() {
             <div>
               <h2 className="text-xl font-black text-white">Brand Subtitle Templates</h2>
               <p className="text-gray-400 mt-0.5">
-                Customize animated word-level ASS subtitle styles with dynamic active pill highlights.
+                Hover any card for live video preview with animated word pill subtitles.
               </p>
             </div>
           </div>
@@ -63,7 +65,7 @@ export default function TemplatesPage() {
           <div className="flex items-center justify-between border-b border-white/5 pb-3">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-emerald-400" />
-              <span className="font-bold text-sm text-white">Live ASS Subtitle Render Preview</span>
+              <span className="font-bold text-sm text-white">Live ASS Subtitle Render Stage</span>
             </div>
             <div className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">
               60 FPS SIMULATION
@@ -125,37 +127,44 @@ export default function TemplatesPage() {
           </div>
         </div>
 
-        {/* Preset Gallery */}
+        {/* Preset Gallery with Live Hover Demo Video */}
         <div className="space-y-3">
           <div className="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
             <Flame className="w-3.5 h-3.5 text-amber-500" />
-            <span>Preset Subtitle Library</span>
+            <span>Preset Subtitle Library (Hover For Live Video)</span>
           </div>
 
           <div className="grid grid-cols-3 gap-4">
             {TEMPLATES.map((tmpl) => {
               const isSelected = selected.id === tmpl.id;
+              const isHovered = hoveredId === tmpl.id;
               return (
                 <div
                   key={tmpl.id}
                   onClick={() => setSelected(tmpl)}
-                  className={`p-4 rounded-xl border cursor-pointer transition flex flex-col justify-between h-32 ${
+                  onMouseEnter={() => setHoveredId(tmpl.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  className={`p-3 rounded-xl border cursor-pointer transition flex flex-col justify-between h-40 ${
                     isSelected
                       ? "bg-dark-800 border-emerald-500 ring-1 ring-emerald-500/40"
-                      : "bg-dark-900/60 border-white/5 hover:border-white/20"
+                      : "bg-dark-900/60 border-white/5 hover:border-emerald-400/50"
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-white text-sm">{tmpl.name}</span>
-                    {isSelected && <Check className="w-4 h-4 text-emerald-400" />}
+                  <div className="w-full h-20 rounded-lg overflow-hidden relative mb-2">
+                    <HoverDemoVideo
+                      isHovered={isHovered}
+                      type="caption"
+                      styleId={tmpl.id}
+                      label={tmpl.name}
+                    />
                   </div>
 
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="w-3 h-3 rounded-full border border-white/20" style={{ backgroundColor: tmpl.highlightColor }} />
-                      <span className="font-mono text-[10px] text-gray-400">{tmpl.font}</span>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-white text-xs block">{tmpl.name}</span>
+                      <span className="text-[10px] font-mono text-emerald-400 font-medium">{tmpl.badge}</span>
                     </div>
-                    <span className="text-[10px] font-mono text-emerald-400 font-bold block">{tmpl.badge}</span>
+                    {isSelected && <Check className="w-4 h-4 text-emerald-400 shrink-0" />}
                   </div>
                 </div>
               );

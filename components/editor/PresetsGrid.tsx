@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Search, Sparkles, Gamepad2, Flame, Type, Music, Crop, Video, Volume2 } from "lucide-react";
+import { Search, Flame } from "lucide-react";
+import { HoverDemoVideo } from "./HoverDemoVideo";
 
 export interface PresetCardItem {
   id: string;
@@ -14,7 +15,7 @@ export interface PresetCardItem {
 const EFFECT_TAGS = ["all", "blur", "zoom", "retro", "shake", "rainbow"];
 
 const TRENDING_EFFECTS = [
-  { id: "sharpen", name: "Sharpen Edges", tag: "blur", gradient: "from-blue-600/60 to-indigo-900/60" },
+  { id: "sharpen", name: "Sharpen", tag: "blur", gradient: "from-blue-600/60 to-indigo-900/60" },
   { id: "spooky_night", name: "Spooky Night", tag: "retro", gradient: "from-amber-600/60 to-red-950/60" },
   { id: "retro_shake", name: "Retro Shake", tag: "shake", gradient: "from-emerald-600/60 to-teal-950/60" },
   { id: "auto_style", name: "Auto Style", tag: "rainbow", gradient: "from-fuchsia-600/60 to-purple-950/60" },
@@ -71,6 +72,7 @@ export function PresetsGrid({
 }) {
   const [search, setSearch] = useState("");
   const [activeTag, setActiveTag] = useState("all");
+  const [hoveredCard, setHoveredCard] = useState<string | null>(null);
 
   const filterEffect = (item: { name: string; tag: string }) => {
     const matchSearch = item.name.toLowerCase().includes(search.toLowerCase());
@@ -78,9 +80,33 @@ export function PresetsGrid({
     return matchSearch && matchTag;
   };
 
+  const renderEffectBtn = (fx: typeof TRENDING_EFFECTS[0]) => (
+    <button
+      key={fx.id}
+      onClick={() => onSelectEffect(fx.name)}
+      onMouseEnter={() => setHoveredCard(fx.id)}
+      onMouseLeave={() => setHoveredCard(null)}
+      className={`rounded-xl overflow-hidden border p-1 text-center transition flex flex-col items-center gap-1 group ${
+        activeEffect === fx.name
+          ? "border-emerald-500 ring-1 ring-emerald-500/40"
+          : "border-white/10 hover:border-emerald-400/50"
+      }`}
+    >
+      <div className="w-full h-14 rounded-lg overflow-hidden relative">
+        <HoverDemoVideo
+          isHovered={hoveredCard === fx.id}
+          type="effect"
+          styleId={fx.id}
+          gradient={fx.gradient}
+          label={fx.name}
+        />
+      </div>
+      <span className="text-[10px] font-bold text-gray-200 truncate w-full">{fx.name}</span>
+    </button>
+  );
+
   return (
     <div className="w-80 border-r border-white/10 glass-panel flex flex-col shrink-0 text-xs select-none">
-      {/* Search Header for Effects / Captions */}
       <div className="p-3 border-b border-white/5 space-y-2">
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-2.5" />
@@ -93,7 +119,6 @@ export function PresetsGrid({
           />
         </div>
 
-        {/* Quick Filter Tags (Reference 1) */}
         {activeCategory === "effects" && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
             {EFFECT_TAGS.map((tag) => (
@@ -113,73 +138,61 @@ export function PresetsGrid({
         )}
       </div>
 
-      {/* Dynamic Content by Category */}
       <div className="flex-1 overflow-y-auto p-3 space-y-4">
-        {/* VIEW 1: EFFECTS (Matching Simple Tool Reference 1) */}
+        {/* VIEW 1: EFFECTS (Hover live preview on demo video) */}
         {activeCategory === "effects" && (
           <div className="space-y-4">
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
                 <Flame className="w-3.5 h-3.5 text-amber-500" />
-                <span>Trending</span>
+                <span>Trending (Hover for Live Video)</span>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                {TRENDING_EFFECTS.filter(filterEffect).map((fx) => (
-                  <button
-                    key={fx.id}
-                    onClick={() => onSelectEffect(fx.name)}
-                    className={`rounded-xl overflow-hidden border p-1 text-center transition flex flex-col items-center gap-1 ${
-                      activeEffect === fx.name
-                        ? "border-emerald-500 ring-1 ring-emerald-500/40"
-                        : "border-white/10 hover:border-white/20"
-                    }`}
-                  >
-                    <div className={`w-full h-12 rounded-lg bg-gradient-to-br ${fx.gradient}`} />
-                    <span className="text-[10px] font-bold text-gray-200 truncate w-full">{fx.name}</span>
-                  </button>
-                ))}
+                {TRENDING_EFFECTS.filter(filterEffect).map(renderEffectBtn)}
               </div>
             </div>
 
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">For You</div>
               <div className="grid grid-cols-3 gap-2">
-                {FOR_YOU_EFFECTS.filter(filterEffect).map((fx) => (
-                  <button
-                    key={fx.id}
-                    onClick={() => onSelectEffect(fx.name)}
-                    className={`rounded-xl overflow-hidden border p-1 text-center transition flex flex-col items-center gap-1 ${
-                      activeEffect === fx.name
-                        ? "border-emerald-500 ring-1 ring-emerald-500/40"
-                        : "border-white/10 hover:border-white/20"
-                    }`}
-                  >
-                    <div className={`w-full h-12 rounded-lg bg-gradient-to-br ${fx.gradient}`} />
-                    <span className="text-[10px] font-bold text-gray-200 truncate w-full">{fx.name}</span>
-                  </button>
-                ))}
+                {FOR_YOU_EFFECTS.filter(filterEffect).map(renderEffectBtn)}
               </div>
             </div>
           </div>
         )}
 
-        {/* VIEW 2: CAPTIONS */}
+        {/* VIEW 2: CAPTIONS (Hover live preview on demo video) */}
         {activeCategory === "captions" && (
           <div className="space-y-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">Caption Presets</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+              Caption Styles (Hover to Preview Video)
+            </div>
             <div className="grid grid-cols-2 gap-2">
               {CAPTION_PRESETS.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => onSelectPreset(item)}
-                  className={`p-3 rounded-xl border text-left transition flex flex-col justify-between h-20 bg-gradient-to-br ${item.bgGradient} ${
+                  onMouseEnter={() => setHoveredCard(item.id)}
+                  onMouseLeave={() => setHoveredCard(null)}
+                  className={`p-2 rounded-xl border text-left transition flex flex-col justify-between h-24 ${
                     activePreset === item.id
-                      ? "border-emerald-500 ring-1 ring-emerald-500/40"
-                      : "border-white/10 hover:border-white/20"
+                      ? "border-emerald-500 ring-1 ring-emerald-500/40 bg-dark-800"
+                      : "border-white/10 hover:border-emerald-400/50 bg-dark-900/60"
                   }`}
                 >
-                  <span className="font-bold text-white text-xs">{item.name}</span>
-                  <span className="text-[9px] font-mono text-emerald-400 font-medium">{item.badge}</span>
+                  <div className="w-full h-11 rounded-lg overflow-hidden relative mb-1">
+                    <HoverDemoVideo
+                      isHovered={hoveredCard === item.id}
+                      type="caption"
+                      styleId={item.id}
+                      gradient={item.bgGradient}
+                      label={item.name}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-white text-xs">{item.name}</span>
+                    <span className="text-[9px] font-mono text-emerald-400 font-medium">{item.badge}</span>
+                  </div>
                 </button>
               ))}
             </div>
@@ -197,9 +210,6 @@ export function PresetsGrid({
               className="w-full bg-dark-900 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 leading-snug"
               placeholder="Enter hook headline (0.0s - 3.5s)..."
             />
-            <div className="text-[10px] text-gray-400">
-              Displayed as an eye-catching curiosity title card during the first 3.5 seconds.
-            </div>
           </div>
         )}
 
@@ -220,7 +230,6 @@ export function PresetsGrid({
                 onChange={(e) => onChangeDucking(Number(e.target.value))}
                 className="w-full accent-emerald-500 cursor-pointer"
               />
-              <div className="text-[10px] text-gray-500">Ducks background music whenever vocal frequencies are active.</div>
             </div>
           </div>
         )}
@@ -228,20 +237,37 @@ export function PresetsGrid({
         {/* VIEW 5: FORMAT & GAMEPLAY */}
         {(activeCategory === "format" || activeCategory === "videos") && (
           <div className="space-y-3">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Split Gameplay Overlay</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+              Split Gameplay Overlay (Hover to Preview)
+            </div>
             <div className="grid grid-cols-1 gap-2">
               {GAMEPLAY_PRESETS.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => onSelectPreset(item)}
-                  className={`p-3 rounded-xl border text-left transition flex items-center justify-between bg-gradient-to-r ${item.bgGradient} ${
+                  onMouseEnter={() => setHoveredCard(item.id)}
+                  onMouseLeave={() => setHoveredCard(null)}
+                  className={`p-2.5 rounded-xl border text-left transition flex items-center justify-between ${
                     activePreset === item.id
-                      ? "border-cyan-500 ring-1 ring-cyan-500/40"
-                      : "border-white/10 hover:border-white/20"
+                      ? "border-cyan-500 ring-1 ring-cyan-500/40 bg-dark-800"
+                      : "border-white/10 hover:border-cyan-400/50 bg-dark-900/60"
                   }`}
                 >
-                  <span className="font-bold text-white text-xs">{item.name}</span>
-                  <span className="text-[9px] font-mono text-cyan-400">{item.badge}</span>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-12 h-10 rounded-lg overflow-hidden relative shrink-0">
+                      <HoverDemoVideo
+                        isHovered={hoveredCard === item.id}
+                        type="gameplay"
+                        styleId={item.id}
+                        gradient={item.bgGradient}
+                        label={item.name}
+                      />
+                    </div>
+                    <div>
+                      <span className="font-bold text-white text-xs block">{item.name}</span>
+                      <span className="text-[9px] font-mono text-cyan-400">{item.badge}</span>
+                    </div>
+                  </div>
                 </button>
               ))}
             </div>
