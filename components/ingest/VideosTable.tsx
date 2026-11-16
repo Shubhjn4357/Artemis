@@ -54,7 +54,7 @@ export function VideosTable({
                     <div className="w-16 h-10 rounded-lg bg-dark-900 border border-white/10 overflow-hidden flex items-center justify-center">
                       {proj.thumbnail ? (
                         <img
-                          src={`/api/backend/media/${encodeURIComponent(proj.thumbnail)}`}
+                          src={`/api/backend/media/${encodeURIComponent(proj.thumbnail.split(/[\\/]/).pop() || "")}`}
                           alt={proj.title}
                           className="w-full h-full object-cover"
                         />

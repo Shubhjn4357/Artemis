@@ -13,11 +13,13 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   const clipId = resolvedParams.id;
 
   const [clip, setClip] = useState<ClipItem | null>(null);
-  const [activeCategory, setActiveCategory] = useState("captions");
+  const [activeCategory, setActiveCategory] = useState("effects");
   const [activeStyle, setActiveStyle] = useState("hormozi");
+  const [activeEffect, setActiveEffect] = useState("Retro Shake 3");
   const [hookTitle, setHookTitle] = useState("SECRET TRICK EXPOSED");
   const [splitGameplay, setSplitGameplay] = useState(false);
   const [gameplayTheme, setGameplayTheme] = useState("minecraft");
+  const [duckingDb, setDuckingDb] = useState(-14);
 
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(58);
@@ -99,7 +101,17 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
         <ToolRail activeCategory={activeCategory} onSelectCategory={setActiveCategory} />
 
         {/* Secondary Presets & Effects Grid */}
-        <PresetsGrid activePreset={splitGameplay ? gameplayTheme : activeStyle} onSelectPreset={handleSelectPreset} />
+        <PresetsGrid
+          activeCategory={activeCategory}
+          activePreset={splitGameplay ? gameplayTheme : activeStyle}
+          activeEffect={activeEffect}
+          hookTitle={hookTitle}
+          duckingDb={duckingDb}
+          onSelectPreset={handleSelectPreset}
+          onSelectEffect={setActiveEffect}
+          onChangeHookTitle={setHookTitle}
+          onChangeDucking={setDuckingDb}
+        />
 
         {/* Center Viewport */}
         <main className="flex-1 flex flex-col overflow-hidden bg-dark-950 relative">
@@ -126,6 +138,8 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
             trimEnd={trimEnd}
             splitGameplay={splitGameplay}
             activeStyle={activeStyle}
+            activeEffect={activeEffect}
+            duckingDb={duckingDb}
             onTogglePlay={handleTogglePlay}
             onSeek={handleSeek}
             onSetIn={() => setTrimStart(Math.round(currentTime * 10) / 10)}
