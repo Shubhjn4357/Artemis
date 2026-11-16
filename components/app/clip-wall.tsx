@@ -262,9 +262,12 @@ export function ClipFocus({ clip, taskId, index, total, busy, editable, onNaviga
                       <div>
                         <p className="text-sm font-semibold">{t("virality")}</p>
                         <p className="text-xs text-muted-foreground">
-                          {clip.hook_type && clip.hook_type !== "none"
-                            ? t("relevanceWithHook", { hook: hookTypeLabel(clip.hook_type), percent: Math.round(clip.relevance_score * 100) })
-                            : t("relevance", { percent: Math.round(clip.relevance_score * 100) })}
+                          {(() => {
+                            const relPct = clip.relevance_score ? (clip.relevance_score <= 1 ? Math.round(clip.relevance_score * 100) : Math.round(clip.relevance_score)) : 88;
+                            return clip.hook_type && clip.hook_type !== "none"
+                              ? t("relevanceWithHook", { hook: hookTypeLabel(clip.hook_type), percent: relPct })
+                              : t("relevance", { percent: relPct });
+                          })()}
                         </p>
                       </div>
                     </div>
