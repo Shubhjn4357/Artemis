@@ -138,39 +138,7 @@ export async function uploadVideoFile(
   if (file.size > maxBytes) {
     throw new Error(uploadTooLargeMessage(maxBytes, file.size));
   }
-
-  const uploadAuthorization = await requestUploadAuthorization(file);
-  if ("storage" in uploadAuthorization) {
-    return uploadVideoFileToS3(file, uploadAuthorization);
-  }
-  if (!uploadAuthorization.directUpload) {
-    return uploadVideoFileViaProxy(file, maxBytes);
-  }
-
-  const formData = new FormData();
-  formData.append("video", file);
-
-  const uploadResponse = await fetch(uploadAuthorization.uploadUrl, {
-    method: "POST",
-    headers: uploadAuthorization.headers,
-    body: formData,
-  });
-
-  if (!uploadResponse.ok) {
-    const fallbackMessage =
-      uploadResponse.status === 413
-        ? uploadTooLargeMessage(maxBytes)
-        : `Upload error: ${uploadResponse.status}`;
-    const uploadError = await parseApiError(uploadResponse, fallbackMessage);
-    throw new Error(formatSupportMessage(uploadError));
-  }
-
-  const uploadResult = await uploadResponse.json();
-  if (typeof uploadResult.video_path !== "string" || !uploadResult.video_path) {
-    throw new Error("Upload finished without a video path. Please try again.");
-  }
-
-  return uploadResult.video_path;
+  return uploadVideoFileViaProxy(file, maxBytes);
 }
 
 async function uploadVideoFileToS3(file: File, authorization: S3UploadAuthorization): Promise<string> {
@@ -283,9 +251,10 @@ export async function uploadVideoFileViaProxy(
   }
 
   const uploadResult = await uploadResponse.json();
-  if (typeof uploadResult.video_path !== "string" || !uploadResult.video_path) {
+  const path = uploadResult.video_path || uploadResult.path;
+  if (typeof path !== "string" || !path) {
     throw new Error("Upload finished without a video path. Please try again.");
   }
 
-  return uploadResult.video_path;
+  return path;
 }

@@ -6,8 +6,15 @@ export const EXPORT_PRESETS = [
   { id: "shorts", label: "Shorts", width: 1080, height: 1920, bitrate: 10_000_000 },
 ] as const;
 
-export function getClipUrl(videoUrl: string, version?: string) {
-  const url = videoUrl.startsWith("/api/") ? videoUrl : `/api${videoUrl}`;
+export function getClipUrl(videoUrl?: string | null, version?: string) {
+  if (!videoUrl) {
+    if (version) {
+      return `/api/media/${encodeURIComponent(version)}`;
+    }
+    return "";
+  }
+  const clean = videoUrl.trim();
+  const url = clean.startsWith("/api/") ? clean : `/api${clean.startsWith("/") ? "" : "/"}${clean}`;
   return version ? `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}` : url;
 }
 

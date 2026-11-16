@@ -114,7 +114,7 @@ export function ClipTile({ clip, taskId, busy, best, editable, partTotal, onOpen
         className="block w-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <ClipCover
-          src={getClipUrl(clip.video_url, clip.filename)}
+          src={getClipUrl(clip.video_url || `/api/media/${clip.filename}`, clip.filename)}
           className="aspect-[9/16] rounded-xl ring-1 ring-black/5 transition-shadow duration-200 group-hover:shadow-xl"
         >
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25" />

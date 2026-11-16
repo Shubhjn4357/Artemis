@@ -1404,7 +1404,9 @@ export default function HomeApp() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
-              {recent.map((generation) => <GenerationCard key={generation.id} generation={generation} />)}
+              {recent.map((generation, idx) => (
+                <GenerationCard key={`${generation.id}-${idx}`} generation={generation} />
+              ))}
             </div>
           )}
         </section>
