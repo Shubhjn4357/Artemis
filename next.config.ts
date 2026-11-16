@@ -8,6 +8,13 @@ const nextConfig: NextConfig = {
     "localhost",
     "127.0.0.1",
   ],
+  experimental: {
+    proxyClientMaxBodySize: "2gb",
+    proxyTimeout: 600000,
+    serverActions: {
+      bodySizeLimit: "2gb",
+    },
+  },
   async rewrites() {
     return [
       {

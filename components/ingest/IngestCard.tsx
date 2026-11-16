@@ -28,21 +28,26 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
   const [gameplayTheme, setGameplayTheme] = useState("minecraft");
   const [selectedStyle, setSelectedStyle] = useState("hormozi");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       setSelectedFile(e.target.files[0]);
+      setErrorMsg(null);
     }
   };
 
   const handleLaunch = async () => {
     if (!urlInput.trim() && !selectedFile) {
-      alert("Please paste a video link or choose a local file!");
+      setErrorMsg("Please paste a video link or choose a local file first.");
       return;
     }
 
+    setErrorMsg(null);
     setIsSubmitting(true);
+    setStatusMsg(selectedFile ? "Uploading local media to pipeline..." : "Initializing pipeline...");
     try {
       let inputSource = urlInput.trim();
       if (selectedFile) {
@@ -50,26 +55,44 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
         inputSource = uploadRes.path;
       }
 
+      setStatusMsg("Launching production pipeline...");
+      const isShorts = activeMode === "viral_shorts";
       await startPipeline({
         input_source: inputSource,
         style: selectedStyle,
         reframe_mode: activeMode === "split_gameplay" ? "split_gameplay" : "face_track",
         gameplay_theme: gameplayTheme,
-        extract_shorts: true,
+        extract_shorts: isShorts,
       });
 
       setUrlInput("");
       setSelectedFile(null);
       onPipelineStarted();
     } catch (err: any) {
-      alert("Failed to start pipeline: " + err.message);
+      setErrorMsg(err.message || "Failed to start pipeline");
     } finally {
       setIsSubmitting(false);
+      setStatusMsg(null);
     }
   };
 
   return (
     <div className="glass-card rounded-2xl p-6 border border-white/10 space-y-5">
+      {/* Dynamic Error Banner */}
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="font-bold">Error:</span>
+            <span>{errorMsg}</span>
+          </div>
+          <button
+            onClick={() => setErrorMsg(null)}
+            className="text-red-400 hover:text-white text-base font-bold px-1"
+          >
+            ×
+          </button>
+        </div>
+      )}
       {/* 1. YouTube Quick Connect Box (Reference 3) */}
       <div className="p-3.5 rounded-xl bg-dark-900/80 border border-white/5 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -116,7 +139,7 @@ export function IngestCard({ onPipelineStarted }: { onPipelineStarted: () => voi
         {isSubmitting ? (
           <>
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Streaming to Intel QSV Pipeline...</span>
+            <span>{statusMsg || "Streaming to Intel QSV Pipeline..."}</span>
           </>
         ) : (
           <>

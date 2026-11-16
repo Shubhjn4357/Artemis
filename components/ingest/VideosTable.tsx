@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ProjectItem } from "@/lib/api";
+import { ProjectItem, getMediaUrl } from "@/lib/api";
 import { Video, ExternalLink, Scissors, Trash2 } from "lucide-react";
 
 function YoutubeIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -54,7 +54,7 @@ export function VideosTable({
                     <div className="w-16 h-10 rounded-lg bg-dark-900 border border-white/10 overflow-hidden flex items-center justify-center">
                       {proj.thumbnail ? (
                         <img
-                          src={`/api/backend/media/${encodeURIComponent(proj.thumbnail.split(/[\\/]/).pop() || "")}`}
+                          src={getMediaUrl(proj.thumbnail)}
                           alt={proj.title}
                           className="w-full h-full object-cover"
                         />

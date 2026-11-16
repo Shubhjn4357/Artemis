@@ -30,7 +30,8 @@ export function usePipelineSocket() {
 
   useEffect(() => {
     // Determine WebSocket URL based on current host or standard localhost backend
-    const wsUrl = "ws://127.0.0.1:8000/ws/progress";
+    const host = typeof window !== "undefined" ? window.location.hostname || "127.0.0.1" : "127.0.0.1";
+    const wsUrl = `ws://${host}:8000/ws/progress`;
     let socket: WebSocket;
 
     function connect() {

@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect, useState, useRef } from "react";
-import { getClipDetails, renderTimeline, ClipItem } from "@/lib/api";
+import { getClipDetails, renderTimeline, getMediaUrl, ClipItem } from "@/lib/api";
 import { EditorHeader } from "@/components/editor/EditorHeader";
 import { ToolRail } from "@/components/editor/ToolRail";
 import { PresetsGrid, PresetCardItem } from "@/components/editor/PresetsGrid";
@@ -86,7 +86,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
     }
   };
 
-  const videoSrc = clip ? `/api/backend/media/${encodeURIComponent(clip.filename)}` : "";
+  const videoSrc = clip ? getMediaUrl(clip.filename) : "";
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-dark-900 text-gray-100 select-none">
