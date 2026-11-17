@@ -341,9 +341,9 @@ export default function ListPage() {
 
   const renderGenerationGrid = (items: Task[]) => (
     <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-      {items.map((task) => (
+      {items.map((task, idx) => (
         <GenerationCard
-          key={task.id}
+          key={`${task.id}-${idx}`}
           generation={task}
           showStatus
           selected={selectedTaskIds.includes(task.id)}
