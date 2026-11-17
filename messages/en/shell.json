@@ -2,7 +2,8 @@
   "nav": {
     "create": "Create",
     "library": "Library",
-    "social": "Social",
+    "voice": "Voice Studio",
+    "social": "Social & Scheduler",
     "analytics": "Analytics",
     "agents": "Agents & API",
     "settings": "Settings",

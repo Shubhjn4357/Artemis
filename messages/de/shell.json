@@ -2,6 +2,7 @@
   "nav": {
     "create": "Erstellen",
     "library": "Mediathek",
+    "voice": "Voice Studio",
     "social": "Social",
     "analytics": "Analysen",
     "agents": "Agenten & API",

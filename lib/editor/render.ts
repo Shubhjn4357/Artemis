@@ -254,11 +254,16 @@ function drawCaptions(
     remaining = group[group.length - 1].end - time;
   let scale = 1,
     alpha = 1;
-  if (karaoke && look.wordPop) scale = keyframes(t, [[0, 0.92], [0.14, 1]]);
-  else if (look.animation === "pop")
-    scale = keyframes(t, [[0, 0.88], [0.13, 1.06], [0.25, 1]]);
-  else if (look.animation === "bounce")
-    scale = keyframes(t, [[0, 0.7], [0.12, 1.12], [0.24, 1]]);
+  const easing = doc.effects?.easing || doc.motionEasing;
+  if (karaoke && look.wordPop) {
+    if (easing === "bounce") scale = keyframes(t, [[0, 0.72], [0.12, 1.15], [0.22, 0.94], [0.32, 1]]);
+    else if (easing === "spring") scale = keyframes(t, [[0, 0.82], [0.12, 1.1], [0.22, 0.97], [0.3, 1]]);
+    else if (easing === "ease-in-out") scale = keyframes(t, [[0, 0.9], [0.16, 1]]);
+    else scale = keyframes(t, [[0, 0.92], [0.14, 1]]);
+  } else if (look.animation === "bounce" || easing === "bounce")
+    scale = keyframes(t, [[0, 0.68], [0.12, 1.18], [0.2, 0.92], [0.28, 1.05], [0.36, 1]]);
+  else if (look.animation === "pop" || easing === "spring")
+    scale = keyframes(t, [[0, 0.84], [0.12, 1.12], [0.22, 0.98], [0.3, 1]]);
   else if (look.animation === "fade")
     alpha = Math.max(0, Math.min(1, t / 0.12, remaining / 0.12));
 

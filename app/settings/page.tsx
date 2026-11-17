@@ -1,782 +1,227 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { Bot, Check, Clapperboard, CreditCard, Languages, Loader2, Sparkles, Tag, Type } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { FontSelectOption, type FontOption } from "@/components/font-select-option";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { PaymentFailedBanner } from "@/components/payment-failed-banner";
-import { SubscriptionCancelBanner } from "@/components/subscription-cancel-banner";
-import { DeleteAccountSection } from "@/components/delete-account-section";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
-import { useSession } from "@/lib/auth-client";
-import { useSocialAccess } from "@/hooks/use-social-access";
-import {
-  annualFullPrice,
-  annualMonthlyEquivalent,
-  annualMonthsFree,
-  getPublicBillingPlans,
-  isPaidBillingPlan,
-  planPrice,
-  type BillingInterval,
-  type BillingPlanId,
-} from "@/lib/billing-plans";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import { BillingIntervalToggle, ComingSoonTag, UpgradeNudge, getUpgradeState, useBillingPlanText } from "@/components/billing/upgrade-prompt";
-import type { BillingSummary } from "@/hooks/use-billing-summary";
-import { startUpgrade } from "@/lib/start-upgrade";
-import { CreatorCodeField } from "@/components/billing/creator-code-field";
-import { toast } from "sonner";
-import { track } from "@/lib/datafast";
-import Link from "next/link";
-import { AlertCircle, Bot, Check, ChevronRight, Clock, CreditCard, Languages, Loader2, Mail, Megaphone, Share2, Type } from "lucide-react";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
+import { AISettings, type AIPreferences } from "@/components/settings/ai-settings";
+import { BrandingSettings, type BrandingPreferences } from "@/components/settings/branding-settings";
+import { IntroOutroSettings, type IntroOutroPreferences } from "@/components/settings/intro-outro-settings";
+import { getApiBase } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { FontSelectOption, type FontOption } from "@/components/font-select-option";
 
-interface UserPreferences {
+interface FullPreferences extends BrandingPreferences, AIPreferences, IntroOutroPreferences {
   fontFamily: string;
   fontSize: number;
   fontColor: string;
   notifyOnCompletion: boolean;
-  antigravityEnabled?: boolean;
-  geminiModel?: string;
-  smartKeyframes?: boolean;
-  autoSocialCaptions?: boolean;
-  geminiApiKey?: string;
 }
 
+const DEFAULT_PREFS: FullPreferences = {
+  fontFamily: "TikTokSans-Bold",
+  fontSize: 24,
+  fontColor: "#FFFFFF",
+  notifyOnCompletion: true,
+  brandName: "ArtemisStudio",
+  brandLogo: "",
+  watermarkPosition: "top-right",
+  watermarkOpacity: 85,
+  defaultTags: "#shorts #viral #trending #fyp",
+  defaultKeywords: "viral clips, podcast shorts, AI highlights",
+  antigravityEnabled: true,
+  geminiModel: "gemini-2.5-flash",
+  geminiApiKey: "",
+  smartKeyframes: true,
+  autoSocialCaptions: true,
+  customIntro: { enabled: false, type: "image", url: "", duration: 2.0 },
+  customOutro: { enabled: false, type: "image", url: "", duration: 3.0 },
+};
+
 export default function SettingsPage() {
-  const [fontFamily, setFontFamily] = useState("TikTokSans-Regular");
-  const [fontSize, setFontSize] = useState(24);
-  const [fontColor, setFontColor] = useState("#FFFFFF");
-  const [completionEmails, setCompletionEmails] = useState(true);
-  const [antigravityEnabled, setAntigravityEnabled] = useState(true);
-  const [geminiModel, setGeminiModel] = useState("gemini-2.5-flash");
-  const [smartKeyframes, setSmartKeyframes] = useState(true);
-  const [autoSocialCaptions, setAutoSocialCaptions] = useState(true);
-  const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [prefs, setPrefs] = useState<FullPreferences>(DEFAULT_PREFS);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(JSON.stringify(DEFAULT_PREFS));
   const [availableFonts, setAvailableFonts] = useState<FontOption[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [billingSummary, setBillingSummary] = useState<BillingSummary | null>(null);
-  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
-  const [isBillingActionLoading, setIsBillingActionLoading] = useState(false);
-  const [canCancelTransfer, setCanCancelTransfer] = useState(false);
-  const [billingInterval, setBillingInterval] = useState<BillingInterval>("month");
-  const { data: session, isPending } = useSession();
-  const socialAccess = useSocialAccess(Boolean(session?.user));
-  const t = useTranslations("settings");
-  const common = useTranslations("common");
-  const tLang = useTranslations("language");
-  const plans = useBillingPlanText();
 
-  const paidPlans = getPublicBillingPlans();
-  const upgradeState = getUpgradeState(billingSummary);
-  const paymentNeedsUpdate = upgradeState?.needsPayment ?? false;
-  const currentPaidPlan = paidPlans.find((plan) => plan.id === billingSummary?.plan);
-
-  // Stripe sends people back here after checkout or a plan change.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const outcome = params.get("billing");
-    if (outcome === "success" || outcome === "upgraded") {
-      toast.success(outcome === "upgraded" ? t("toasts.upgraded") : t("toasts.ready"));
-    }
-    if (outcome) {
-      params.delete("billing");
-      const query = params.toString();
-      window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
-    }
-  }, [t]);
+    // 1. Fetch available fonts
+    fetch(`${getApiBase()}/fonts`)
+      .then((res) => (res.ok ? res.json() : { fonts: [] }))
+      .then((data) => {
+        if (Array.isArray(data.fonts)) setAvailableFonts(data.fonts);
+      })
+      .catch(() => {});
 
-  const handlePlanChange = async (plan: BillingPlanId, interval: BillingInterval) => {
-    setIsBillingActionLoading(true);
-    try {
-      await startUpgrade(plan, "settings", interval);
-    } catch (upgradeError) {
-      toast.error(upgradeError instanceof Error ? upgradeError.message : plans.t("checkoutError"));
-      setIsBillingActionLoading(false);
-    }
-  };
-
-  // Load available fonts from backend and inject them into the page
-  useEffect(() => {
-    const loadFonts = async () => {
-      try {
-        const response = await fetch('/api/fonts', { cache: 'no-store' });
-        if (response.ok) {
-          const data = await response.json();
-          setAvailableFonts(data.fonts || []);
-
-          // Dynamically load fonts using @font-face
-          const fontFaceStyles = data.fonts.map((font: { name: string }) => {
-            return `
-              @font-face {
-                font-family: '${font.name}';
-                src: url('/api/fonts/${font.name}') format('truetype');
-                font-weight: normal;
-                font-style: normal;
-              }
-            `;
-          }).join('\n');
-
-          // Inject font styles into the page
-          const styleElement = document.createElement('style');
-          styleElement.id = 'custom-fonts';
-          styleElement.innerHTML = fontFaceStyles;
-
-          // Remove existing custom fonts style if present
-          const existingStyle = document.getElementById('custom-fonts');
-          if (existingStyle) {
-            existingStyle.remove();
-          }
-
-          document.head.appendChild(styleElement);
-        }
-      } catch (error) {
-        console.error('Failed to load fonts:', error);
-      }
-    };
-
-    loadFonts();
+    // 2. Fetch persistent preferences
+    fetch(`${getApiBase()}/preferences`)
+      .then((res) => (res.ok ? res.json() : DEFAULT_PREFS))
+      .then((data) => {
+        const merged = { ...DEFAULT_PREFS, ...data };
+        setPrefs(merged);
+        setSavedSnapshot(JSON.stringify(merged));
+      })
+      .catch(() => {})
+      .finally(() => setIsFetching(false));
   }, []);
 
-  // Load user preferences
-  useEffect(() => {
-    const loadPreferences = async () => {
-      if (!session?.user?.id) return;
-
-      setIsFetching(true);
-      try {
-        const response = await fetch('/api/preferences');
-        if (response.ok) {
-          const data: UserPreferences = await response.json();
-          setFontFamily(data.fontFamily);
-          setFontSize(data.fontSize);
-          setFontColor(data.fontColor);
-          setCompletionEmails(data.notifyOnCompletion ?? true);
-          setAntigravityEnabled(data.antigravityEnabled ?? true);
-          setGeminiModel(data.geminiModel ?? "gemini-2.5-flash");
-          setSmartKeyframes(data.smartKeyframes ?? true);
-          setAutoSocialCaptions(data.autoSocialCaptions ?? true);
-          setGeminiApiKey(data.geminiApiKey ?? "");
-          setSavedSnapshot(JSON.stringify([
-            data.fontFamily,
-            data.fontSize,
-            data.fontColor,
-            data.notifyOnCompletion ?? true,
-            data.antigravityEnabled ?? true,
-            data.geminiModel ?? "gemini-2.5-flash",
-            data.smartKeyframes ?? true,
-            data.autoSocialCaptions ?? true,
-            data.geminiApiKey ?? "",
-          ]));
-        }
-      } catch (error) {
-        console.error('Failed to load preferences:', error);
-      } finally {
-        setIsFetching(false);
-      }
-    };
-
-    loadPreferences();
-  }, [session?.user?.id]);
-
-  useEffect(() => {
-    const fetchBillingSummary = async () => {
-      if (!session?.user?.id) return;
-
-      try {
-        const response = await fetch("/api/tasks/billing-summary", {
-          cache: "no-store",
-        });
-
-        if (!response.ok) {
-          return;
-        }
-
-        const data: BillingSummary = await response.json();
-        setBillingSummary(data);
-      } catch (fetchError) {
-        console.error("Failed to fetch billing summary:", fetchError);
-      }
-    };
-
-    fetchBillingSummary();
-  }, [session?.user?.id]);
-
-  const handleBillingAction = async (selectedPlan?: BillingPlanId) => {
-    if (!billingSummary?.monetization_enabled) return;
-
-    const isPaid = isPaidBillingPlan(billingSummary.plan);
-
-    if (!isPaid) {
-      // Checkout goes through startUpgrade so a remembered creator code is applied.
-      try {
-        setIsBillingActionLoading(true);
-        track("billing_checkout_started", { plan: billingSummary.plan, selected_plan: selectedPlan });
-        await startUpgrade(selectedPlan ?? "pro", "settings", billingInterval);
-      } catch (billingError) {
-        setError(billingError instanceof Error ? billingError.message : t("plan.actionFailed"));
-        setIsBillingActionLoading(false);
-      }
-      return;
-    }
-
-    try {
-      setIsBillingActionLoading(true);
-      const response = await fetch("/api/billing/portal", { method: "POST" });
-      const responseText = await response.text();
-      let data: { url?: string; error?: string; code?: string } = {};
-      if (responseText) {
-        try {
-          data = JSON.parse(responseText);
-        } catch {
-          data = { error: responseText };
-        }
-      }
-
-      if (!response.ok || !data.url) {
-        setCanCancelTransfer(data.code === "billing_transfer_pending");
-        throw new Error(data.error || t("plan.actionFailed"));
-      }
-
-      track("billing_portal_opened", { plan: billingSummary.plan });
-      window.location.href = data.url;
-    } catch (billingError) {
-      setError(billingError instanceof Error ? billingError.message : t("plan.actionFailed"));
-    } finally {
-      setIsBillingActionLoading(false);
-    }
+  const updatePrefs = (patch: Partial<FullPreferences>) => {
+    setPrefs((prev) => ({ ...prev, ...patch }));
   };
 
-  const cancelTransferRenewal = async () => {
-    if (!window.confirm(t("plan.transferCancelConfirm"))) return;
-    setIsBillingActionLoading(true);
-    try {
-      const response = await fetch("/api/billing/cancel", { method: "POST" });
-      const data: { error?: string } = await response.json();
-      if (!response.ok) throw new Error(data.error || t("plan.actionFailed"));
-      setCanCancelTransfer(false);
-      setError(null);
-      toast.success(t("plan.transferCancelSuccess"));
-    } catch (billingError) {
-      setError(billingError instanceof Error ? billingError.message : t("plan.actionFailed"));
-    } finally {
-      setIsBillingActionLoading(false);
-    }
-  };
-
-  const handleSavePreferences = async () => {
+  const handleSave = async () => {
     setIsLoading(true);
-    setError(null);
-    setSuccess(false);
-
     try {
-      const response = await fetch('/api/preferences', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          fontFamily,
-          fontSize,
-          fontColor,
-          notifyOnCompletion: completionEmails,
-          antigravityEnabled,
-          geminiModel,
-          smartKeyframes,
-          autoSocialCaptions,
-          geminiApiKey,
-        }),
+      const res = await fetch(`${getApiBase()}/preferences`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(prefs),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || t("save.failed"));
+      if (res.ok) {
+        setSavedSnapshot(JSON.stringify(prefs));
+        setSuccess(true);
+        toast.success("ArtemisStudio preferences saved successfully!");
+        setTimeout(() => setSuccess(false), 2500);
+      } else {
+        toast.error("Failed to persist settings");
       }
-
-      track("preferences_saved");
-      setSavedSnapshot(JSON.stringify([
-        fontFamily,
-        fontSize,
-        fontColor,
-        completionEmails,
-        antigravityEnabled,
-        geminiModel,
-        smartKeyframes,
-        autoSocialCaptions,
-        geminiApiKey,
-      ]));
-      setSuccess(true);
-      setTimeout(() => setSuccess(false), 3000);
-    } catch (error) {
-      console.error('Error saving preferences:', error);
-      setError(error instanceof Error ? error.message : t("save.failed"));
+    } catch {
+      toast.error("Network error while saving settings");
     } finally {
       setIsLoading(false);
     }
   };
 
-
-
-  if (isPending || (session?.user && isFetching)) {
-    return (
-      <div role="status" aria-label={common("loading")} className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8 sm:px-8 md:py-10">
-        <Skeleton className="h-9 w-40" />
-        {[0, 1, 2].map((key) => <Skeleton key={key} className="h-40 w-full rounded-2xl" />)}
-      </div>
-    );
-  }
-
-  if (!session?.user) {
-    return (
-      <div className="mx-auto max-w-md px-4 py-24 text-center">
-        <h1 className="font-display text-3xl font-bold tracking-tight">{t("signInRequired.title")}</h1>
-        <p className="mb-8 mt-3 text-muted-foreground">{t("signInRequired.body")}</p>
-        <Link href="/sign-in">
-          <Button size="lg">{t("signInRequired.action")}</Button>
-        </Link>
-      </div>
-    );
-  }
-
-  const dirty = savedSnapshot !== null && savedSnapshot !== JSON.stringify([
-    fontFamily,
-    fontSize,
-    fontColor,
-    completionEmails,
-    antigravityEnabled,
-    geminiModel,
-    smartKeyframes,
-    autoSocialCaptions,
-    geminiApiKey,
-  ]);
-  // The save bar only appears once there's something to save (and briefly to confirm it).
-  const showSaveBar = dirty || isLoading || success;
-  const minuteLimit = billingSummary?.minute_limit ?? null;
-  const usageMinutes = billingSummary?.usage_minutes ?? 0;
-  const usagePct = minuteLimit ? Math.min(100, (usageMinutes / minuteLimit) * 100) : 0;
-  // Monthly Stripe subscribers can move to yearly billing for the same plan.
-  const canSwitchToYearly =
-    currentPaidPlan &&
-    billingSummary?.subscription_provider === "stripe" &&
-    billingSummary.billing_interval === "month" &&
-    !billingSummary.cancel_at;
+  const isDirty = savedSnapshot !== JSON.stringify(prefs);
 
   return (
-    <main className={cn("mx-auto w-full max-w-3xl px-4 pt-8 sm:px-8 md:pt-10", showSaveBar ? "pb-32" : "pb-16")}>
-      <h1 className="font-display text-3xl font-bold tracking-tight">{t("title")}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{t("intro")}</p>
+    <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-32 sm:px-8 md:pt-10">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="font-display text-3xl font-bold tracking-tight">Studio Settings</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Configure your local ArtemisStudio engine, AI models, brand watermarks, and auto-intro/outro.
+          </p>
+        </div>
+      </div>
 
       <div className="mt-8 space-y-6">
-        <Section icon={<Languages className="size-4" />} title={tLang("label")} description={t("languageDescription")}>
-          <LanguageSwitcher />
-        </Section>
+        {/* Section 1: Default Branding, Watermark & Social Tags */}
+        <SettingsCard
+          icon={<Tag className="size-4 text-emerald-500" />}
+          title="Branding, Watermark & Default Tags"
+          description="Customize default brand watermark, logo overlay, and auto-appended social hashtags."
+        >
+          <BrandingSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
+        </SettingsCard>
 
-        <Section icon={<Type className="size-4" />} title={t("captions.title")} description={t("captions.description")}>
-          <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_150px]">
-            <div className="space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="caption-default-font" className="text-sm">{t("captions.font")}</Label>
-                <Select value={fontFamily} onValueChange={setFontFamily} disabled={isLoading}>
-                  <SelectTrigger id="caption-default-font" className="w-full"><SelectValue placeholder={t("captions.selectFont")} /></SelectTrigger>
+        {/* Section 2: AI Engines & Models */}
+        <SettingsCard
+          icon={<Bot className="size-4 text-purple-500" />}
+          title="AI Engines & Models"
+          description="Manage Antigravity AI runtime, Gemini multimodal reasoning keys, and smart keyframe detection."
+        >
+          <AISettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
+        </SettingsCard>
+
+        {/* Section 3: Custom Start & End Frames (Intro & Outro) */}
+        <SettingsCard
+          icon={<Clapperboard className="size-4 text-amber-500" />}
+          title="Custom Intro & Outro Stingers"
+          description="Attach branded video bumpers or end-screen call-to-actions to every generated short."
+        >
+          <IntroOutroSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
+        </SettingsCard>
+
+        {/* Section 4: Subtitle Fonts & Styling */}
+        <SettingsCard
+          icon={<Type className="size-4 text-blue-500" />}
+          title="Default Subtitle & Caption Typography"
+          description="Set default caption font family, font size, and highlight colors."
+        >
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Default Font</Label>
+                <Select value={prefs.fontFamily} onValueChange={(v) => updatePrefs({ fontFamily: v })}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue placeholder="Select font" />
+                  </SelectTrigger>
                   <SelectContent>
-                    {availableFonts.map((font) => (
-                      <FontSelectOption key={font.name} font={font} />
+                    {availableFonts.map((f) => (
+                      <FontSelectOption key={f.name} font={f} />
                     ))}
-                    {availableFonts.length === 0 && <FontSelectOption font={{ name: "TikTokSans-Regular", display_name: "TikTok Sans Regular", scope: "system" }} />}
+                    {availableFonts.length === 0 && (
+                      <FontSelectOption font={{ name: "TikTokSans-Bold", display_name: "TikTok Sans Bold", scope: "system" }} />
+                    )}
                   </SelectContent>
                 </Select>
               </div>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-sm">{t("captions.size")}</Label>
-                  <span className="text-xs tabular-nums text-muted-foreground">{fontSize}px</span>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs">
+                  <span>Font Size</span>
+                  <span className="tabular-nums text-muted-foreground">{prefs.fontSize}px</span>
                 </div>
-                <Slider value={[fontSize]} onValueChange={(value) => setFontSize(value[0])} max={48} min={12} step={2} disabled={isLoading} aria-label={t("captions.fontSize")} />
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-sm">{t("captions.color")}</Label>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {["#FFFFFF", "#000000", "#FFD700", "#FF6B6B", "#4ECDC4", "#45B7D1"].map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => setFontColor(color)}
-                      disabled={isLoading}
-                      title={color}
-                      aria-label={t("captions.captionColor", { color })}
-                      className={cn("size-8 rounded-full border-2 transition-transform hover:scale-110 disabled:cursor-not-allowed", fontColor.toUpperCase() === color ? "border-foreground" : "border-border")}
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
-                  <label className="relative size-8 cursor-pointer overflow-hidden rounded-full border-2 border-dashed border-border" title={t("captions.customColor")}>
-                    <input type="color" value={fontColor} onChange={(e) => setFontColor(e.target.value)} disabled={isLoading} className="absolute inset-0 cursor-pointer opacity-0" aria-label={t("captions.customCaptionColor")} />
-                    <span className="absolute inset-1 rounded-full bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]" />
-                  </label>
-                  <Input
-                    type="text"
-                    value={fontColor}
-                    onChange={(e) => setFontColor(e.target.value)}
-                    disabled={isLoading}
-                    placeholder="#FFFFFF"
-                    aria-label={t("captions.captionColorHex")}
-                    className="ml-1 h-8 w-24 font-mono text-xs"
-                    pattern="^#[0-9A-Fa-f]{6}$"
-                  />
-                </div>
+                <Slider
+                  min={14}
+                  max={48}
+                  step={2}
+                  value={[prefs.fontSize]}
+                  onValueChange={([v]) => updatePrefs({ fontSize: v })}
+                />
               </div>
             </div>
+          </div>
+        </SettingsCard>
 
-            <div className="relative mx-auto aspect-[9/16] w-full max-w-[150px] overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_30%,oklch(0.5_0.05_50),oklch(0.2_0.01_50))]" aria-label={t("captions.preview")}>
-              <p
-                className="absolute inset-x-2 top-[70%] text-center font-bold leading-snug"
-                style={{
-                  color: fontColor,
-                  fontFamily: `'${fontFamily}', system-ui, sans-serif`,
-                  fontSize: `${Math.max(Math.min(fontSize * 0.5, 18), 9)}px`,
-                  textShadow: "0 2px 6px rgba(0,0,0,0.8), 0 0 2px rgba(0,0,0,0.9)",
-                }}
-              >
-                {t("captions.sample")}
+        {/* Section 5: Local Lifetime License */}
+        <SettingsCard
+          icon={<CreditCard className="size-4 text-emerald-400" />}
+          title="Local Engine License"
+          description="ArtemisStudio operates 100% locally with zero cloud subscription fees."
+        >
+          <div className="flex items-center justify-between rounded-xl bg-muted/40 p-4 border">
+            <div>
+              <p className="text-sm font-semibold flex items-center gap-2">
+                ArtemisStudio Lifetime Local Pro
+                <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-500">
+                  Active
+                </span>
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Unlimited processing on Windows 11 CPU / Intel Iris Xe · Hardware-accelerated QSV
               </p>
             </div>
           </div>
-        </Section>
-
-        <Section
-          icon={<Bot className="size-4 text-emerald-500" />}
-          title="Antigravity AI Engine & Gemini Intelligence"
-          description="Connects the app to your local Antigravity AI runtime. Uses Google Gemini models for deep transcript comprehension, viral moment scoring, and smart keyframe analysis."
-        >
-          <div className="space-y-5">
-            <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="antigravity-enabled" className="flex-col items-start gap-0.5">
-                <span className="text-sm font-medium">Enable Antigravity AI Analysis</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  Use Gemini multimodal AI to detect hooks, highlight keyframes, and optimize titles
-                </span>
-              </Label>
-              <Switch
-                id="antigravity-enabled"
-                checked={antigravityEnabled}
-                onCheckedChange={setAntigravityEnabled}
-                disabled={isLoading}
-              />
-            </div>
-
-            {antigravityEnabled && (
-              <div className="space-y-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="relative flex size-2">
-                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                      <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-                    </span>
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                      Antigravity Local Pipeline Ready
-                    </span>
-                  </div>
-                  <span className="rounded bg-background/80 px-2 py-0.5 text-[11px] font-mono text-muted-foreground border">
-                    Port 8000 · Direct Engine
-                  </span>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">AI Reasoning Model</Label>
-                    <Select value={geminiModel} onValueChange={setGeminiModel} disabled={isLoading}>
-                      <SelectTrigger className="h-9 text-xs">
-                        <SelectValue placeholder="Select model" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="gemini-2.5-flash">Gemini 2.5 Flash (Ultra Fast & Viral Scoring)</SelectItem>
-                        <SelectItem value="gemini-2.5-pro">Gemini 2.5 Pro (Deep Multimodal Analysis)</SelectItem>
-                        <SelectItem value="gemini-2.0-flash">Gemini 2.0 Flash</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Google Gemini API Key (Optional)</Label>
-                    <Input
-                      type="password"
-                      placeholder="AIzaSy... (uses local Antigravity if blank)"
-                      value={geminiApiKey}
-                      onChange={(e) => setGeminiApiKey(e.target.value)}
-                      disabled={isLoading}
-                      className="h-9 font-mono text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2 pt-1 border-t border-emerald-500/10">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Smart Keyframe & B-roll Detection</span>
-                    <Switch
-                      checked={smartKeyframes}
-                      onCheckedChange={setSmartKeyframes}
-                      disabled={isLoading}
-                      className="scale-90"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Auto-Generate Viral Titles & Social Captions</span>
-                    <Switch
-                      checked={autoSocialCaptions}
-                      onCheckedChange={setAutoSocialCaptions}
-                      disabled={isLoading}
-                      className="scale-90"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </Section>
-
-        <Section icon={<Mail className="size-4" />} title={t("notifications.title")} description={t("notifications.description")}>
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="completion-emails" className="flex-col items-start gap-0.5">
-              <span className="text-sm font-medium">{t("notifications.emails")}</span>
-              <span className="text-xs font-normal text-muted-foreground">{t("notifications.emailsHint")}</span>
-            </Label>
-            <Switch id="completion-emails" checked={completionEmails} onCheckedChange={setCompletionEmails} disabled={isLoading} />
-          </div>
-        </Section>
-
-        {billingSummary?.monetization_enabled && (
-          <Section id="plan" icon={<CreditCard className="size-4" />} title={t("plan.title")} description={paymentNeedsUpdate || isPaidBillingPlan(billingSummary.plan) ? t("plan.paidDescription") : t("plan.freeDescription")}>
-            <div className="space-y-4">
-              <div className="rounded-xl bg-muted/50 p-4">
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-semibold">
-                    {plans.planName(billingSummary.plan)}
-                    <span className="ml-2 text-xs font-normal capitalize text-muted-foreground">{billingSummary.subscription_status}</span>
-                  </p>
-                  <p className="text-sm tabular-nums text-muted-foreground">
-                    {minuteLimit === null ? t("plan.usageMinutes", { used: usageMinutes }) : t("plan.usageMinutesOf", { used: usageMinutes, limit: minuteLimit })}
-                  </p>
-                </div>
-                {minuteLimit !== null && (
-                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-background"><div className="h-full rounded-full bg-brand" style={{ width: `${usagePct}%` }} /></div>
-                )}
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {paymentNeedsUpdate && !upgradeState?.isPaid
-                    ? t("paymentFailed.paused")
-                    : !upgradeState?.isPaid
-                    ? t("plan.noneYet")
-                    : minuteLimit === null
-                    ? t("plan.minutesThisMonth", { used: usageMinutes })
-                    : upgradeState.atLimit
-                    ? (upgradeState.resetsOn
-                      ? t("plan.allUsedRefresh", { limit: plans.formatMinutes(minuteLimit), date: upgradeState.resetsOn })
-                      : t("plan.allUsedPeriod", { limit: plans.formatMinutes(minuteLimit) }))
-                    : (upgradeState.resetsOn
-                      ? t("plan.leftRefresh", { left: plans.formatMinutes(Math.max(minuteLimit - usageMinutes, 0)), date: upgradeState.resetsOn })
-                      : t("plan.leftPeriod", { left: plans.formatMinutes(Math.max(minuteLimit - usageMinutes, 0)) }))}
-                </p>
-                {upgradeState?.isPaid && billingSummary.output_short_side && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {billingSummary.legacy_hd
-                      ? t("plan.clipsResolutionLegacy", { resolution: `${billingSummary.output_short_side}p` })
-                      : t("plan.clipsResolution", { resolution: `${billingSummary.output_short_side}p` })}
-                    {billingSummary.billing_interval === "year" ? ` · ${t("plan.billedYearly")}` : ""}
-                  </p>
-                )}
-              </div>
-
-              {billingSummary.cancel_at && billingSummary.subscription_provider === "stripe" && (
-                <SubscriptionCancelBanner
-                  cancelAt={billingSummary.cancel_at}
-                  onRestarted={() => setBillingSummary((prev) => (prev ? { ...prev, cancel_at: null } : prev))}
-                />
-              )}
-
-              {paymentNeedsUpdate && <PaymentFailedBanner />}
-
-              {isPaidBillingPlan(billingSummary.plan) ? (
-                billingSummary.subscription_provider === "apple" ? (
-                  <p className="rounded-lg border px-3 py-2 text-sm text-muted-foreground">{t("plan.appStore")}</p>
-                ) : (
-                  <div className="space-y-3">
-                    {!paymentNeedsUpdate && upgradeState?.nextPlan && (
-                      <UpgradeNudge
-                        title={
-                          currentPaidPlan
-                            ? t(
-                                upgradeState.nextPlan.resolution !== currentPaidPlan.resolution && !billingSummary.legacy_hd
-                                  ? "plan.upgradeMultiplierHd"
-                                  : "plan.upgradeMultiplier",
-                                {
-                                  multiplier: formatRatio(upgradeState.nextPlan.minuteLimit / currentPaidPlan.minuteLimit),
-                                  resolution: upgradeState.nextPlan.resolution,
-                                  plan: plans.planName(upgradeState.nextPlan.id),
-                                },
-                              )
-                            : t("plan.upgradeMore", { plan: plans.planName(upgradeState.nextPlan.id) })
-                        }
-                        description={t("plan.upgradeDescription", {
-                          price: upgradeState.nextPlan.priceMonthly,
-                          minutes: plans.formatMinutes(upgradeState.nextPlan.minuteLimit),
-                          resolution: upgradeState.nextPlan.resolution,
-                          length: plans.formatMinutes(upgradeState.nextPlan.youtubeMaxMinutes),
-                        })}
-                        action={t("plan.upgrade")}
-                        onAction={() => handlePlanChange(upgradeState.nextPlan!.id, billingSummary.billing_interval ?? "month")}
-                        loading={isBillingActionLoading}
-                      />
-                    )}
-                    {!paymentNeedsUpdate && canSwitchToYearly && annualMonthsFree(currentPaidPlan) > 0 && (
-                      <UpgradeNudge
-                        title={t("plan.switchYearlyTitle", { count: annualMonthsFree(currentPaidPlan) })}
-                        description={t("plan.switchYearlyDescription", {
-                          price: currentPaidPlan.priceAnnual,
-                          monthly: annualMonthlyEquivalent(currentPaidPlan),
-                        })}
-                        action={t("plan.switch")}
-                        onAction={() => handlePlanChange(currentPaidPlan.id, "year")}
-                        loading={isBillingActionLoading}
-                      />
-                    )}
-                    {billingSummary.subscription_provider === "affiliate" ? (
-                      <p className="rounded-lg border px-3 py-2 text-sm text-muted-foreground">{t("plan.affiliate")}</p>
-                    ) : (
-                      <Button type="button" variant="outline" onClick={() => handleBillingAction()} disabled={isBillingActionLoading}>
-                        {isBillingActionLoading ? t("plan.loading") : t("plan.manage")}
-                      </Button>
-                    )}
-                  </div>
-                )
-              ) : paymentNeedsUpdate ? null : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <BillingIntervalToggle
-                    className="justify-self-start sm:col-span-2"
-                    value={billingInterval}
-                    onChange={setBillingInterval}
-                    plan={paidPlans[0]}
-                  />
-                  {paidPlans.map((plan) => (
-                    <button
-                      key={plan.id}
-                      type="button"
-                      onClick={() => handleBillingAction(plan.id)}
-                      disabled={isBillingActionLoading}
-                      className={cn(
-                        "rounded-xl border p-4 text-left transition-colors hover:border-foreground/30 disabled:opacity-60",
-                        plan.highlighted && "border-foreground ring-1 ring-foreground",
-                      )}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold">{plans.planName(plan.id)}</span>
-                        {plan.highlighted && <span className="text-xs text-muted-foreground">{plans.t("mostPopular")}</span>}
-                      </span>
-                      <span className="mt-1 block text-2xl font-bold tracking-tight">
-                        {billingInterval === "year" && annualMonthsFree(plan) > 0 && (
-                          <span className="mr-1.5 text-sm font-normal text-muted-foreground line-through">${annualFullPrice(plan)}</span>
-                        )}
-                        ${planPrice(plan, billingInterval)}
-                        <span className="text-xs font-normal text-muted-foreground">
-                          {billingInterval === "year" ? plans.t("perYear") : plans.t("perMonth")}
-                        </span>
-                      </span>
-                      {billingInterval === "year" && (
-                        <span className="block text-xs text-muted-foreground">
-                          {t("plan.monthlyEquivalentYearly", { price: annualMonthlyEquivalent(plan) })}
-                        </span>
-                      )}
-                      <span className="mt-3 block space-y-1.5">
-                        {plans.highlights(plan).map((highlight) => (
-                          <span key={highlight} className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                            <Check className="mt-0.5 size-3 shrink-0" />{highlight}
-                          </span>
-                        ))}
-                        {plans.comingSoon(plan) && (
-                          <span className="flex items-start gap-1.5 text-xs text-muted-foreground/80">
-                            <Clock className="mt-0.5 size-3 shrink-0" />
-                            <span>{plans.comingSoon(plan)} <ComingSoonTag /></span>
-                          </span>
-                        )}
-                      </span>
-                      <span className={cn("mt-4 flex h-9 items-center justify-center rounded-lg text-sm font-medium", plan.highlighted ? "bg-primary text-primary-foreground" : "bg-muted")}>
-                        {isBillingActionLoading ? t("plan.openingCheckout") : t("plan.choose", { name: plans.planName(plan.id) })}
-                      </span>
-                    </button>
-                  ))}
-                  <CreatorCodeField className="justify-self-start sm:col-span-2" />
-                </div>
-              )}
-            </div>
-          </Section>
-        )}
-
-        <Link href="/settings/api-keys" className="group flex items-center gap-4 rounded-2xl border bg-background p-5 transition-colors hover:border-foreground/25">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-muted"><Bot className="size-4" /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">{t("links.agentsTitle")}</span>
-            <span className="block text-xs text-muted-foreground">{t("links.agentsDescription")}</span>
-          </span>
-          <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-        </Link>
-
-        {socialAccess === true && (
-          <Link href="/settings/social" className="group flex items-center gap-4 rounded-2xl border bg-background p-5 transition-colors hover:border-foreground/25">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-muted"><Share2 className="size-4" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">{t("links.socialTitle")}</span>
-              <span className="block text-xs text-muted-foreground">{t("links.socialDescription")}</span>
-            </span>
-            <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-          </Link>
-        )}
-
-        <Link href="/settings/creator-program" className="group flex items-center gap-4 rounded-2xl border bg-background p-5 transition-colors hover:border-foreground/25">
-          <span className="flex size-9 items-center justify-center rounded-lg bg-muted"><Megaphone className="size-4" /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">{t("links.creatorTitle")}</span>
-            <span className="block text-xs text-muted-foreground">{t("links.creatorDescription")}</span>
-          </span>
-          <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-        </Link>
-
-        <DeleteAccountSection
-          email={session.user.email}
-          hasAppStoreSubscription={
-            billingSummary?.subscription_provider === "apple" &&
-            ["active", "trialing", "past_due"].includes(billingSummary.subscription_status)
-          }
-        />
-
-        {error && (
-          <Alert className="border-red-200 bg-red-50 dark:border-red-900/60 dark:bg-red-950/40">
-            <AlertCircle className="h-4 w-4 text-red-500" />
-            <AlertDescription className="text-sm text-red-700 dark:text-red-300">
-              {error}
-              {canCancelTransfer && <Button type="button" variant="outline" className="ml-3" disabled={isBillingActionLoading} onClick={cancelTransferRenewal}>{t("plan.transferCancel")}</Button>}
-            </AlertDescription>
-          </Alert>
-        )}
+        </SettingsCard>
       </div>
 
-      {showSaveBar && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 pb-4 pointer-events-none md:bottom-0 md:pb-6 md:pl-64">
-          <div className="pointer-events-auto flex w-full max-w-3xl animate-in fade-in slide-in-from-bottom-4 duration-200 items-center justify-between gap-4 rounded-2xl border bg-background/95 px-4 py-3 shadow-lg backdrop-blur max-md:mr-14">
-            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-              {success ? <><Check className="size-4 text-emerald-600" />{t("save.saved")}</>
-                : <><span className="size-2 rounded-full bg-brand" />{t("save.unsaved")}</>}
+      {/* Floating Save Bar */}
+      {(isDirty || isLoading || success) && (
+        <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 pointer-events-none md:pl-64">
+          <div className="pointer-events-auto flex w-full max-w-3xl items-center justify-between gap-4 rounded-2xl border bg-background/95 px-5 py-3 shadow-2xl backdrop-blur">
+            <p className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
+              {success ? (
+                <>
+                  <Check className="size-4 text-emerald-500" /> Settings saved!
+                </>
+              ) : (
+                <>
+                  <span className="size-2 rounded-full bg-amber-500 animate-pulse" /> Unsaved changes
+                </>
+              )}
             </p>
-            <Button onClick={handleSavePreferences} disabled={isLoading}>
-              {isLoading ? <><Loader2 className="size-4 animate-spin" />{t("save.saving")}</> : t("save.button")}
+            <Button size="sm" onClick={handleSave} disabled={isLoading} className="gap-2 text-xs">
+              {isLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+              Save Preferences
             </Button>
           </div>
         </div>
@@ -785,10 +230,20 @@ export default function SettingsPage() {
   );
 }
 
-function Section({ id, icon, title, description, children }: { id?: string; icon: React.ReactNode; title: string; description: string; children: React.ReactNode }) {
+function SettingsCard({
+  icon,
+  title,
+  description,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section id={id} className="scroll-mt-6 rounded-2xl border bg-background">
-      <div className="flex items-start gap-3 border-b px-5 py-4">
+    <section className="rounded-2xl border bg-background overflow-hidden">
+      <div className="flex items-start gap-3 border-b px-5 py-4 bg-muted/20">
         <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">{icon}</span>
         <div>
           <h2 className="text-sm font-semibold">{title}</h2>
@@ -798,10 +253,4 @@ function Section({ id, icon, title, description, children }: { id?: string; icon
       <div className="p-5">{children}</div>
     </section>
   );
-}
-
-/** 2.5 → "2.5", 3 → "3". */
-function formatRatio(ratio: number) {
-  const rounded = Math.round(ratio * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }

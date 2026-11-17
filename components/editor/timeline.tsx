@@ -361,6 +361,40 @@ export function Timeline({
         >
           {t("timeline.setOut")}
         </ToolButton>
+        <ToolButton
+          label="-1 Frame (0.04s)"
+          size="sm"
+          className="h-7 px-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+          onClick={() => seek(clamp(currentTime - 0.04, 0, asset.duration))}
+        >
+          -1f
+        </ToolButton>
+        <ToolButton
+          label="+1 Frame (0.04s)"
+          size="sm"
+          className="h-7 px-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
+          onClick={() => seek(clamp(currentTime + 0.04, 0, asset.duration))}
+        >
+          +1f
+        </ToolButton>
+        <Separator orientation="vertical" className="mx-1.5 !h-4" />
+        <label htmlFor="studio-av-sync" className="flex items-center gap-1 text-xs text-muted-foreground" title="Audio-Video Sync Offset in Milliseconds">
+          A/V Sync
+          <Input
+            id="studio-av-sync"
+            className="h-7 w-[3.8rem] rounded-md border-0 bg-stone-100 px-1 font-mono text-xs shadow-none [appearance:textfield] tabular-nums focus-visible:ring-2 dark:bg-stone-900"
+            aria-label="A/V Sync Offset"
+            type="number"
+            min={-500}
+            max={500}
+            step={10}
+            value={doc.avSyncOffsetMs ?? 0}
+            onChange={(e) =>
+              update((d) => ({ ...d, avSyncOffsetMs: Number(e.target.value) }), "avSync")
+            }
+          />
+          <span className="text-[10px] text-muted-foreground">ms</span>
+        </label>
         <div className="ml-auto flex items-center gap-1.5">
           <span className="mr-2 font-mono text-xs text-muted-foreground tabular-nums max-xl:hidden">
             {t(doc.segments.length === 1 ? "timeline.summaryOne" : "timeline.summaryOther", {

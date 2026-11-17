@@ -50,12 +50,15 @@ export interface Framing {
   x: number;
   y: number;
 }
+export type EasingCurve = "linear" | "ease-in-out" | "spring" | "bounce";
+
 export interface Effects {
   brightness: number;
   contrast: number;
   saturation: number;
   blur: number;
   hue: number;
+  easing?: EasingCurve;
 }
 /** A Pexels video rendition; the server only downloads from Pexels' CDN. */
 export interface BRollFootage {
@@ -95,6 +98,8 @@ export interface EditDocument {
   effects: Effects;
   volume: number;
   muted: boolean;
+  avSyncOffsetMs?: number;
+  motionEasing?: EasingCurve;
   /** Headline shown at the top for the first seconds; absent on very old drafts. */
   hookTitle?: string;
   /** Hook visibility in edited/output seconds. Missing preserves the generated default. */
@@ -165,6 +170,7 @@ export const DEFAULT_EFFECTS: Effects = {
   saturation: 100,
   blur: 0,
   hue: 0,
+  easing: "spring",
 };
 export const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));

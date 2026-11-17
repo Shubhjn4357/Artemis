@@ -83,7 +83,7 @@ export function Preview({
   const pictureRef = useRef<HTMLDivElement>(null);
   const [previewWidth, setPreviewWidth] = useState(270);
   const canvasRef = useRef<HTMLCanvasElement>(null),
-    audioRef = useRef<{ context: AudioContext; gain: GainNode } | null>(null);
+    audioRef = useRef<{ context: AudioContext; gain: GainNode; delay: DelayNode } | null>(null);
   // One hidden, muted player per stock video, kept in step with the clip.
   const brollPlayers = useRef(new Map<string, HTMLVideoElement>());
   const footage = [
@@ -127,9 +127,13 @@ export function Preview({
     if (!audioRef.current && asset.hasAudio) {
       const context = new AudioContext();
       const gain = context.createGain();
-      context.createMediaElementSource(video).connect(gain);
+      const delay = context.createDelay(1.0);
+      const offsetSec = Math.max(0, Math.min(1.0, (doc.avSyncOffsetMs ?? 0) / 1000));
+      delay.delayTime.value = offsetSec;
+      context.createMediaElementSource(video).connect(delay);
+      delay.connect(gain);
       gain.connect(context.destination);
-      audioRef.current = { context, gain };
+      audioRef.current = { context, gain, delay };
     }
     if (audioRef.current) {
       audioRef.current.gain.gain.value = doc.muted ? 0 : doc.volume;
@@ -154,6 +158,12 @@ export function Preview({
     if (audioRef.current)
       audioRef.current.gain.gain.value = doc.muted ? 0 : doc.volume;
   }, [doc.volume, doc.muted, rate, videoRef]);
+  useEffect(() => {
+    if (audioRef.current?.delay) {
+      const offsetSec = Math.max(0, Math.min(1.0, (doc.avSyncOffsetMs ?? 0) / 1000));
+      audioRef.current.delay.delayTime.setValueAtTime(offsetSec, audioRef.current.context.currentTime);
+    }
+  }, [doc.avSyncOffsetMs]);
   useEffect(() => {
     const video = videoRef.current;
     if (video) {

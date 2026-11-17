@@ -200,6 +200,8 @@ export async function renderTimeline(payload: {
   hook_title?: string;
   split_gameplay?: boolean;
   gameplay_theme?: string;
+  av_sync_offset_ms?: number;
+  motion_easing?: string;
 }): Promise<{ output_filename: string; status: string }> {
   const res = await apiFetch("/timeline/render", {
     method: "POST",
@@ -209,3 +211,6 @@ export async function renderTimeline(payload: {
   if (!res.ok) throw new Error("Timeline render failed");
   return await res.json();
 }
+
+export * from "./api-social";
+export * from "./api-voice";

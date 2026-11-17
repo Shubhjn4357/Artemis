@@ -864,6 +864,34 @@ export function Inspector({
                 />
               ))}
             </Section>
+            <Section
+              title="Animation & Easing Curves"
+              description="Timing curve for dynamic word pops, zooms, and B-roll transitions."
+            >
+              <div className="grid grid-cols-2 gap-2">
+                {(["linear", "ease-in-out", "spring", "bounce"] as const).map((curve) => (
+                  <Button
+                    key={curve}
+                    type="button"
+                    variant={doc.effects.easing === curve || (!doc.effects.easing && curve === "spring") ? "default" : "outline"}
+                    size="sm"
+                    className="h-8 text-xs capitalize"
+                    onClick={() =>
+                      update(
+                        (d) => ({
+                          ...d,
+                          motionEasing: curve,
+                          effects: { ...d.effects, easing: curve },
+                        }),
+                        "easing",
+                      )
+                    }
+                  >
+                    {curve}
+                  </Button>
+                ))}
+              </div>
+            </Section>
           </TabsContent>
         </div>
       </Tabs>
