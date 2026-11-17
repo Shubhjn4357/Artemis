@@ -134,11 +134,12 @@ async function requestUploadAuthorization(file: File): Promise<UploadAuthorizati
 export async function uploadVideoFile(
   file: File,
   maxBytes: number = maxVideoUploadBytes(),
+  onProgress?: (percent: number) => void,
 ): Promise<string> {
   if (file.size > maxBytes) {
     throw new Error(uploadTooLargeMessage(maxBytes, file.size));
   }
-  return uploadVideoFileViaProxy(file, maxBytes);
+  return uploadVideoFileViaProxy(file, maxBytes, onProgress);
 }
 
 async function uploadVideoFileToS3(file: File, authorization: S3UploadAuthorization): Promise<string> {
@@ -232,29 +233,62 @@ async function uploadVideoFileToS3(file: File, authorization: S3UploadAuthorizat
 export async function uploadVideoFileViaProxy(
   file: File,
   maxBytes: number = maxVideoUploadBytes(),
+  onProgress?: (percent: number) => void,
 ): Promise<string> {
   const formData = new FormData();
+  formData.append("file", file);
   formData.append("video", file);
 
-  const uploadResponse = await fetch("/api/upload", {
-    method: "POST",
-    body: formData,
-  });
+  const directBase = typeof window !== "undefined"
+    ? `http://${window.location.hostname || "127.0.0.1"}:8000/api`
+    : "";
 
-  if (!uploadResponse.ok) {
-    const fallbackMessage =
-      uploadResponse.status === 413
-        ? uploadTooLargeMessage(maxBytes)
-        : `Upload error: ${uploadResponse.status}`;
-    const uploadError = await parseApiError(uploadResponse, fallbackMessage);
-    throw new Error(formatSupportMessage(uploadError));
+  const endpoints = directBase ? [`${directBase}/upload`, "/api/upload"] : ["/api/upload"];
+  let lastError: Error | null = null;
+
+  for (const endpoint of endpoints) {
+    try {
+      const result = await new Promise<{ path?: string; video_path?: string }>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", endpoint, true);
+
+        if (xhr.upload && onProgress) {
+          xhr.upload.onprogress = (evt) => {
+            if (evt.lengthComputable && evt.total > 0) {
+              const pct = Math.min(100, Math.round((evt.loaded / evt.total) * 100));
+              onProgress(pct);
+            }
+          };
+        }
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              resolve(JSON.parse(xhr.responseText));
+            } catch {
+              reject(new Error("Invalid JSON response from video upload endpoint."));
+            }
+          } else {
+            const msg = xhr.status === 413 ? uploadTooLargeMessage(maxBytes) : `Upload failed (${xhr.status})`;
+            reject(new Error(msg));
+          }
+        };
+
+        xhr.onerror = () => reject(new Error("Network connection error during video upload."));
+        xhr.ontimeout = () => reject(new Error("Upload timed out."));
+
+        xhr.send(formData);
+      });
+
+      const path = result.video_path || result.path;
+      if (typeof path === "string" && path) {
+        onProgress?.(100);
+        return path;
+      }
+    } catch (err: any) {
+      lastError = err;
+    }
   }
 
-  const uploadResult = await uploadResponse.json();
-  const path = uploadResult.video_path || uploadResult.path;
-  if (typeof path !== "string" || !path) {
-    throw new Error("Upload finished without a video path. Please try again.");
-  }
-
-  return path;
+  throw lastError || new Error("Upload failed. Please check backend connection.");
 }

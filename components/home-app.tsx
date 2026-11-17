@@ -776,8 +776,10 @@ export default function HomeApp() {
       const normalizedFilteredWords = filteredWords.split(",").map((word) => word.trim().toLowerCase()).filter(Boolean);
 
       if (sourceType === "upload" && file) {
-        setStatusMessage(t("status.uploading"));
-        videoUrl = await uploadVideoFile(file, uploadLimitBytes);
+        setStatusMessage(`${t("status.uploading")} (0%)`);
+        videoUrl = await uploadVideoFile(file, uploadLimitBytes, (pct) => {
+          setStatusMessage(`${t("status.uploading")} (${pct}%)`);
+        });
       }
 
       const request: Record<string, unknown> = {

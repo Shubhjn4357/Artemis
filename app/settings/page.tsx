@@ -11,7 +11,7 @@ import { PaymentFailedBanner } from "@/components/payment-failed-banner";
 import { SubscriptionCancelBanner } from "@/components/subscription-cancel-banner";
 import { DeleteAccountSection } from "@/components/delete-account-section";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { useSession } from "@/lib/auth-client";
@@ -43,6 +43,11 @@ interface UserPreferences {
   fontSize: number;
   fontColor: string;
   notifyOnCompletion: boolean;
+  antigravityEnabled?: boolean;
+  geminiModel?: string;
+  smartKeyframes?: boolean;
+  autoSocialCaptions?: boolean;
+  geminiApiKey?: string;
 }
 
 export default function SettingsPage() {
@@ -50,6 +55,11 @@ export default function SettingsPage() {
   const [fontSize, setFontSize] = useState(24);
   const [fontColor, setFontColor] = useState("#FFFFFF");
   const [completionEmails, setCompletionEmails] = useState(true);
+  const [antigravityEnabled, setAntigravityEnabled] = useState(true);
+  const [geminiModel, setGeminiModel] = useState("gemini-2.5-flash");
+  const [smartKeyframes, setSmartKeyframes] = useState(true);
+  const [autoSocialCaptions, setAutoSocialCaptions] = useState(true);
+  const [geminiApiKey, setGeminiApiKey] = useState("");
   const [availableFonts, setAvailableFonts] = useState<FontOption[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
@@ -152,7 +162,22 @@ export default function SettingsPage() {
           setFontSize(data.fontSize);
           setFontColor(data.fontColor);
           setCompletionEmails(data.notifyOnCompletion ?? true);
-          setSavedSnapshot(JSON.stringify([data.fontFamily, data.fontSize, data.fontColor, data.notifyOnCompletion ?? true]));
+          setAntigravityEnabled(data.antigravityEnabled ?? true);
+          setGeminiModel(data.geminiModel ?? "gemini-2.5-flash");
+          setSmartKeyframes(data.smartKeyframes ?? true);
+          setAutoSocialCaptions(data.autoSocialCaptions ?? true);
+          setGeminiApiKey(data.geminiApiKey ?? "");
+          setSavedSnapshot(JSON.stringify([
+            data.fontFamily,
+            data.fontSize,
+            data.fontColor,
+            data.notifyOnCompletion ?? true,
+            data.antigravityEnabled ?? true,
+            data.geminiModel ?? "gemini-2.5-flash",
+            data.smartKeyframes ?? true,
+            data.autoSocialCaptions ?? true,
+            data.geminiApiKey ?? "",
+          ]));
         }
       } catch (error) {
         console.error('Failed to load preferences:', error);
@@ -265,6 +290,11 @@ export default function SettingsPage() {
           fontSize,
           fontColor,
           notifyOnCompletion: completionEmails,
+          antigravityEnabled,
+          geminiModel,
+          smartKeyframes,
+          autoSocialCaptions,
+          geminiApiKey,
         }),
       });
 
@@ -274,7 +304,17 @@ export default function SettingsPage() {
       }
 
       track("preferences_saved");
-      setSavedSnapshot(JSON.stringify([fontFamily, fontSize, fontColor, completionEmails]));
+      setSavedSnapshot(JSON.stringify([
+        fontFamily,
+        fontSize,
+        fontColor,
+        completionEmails,
+        antigravityEnabled,
+        geminiModel,
+        smartKeyframes,
+        autoSocialCaptions,
+        geminiApiKey,
+      ]));
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
     } catch (error) {
@@ -308,7 +348,17 @@ export default function SettingsPage() {
     );
   }
 
-  const dirty = savedSnapshot !== null && savedSnapshot !== JSON.stringify([fontFamily, fontSize, fontColor, completionEmails]);
+  const dirty = savedSnapshot !== null && savedSnapshot !== JSON.stringify([
+    fontFamily,
+    fontSize,
+    fontColor,
+    completionEmails,
+    antigravityEnabled,
+    geminiModel,
+    smartKeyframes,
+    autoSocialCaptions,
+    geminiApiKey,
+  ]);
   // The save bar only appears once there's something to save (and briefly to confirm it).
   const showSaveBar = dirty || isLoading || success;
   const minuteLimit = billingSummary?.minute_limit ?? null;
@@ -401,6 +451,97 @@ export default function SettingsPage() {
                 {t("captions.sample")}
               </p>
             </div>
+          </div>
+        </Section>
+
+        <Section
+          icon={<Bot className="size-4 text-emerald-500" />}
+          title="Antigravity AI Engine & Gemini Intelligence"
+          description="Connects the app to your local Antigravity AI runtime. Uses Google Gemini models for deep transcript comprehension, viral moment scoring, and smart keyframe analysis."
+        >
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor="antigravity-enabled" className="flex-col items-start gap-0.5">
+                <span className="text-sm font-medium">Enable Antigravity AI Analysis</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  Use Gemini multimodal AI to detect hooks, highlight keyframes, and optimize titles
+                </span>
+              </Label>
+              <Switch
+                id="antigravity-enabled"
+                checked={antigravityEnabled}
+                onCheckedChange={setAntigravityEnabled}
+                disabled={isLoading}
+              />
+            </div>
+
+            {antigravityEnabled && (
+              <div className="space-y-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex size-2">
+                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                    </span>
+                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                      Antigravity Local Pipeline Ready
+                    </span>
+                  </div>
+                  <span className="rounded bg-background/80 px-2 py-0.5 text-[11px] font-mono text-muted-foreground border">
+                    Port 8000 · Direct Engine
+                  </span>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">AI Reasoning Model</Label>
+                    <Select value={geminiModel} onValueChange={setGeminiModel} disabled={isLoading}>
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue placeholder="Select model" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="gemini-2.5-flash">Gemini 2.5 Flash (Ultra Fast & Viral Scoring)</SelectItem>
+                        <SelectItem value="gemini-2.5-pro">Gemini 2.5 Pro (Deep Multimodal Analysis)</SelectItem>
+                        <SelectItem value="gemini-2.0-flash">Gemini 2.0 Flash</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Google Gemini API Key (Optional)</Label>
+                    <Input
+                      type="password"
+                      placeholder="AIzaSy... (uses local Antigravity if blank)"
+                      value={geminiApiKey}
+                      onChange={(e) => setGeminiApiKey(e.target.value)}
+                      disabled={isLoading}
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2 pt-1 border-t border-emerald-500/10">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">Smart Keyframe & B-roll Detection</span>
+                    <Switch
+                      checked={smartKeyframes}
+                      onCheckedChange={setSmartKeyframes}
+                      disabled={isLoading}
+                      className="scale-90"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">Auto-Generate Viral Titles & Social Captions</span>
+                    <Switch
+                      checked={autoSocialCaptions}
+                      onCheckedChange={setAutoSocialCaptions}
+                      disabled={isLoading}
+                      className="scale-90"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </Section>
 

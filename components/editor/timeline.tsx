@@ -188,30 +188,69 @@ export function Timeline({
 
   // Trim a clip by dragging its edge; the clips after it ripple.
   const trim = useRef<{ id: string; edge: "start" | "end"; x: number; start: number; end: number; scale: number } | null>(null);
+  const rafTrim = useRef<number | null>(null);
+
   const beginTrim = (e: React.PointerEvent, segmentIndex: number, edge: "start" | "end") => {
     e.stopPropagation();
     const segment = doc.segments[segmentIndex];
     select(segmentIndex);
     trim.current = { id: segment.id, edge, x: e.clientX, start: segment.start, end: segment.end, scale: secondsPerPixel() };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // Safe fallback if pointer capture fails
+    }
   };
+
+  const endTrim = (e?: React.PointerEvent) => {
+    if (rafTrim.current) {
+      cancelAnimationFrame(rafTrim.current);
+      rafTrim.current = null;
+    }
+    if (e && trim.current) {
+      try {
+        if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) {
+          (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Safe fallback
+      }
+    }
+    trim.current = null;
+  };
+
   const moveTrim = (e: React.PointerEvent) => {
     const d = trim.current;
     if (!d) return;
-    const delta = (e.clientX - d.x) * d.scale;
-    update(
-      (current) => ({
-        ...current,
-        segments: current.segments.map((s) =>
-          s.id !== d.id
-            ? s
-            : d.edge === "start"
-              ? { ...s, start: clamp(d.start + delta, 0, d.end - MIN_SEGMENT) }
-              : { ...s, end: clamp(d.end + delta, d.start + MIN_SEGMENT, asset.duration) },
-        ),
-      }),
-      "trim",
-    );
+    const clientX = e.clientX;
+    if (rafTrim.current) cancelAnimationFrame(rafTrim.current);
+    rafTrim.current = requestAnimationFrame(() => {
+      if (!trim.current) return;
+      const delta = (clientX - d.x) * d.scale;
+      const targetVal = d.edge === "start"
+        ? Math.round(clamp(d.start + delta, 0, d.end - MIN_SEGMENT) * 100) / 100
+        : Math.round(clamp(d.end + delta, d.start + MIN_SEGMENT, asset.duration) * 100) / 100;
+
+      update(
+        (current) => {
+          const seg = current.segments.find((s) => s.id === d.id);
+          if (!seg) return current;
+          const currentVal = d.edge === "start" ? seg.start : seg.end;
+          if (Math.abs(currentVal - targetVal) < 0.02) return current;
+          return {
+            ...current,
+            segments: current.segments.map((s) =>
+              s.id !== d.id
+                ? s
+                : d.edge === "start"
+                  ? { ...s, start: targetVal }
+                  : { ...s, end: targetVal },
+            ),
+          };
+        },
+        "trim",
+      );
+    });
   };
 
   const groups = captionGroups(mappedWords(doc), doc.captions.wordsPerLine);
@@ -453,8 +492,8 @@ export function Timeline({
                         )}
                         onPointerDown={(e) => beginTrim(e, item.index, edge)}
                         onPointerMove={moveTrim}
-                        onPointerUp={() => (trim.current = null)}
-                        onPointerCancel={() => (trim.current = null)}
+                        onPointerUp={endTrim}
+                        onPointerCancel={endTrim}
                       >
                         <span className="h-4 w-0.5 rounded-full bg-background/80" />
                       </span>
