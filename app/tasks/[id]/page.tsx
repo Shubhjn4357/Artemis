@@ -321,12 +321,12 @@ export default function TaskPage() {
           cache: "no-store",
         });
 
-        // Handle 404 with retry logic (task might not be persisted yet)
-        if (taskResponse.status === 404 && retryCount < maxRetries) {
+        // Handle 404 or transient 5xx proxy blips with backoff retry
+        if ((taskResponse.status === 404 || taskResponse.status >= 500) && retryCount < maxRetries) {
           console.log(
-            `Task not found yet, retrying in ${(retryCount + 1) * 500}ms... (${retryCount + 1}/${maxRetries})`,
+            `Task response ${taskResponse.status}, retrying in ${(retryCount + 1) * 600}ms... (${retryCount + 1}/${maxRetries})`,
           );
-          await new Promise((resolve) => setTimeout(resolve, (retryCount + 1) * 500));
+          await new Promise((resolve) => setTimeout(resolve, (retryCount + 1) * 600));
           return fetchTaskStatus(retryCount + 1, maxRetries, background);
         }
 
