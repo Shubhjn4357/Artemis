@@ -252,7 +252,7 @@ export default function ListPage() {
     await runBatchAction(
       "cancel",
       targetTaskIds,
-      (taskId) => fetch(`/api/tasks/${taskId}/cancel`, { method: "POST" }),
+      (taskId) => fetch(`/api/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST" }),
       {
         empty: t("cancel.empty"),
         fallback: t("cancel.fallback"),
@@ -270,7 +270,7 @@ export default function ListPage() {
     await runBatchAction(
       "retry",
       targetTaskIds,
-      (taskId) => fetch(`/api/tasks/${taskId}/resume`, { method: "POST" }),
+      (taskId) => fetch(`/api/tasks/${encodeURIComponent(taskId)}/resume`, { method: "POST" }),
       {
         empty: t("retry.empty"),
         fallback: t("retry.fallback"),
@@ -287,7 +287,7 @@ export default function ListPage() {
       "delete",
       targetTaskIds,
       async (taskId) => {
-        const response = await fetch(`/api/tasks/${taskId}`, { method: "DELETE" });
+        const response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`, { method: "DELETE" });
         if (response.ok) removeTaskDrafts(taskId);
         return response;
       },

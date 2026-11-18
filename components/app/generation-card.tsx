@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { AlertTriangle, Check, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, Loader2, Trash2 } from "lucide-react";
 import { ClipCover, ScoreRing } from "@/components/app/clip-cover";
 import { StatusBadge, ACTIVE_TASK_STATUSES } from "@/components/app/status-badge";
 import { VIDEO_SOURCE_LABELS, VideoSourceIcon, videoSourceKind } from "@/components/video-source-icon";
@@ -98,6 +98,32 @@ export function GenerationCard({ generation, selected, onToggle, selectionDisabl
           </span>
         </button>
       )}
+      <button
+        type="button"
+        title="Delete task and files"
+        aria-label="Delete task and files"
+        onClick={async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (confirm("Delete this task and all its media files?")) {
+            try {
+              const res = await fetch(`/api/tasks/${encodeURIComponent(generation.id)}`, { method: "DELETE" });
+              if (res.ok) {
+                window.location.reload();
+              }
+            } catch {
+              // ignore
+            }
+          }
+        }}
+        className={cn(
+          "absolute right-1 top-1 z-10 flex size-8 items-center justify-center rounded-lg bg-black/60 text-white/80 opacity-0 transition-opacity",
+          "hover:bg-rose-600 hover:text-white md:group-hover:opacity-100",
+          "focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+        )}
+      >
+        <Trash2 className="size-3.5" />
+      </button>
     </div>
   );
 }
