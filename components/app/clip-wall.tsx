@@ -418,16 +418,17 @@ export function ProcessingPanel({ status, progress, message, phaseSince, sourceS
   const currentClip = phase === "render" ? clip?.current ?? 1 : undefined;
   const clock = usePhaseClock(`${status}:${phase}:${currentClip ?? ""}`, currentClip, phaseSince);
   const phaseElapsed = useElapsed(remainingSeconds === undefined ? clock.since : undefined);
-  const remaining = remainingSeconds ?? estimateRemainingSeconds({
+  const rawRemaining = remainingSeconds ?? estimateRemainingSeconds({
     phase,
-    phaseElapsed,
-    sourceSeconds,
+    phaseElapsed: Number.isFinite(phaseElapsed) ? phaseElapsed : 0,
+    sourceSeconds: Number.isFinite(sourceSeconds) && (sourceSeconds ?? 0) > 0 ? sourceSeconds : 60,
     upload,
     workflow,
     outputs: clip?.total ?? outputs ?? 1,
     currentClip,
     observedSecondsPerClip: clock.perClip,
   });
+  const remaining = Number.isFinite(rawRemaining) ? rawRemaining : 60;
   const eta = recovery ? t("recovery.heading")
     : status === "queued" ? t("eta.queued")
     : !message && remainingSeconds === undefined ? t("eta.estimating")

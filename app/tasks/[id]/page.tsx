@@ -1013,7 +1013,8 @@ export default function TaskPage() {
         {isActive && task ? (
           <div className="space-y-8">
             <ProcessingPanel status={task.status} progress={progress} message={progressMessage} workflow={workflow}
-              phaseSince={Date.parse(task.updated_at)} sourceSeconds={task.source_duration_seconds}
+              phaseSince={Number.isFinite(Date.parse(task.updated_at || "")) ? Date.parse(task.updated_at || "") : Date.now()}
+              sourceSeconds={Number.isFinite(task.source_duration_seconds) && (task.source_duration_seconds ?? 0) > 0 ? task.source_duration_seconds : 60}
               upload={videoSourceKind(task.source_type) === "upload"} outputs={Math.max(clips.length, expectedTotal)} />
             <ProcessingSlots status={task.status} progress={progress} message={progressMessage}
               className={SINGLE_OUTPUT.has(workflow) ? "mx-auto max-w-[16rem] grid-cols-1 sm:grid-cols-1 lg:grid-cols-1 xl:grid-cols-1" : undefined}
