@@ -144,6 +144,7 @@ export default function HomeApp() {
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [reelCount, setReelCount] = useState<number>(3);
   const [useMemes, setUseMemes] = useState<boolean>(false);
   const [refMedia, setRefMedia] = useState<ReferenceMedia | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -802,6 +803,8 @@ export default function HomeApp() {
         filtered_words: normalizedFilteredWords,
         use_memes: useMemes,
         reference_media: refMedia ? { type: refMedia.type, name: refMedia.name, url: refMedia.url } : null,
+        reel_count: reelCount,
+        top_k: reelCount,
       };
       // Plain highlights without instructions sends exactly the request it always has.
       const options: WorkflowOptions = {};
@@ -1132,6 +1135,31 @@ export default function HomeApp() {
                 </Chip>
               )}
 
+              {/* Reel Count Selector (1, 3, 10, 20, 50 Max) */}
+              <div className="flex items-center gap-1 rounded-full border border-border/40 bg-muted/40 px-1.5 py-0.5 text-xs">
+                <span className="flex items-center gap-1 px-1 font-medium text-muted-foreground select-none">
+                  <Clapperboard className="size-3.5 text-brand" />
+                  <span className="hidden md:inline">Reels:</span>
+                </span>
+                {[1, 3, 10, 20, 50].map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    onClick={() => setReelCount(count)}
+                    disabled={controlsDisabled}
+                    className={cn(
+                      "rounded-full px-2 py-0.5 font-semibold transition-all text-xs",
+                      reelCount === count
+                        ? "bg-brand text-brand-foreground shadow-sm"
+                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                    )}
+                    title={count === 50 ? "50 Reels (Max Option)" : `${count} Reels`}
+                  >
+                    {count === 50 ? "50 Max" : count}
+                  </button>
+                ))}
+              </div>
+
               {instructionsOffered && (
                 // Icon-only like B-roll, so the desktop composer stays on one row.
                 <Chip
@@ -1166,6 +1194,30 @@ export default function HomeApp() {
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">{lengthText("hint")}</p>
                   {!usesWorkflowLength && clipLengthSaveError && <p role="status" className="mt-2 text-xs text-destructive">{t("clipLength.saveError")}</p>}
+                    </>
+                  ) },
+                  { id: "reels", label: "Reels Count", icon: <Clapperboard />, value: `${reelCount} Reels`, content: (
+                    <>
+                      <p className="mb-2 text-sm font-medium">Viral Reels Count</p>
+                      <div role="radiogroup" aria-label="Reel Count" className="grid grid-cols-5 gap-1.5">
+                        {[1, 3, 10, 20, 50].map((count) => (
+                          <button
+                            key={count}
+                            type="button"
+                            role="radio"
+                            aria-checked={reelCount === count}
+                            onClick={() => setReelCount(count)}
+                            className={cn(
+                              "flex flex-col items-center justify-center rounded-lg border py-2 text-xs font-semibold transition-colors hover:bg-muted",
+                              reelCount === count ? "border-brand bg-brand/10 text-brand" : "border-border text-muted-foreground"
+                            )}
+                          >
+                            <span className="text-base font-bold">{count}</span>
+                            <span className="text-[10px]">{count === 50 ? "Max" : "Reels"}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">Select how many viral 9:16 vertical shorts ArtemisStudio extracts from this video (1, 3, 10, 20, or 50 Max).</p>
                     </>
                   ) },
                   ...(activeWorkflow === "series" ? [{ id: "parts", label: t("parts.title"), icon: <ListOrdered />, value: partLabel, content: (
