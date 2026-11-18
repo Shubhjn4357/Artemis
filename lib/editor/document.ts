@@ -110,6 +110,33 @@ export interface EditDocument {
   captionTransforms?: Record<string, CaptionTransform>;
   /** Absent on drafts cached before the editor had B-roll. */
   broll?: BRollClip[];
+  /** Multi-track audio mix levels */
+  musicVolume?: number;
+  sfxVolume?: number;
+  duckingLevelDb?: number;
+  /** Playback speed multiplier (0.5x to 2.0x) */
+  playbackSpeed?: number;
+  /** Transition effect between cuts */
+  transitionType?:
+    | "cut"
+    | "crossfade"
+    | "dip_black"
+    | "dip_white"
+    | "zoom_in"
+    | "zoom_out"
+    | "glitch"
+    | "whip_left"
+    | "whip_right"
+    | "slide_up"
+    | "wipe_left"
+    | "spin";
+  transitionDuration?: number;
+  /** Dual Screen Layout mode */
+  splitMode?: "none" | "split_gameplay" | "split_story" | "split_two";
+  /** Caption depth matting mode */
+  captionDepth?: "foreground" | "behind_speaker";
+  /** Spatial gesture placement */
+  gestureMemePlacement?: boolean;
 }
 export type TextLayer = "hook" | "captions";
 export interface TextTransform { x: number; y: number; scale: number }

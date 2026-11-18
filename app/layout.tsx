@@ -8,7 +8,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { intlLocale } from "@/i18n/config";
 
 export const metadata: Metadata = {
-  title: "SupoClip Studio - Viral Video Engine",
+  title: "ArtemisStudio - AI Viral Video Production & NLE Engine",
   description: "Local-first AI viral video clipping and timeline studio",
   icons: {
     icon: "/icon.png",

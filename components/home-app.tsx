@@ -19,6 +19,7 @@ import { FONT_SEARCH_THRESHOLD, formatUploadLimit, getYouTubeThumbnailUrl, maxVi
 import { AppShell } from "@/components/app/app-shell";
 import { GenerationCard } from "@/components/app/generation-card";
 import { VideoDownloadStatus } from "@/components/app/video-download-status";
+import { RefMediaPicker, type ReferenceMedia } from "@/components/app/ref-media-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -143,6 +144,8 @@ export default function HomeApp() {
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [useMemes, setUseMemes] = useState<boolean>(false);
+  const [refMedia, setRefMedia] = useState<ReferenceMedia | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -797,6 +800,8 @@ export default function HomeApp() {
         pause_threshold_ms: normalizedPauseThreshold,
         remove_filler_words: removeFillerWords,
         filtered_words: normalizedFilteredWords,
+        use_memes: useMemes,
+        reference_media: refMedia ? { type: refMedia.type, name: refMedia.name, url: refMedia.url } : null,
       };
       // Plain highlights without instructions sends exactly the request it always has.
       const options: WorkflowOptions = {};
@@ -989,6 +994,31 @@ export default function HomeApp() {
                       onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void handleSubmit(); }}
                       disabled={controlsDisabled}
                       className="h-11 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground/80 disabled:cursor-not-allowed"
+                    />
+                  </div>
+
+                  {/* Right side controls: Meme overlay switch & '+' Reference Media Picker */}
+                  <div className="flex items-center gap-2 pr-1">
+                    <button
+                      type="button"
+                      onClick={() => setUseMemes(!useMemes)}
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors border select-none",
+                        useMemes
+                          ? "bg-amber-500/15 border-amber-500/40 text-amber-500"
+                          : "bg-muted/50 border-border/40 text-muted-foreground hover:text-foreground"
+                      )}
+                      title="Auto-insert viral punchline memes from Memegen & Reddit"
+                    >
+                      <span className="text-sm leading-none">🎭</span>
+                      <span className="hidden sm:inline">Memes:</span>
+                      <span className="font-semibold">{useMemes ? "ON" : "OFF"}</span>
+                    </button>
+
+                    <RefMediaPicker
+                      reference={refMedia}
+                      onSelect={setRefMedia}
+                      disabled={controlsDisabled}
                     />
                   </div>
                 </>

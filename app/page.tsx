@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { HomeRouter } from "@/components/home-router";
 
 export const metadata: Metadata = {
-  title: "SupoClip Studio - Create Viral Shorts & Clips",
+  title: "ArtemisStudio - Create Viral Shorts & Clips",
   description: "AI-powered video clipping and timeline studio running locally.",
 };
 

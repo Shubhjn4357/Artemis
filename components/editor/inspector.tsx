@@ -50,6 +50,7 @@ import {
 import { cn } from "@/lib/utils";
 import { editorMessage, Field, Panel, Range, Section } from "./studio-ui";
 import { BRollPanel } from "./broll-panel";
+import { TransitionLibraryDialog } from "./transition-library-dialog";
 export type InspectorTab = "captions" | "framing" | "broll" | "audio" | "effects";
 
 const TABS = [
@@ -146,6 +147,7 @@ export function Inspector({
   const scriptWords = useRef(doc.words);
   const [script, setScript] = useState<string | null>(null),
     [applying, setApplying] = useState(false);
+  const [transitionLibraryOpen, setTransitionLibraryOpen] = useState(false);
   const caption = (change: Partial<CaptionStyle>, group = "caption-style") =>
     update((d) => ({ ...d, captions: { ...d.captions, ...change } }), group);
   return (
@@ -185,6 +187,45 @@ export function Inspector({
                 />
               }
             >
+              <Field label="Caption Template Preset">
+                <Select
+                  value={doc.captions.template || "hormozi"}
+                  onValueChange={(tmpl) => {
+                    caption({ template: tmpl });
+                    if (tmpl === "behind_speaker") {
+                      update((d) => ({ ...d, captionDepth: "behind_speaker" }), "caption-depth");
+                    }
+                  }}
+                >
+                  <SelectTrigger className="w-full text-xs">
+                    <SelectValue placeholder="Select Template" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="hormozi">Hormozi (Green Solid Pill)</SelectItem>
+                    <SelectItem value="ali_abdaal">Ali Abdaal (Warm Pastel Yellow)</SelectItem>
+                    <SelectItem value="mrbeast">MrBeast (Yellow Red Punch)</SelectItem>
+                    <SelectItem value="vox_explainer">Vox Explainer (Editorial Box)</SelectItem>
+                    <SelectItem value="cyberpunk">Cyberpunk Neon (Electric Glow)</SelectItem>
+                    <SelectItem value="karaoke_bouncy">Karaoke Bouncy (Spring Pop)</SelectItem>
+                    <SelectItem value="devin_jatho">Devin Jatho (Italic Tri-Color)</SelectItem>
+                    <SelectItem value="behind_speaker">Behind Speaker (3D Depth Matting)</SelectItem>
+                    <SelectItem value="minimal">Minimal (Clean Transparent)</SelectItem>
+                    <SelectItem value="tiktok">TikTok (Classic Pink)</SelectItem>
+                    <SelectItem value="neon">Neon Cyan</SelectItem>
+                    <SelectItem value="podcast">Podcast Gold</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+
+              <SwitchRow
+                id="caption-depth-mode"
+                label="Caption on Background (Depth Matting)"
+                checked={doc.captionDepth === "behind_speaker"}
+                onChange={(enabled) =>
+                  update((d) => ({ ...d, captionDepth: enabled ? "behind_speaker" : "foreground" }), "caption-depth")
+                }
+              />
+
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
@@ -769,6 +810,39 @@ export function Inspector({
                 {t("framing.center")}
               </Button>
             </Section>
+
+            <Section
+              title="Dual Screen & AI Spatial Layout"
+              description="Configure vertical dual-screen modes (story animations, gameplay loops) and gesture placement."
+            >
+              <div className="space-y-4">
+                <Field label="Screen Layout Mode">
+                  <Select
+                    value={doc.splitMode ?? "none"}
+                    onValueChange={(val: any) => update((d) => ({ ...d, splitMode: val }), "split-mode")}
+                  >
+                    <SelectTrigger className="w-full text-xs">
+                      <SelectValue placeholder="Screen Layout" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none" className="text-xs">Single Speaker (Full 9:16)</SelectItem>
+                      <SelectItem value="split_story" className="text-xs">Dual Screen: Story Animation (Top)</SelectItem>
+                      <SelectItem value="split_gameplay" className="text-xs">Dual Screen: Satisfying Gameplay (Bottom)</SelectItem>
+                      <SelectItem value="split_two" className="text-xs">Dual Stack: Two Speakers (Podcast)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                <SwitchRow
+                  id="gesture-meme-placement"
+                  label="AI Hand Pointing & Empty Space Memes"
+                  checked={!!doc.gestureMemePlacement}
+                  onChange={(checked) =>
+                    update((d) => ({ ...d, gestureMemePlacement: checked }), "gesture-placement")
+                  }
+                />
+              </div>
+            </Section>
           </TabsContent>
           <TabsContent value="broll" className="p-4">
             <BRollPanel
@@ -784,8 +858,8 @@ export function Inspector({
           </TabsContent>
           <TabsContent value="audio" className="space-y-6 p-4">
             <Section
-              title={t("audioPanel.title")}
-              description={t("audioPanel.description")}
+              title="Multi-Track Audio Mixing & Ducking"
+              description="Adjust dialogue speech gain, background music level, and dynamic SFX mix balance."
             >
               {!asset.hasAudio && (
                 <Alert>
@@ -796,7 +870,7 @@ export function Inspector({
                 </Alert>
               )}
               <Range
-                label={t("audioPanel.volume")}
+                label="Dialogue Speech Gain"
                 value={doc.volume * 100}
                 min={0}
                 max={200}
@@ -805,17 +879,42 @@ export function Inspector({
                   update((d) => ({ ...d, volume: volume / 100 }), "volume")
                 }
               />
+              <Range
+                label="Background Music Bed"
+                value={(doc.musicVolume ?? 0.25) * 100}
+                min={0}
+                max={100}
+                unit="%"
+                onChange={(musicVolume) =>
+                  update((d) => ({ ...d, musicVolume: musicVolume / 100 }), "musicVolume")
+                }
+              />
+              <Range
+                label="Dynamic Sound FX (Whoosh / Pop)"
+                value={(doc.sfxVolume ?? 0.85) * 100}
+                min={0}
+                max={100}
+                unit="%"
+                onChange={(sfxVolume) =>
+                  update((d) => ({ ...d, sfxVolume: sfxVolume / 100 }), "sfxVolume")
+                }
+              />
+              <Range
+                label="Speech Ducking Depth"
+                value={Math.abs(doc.duckingLevelDb ?? -18)}
+                min={6}
+                max={30}
+                unit="dB"
+                onChange={(val) =>
+                  update((d) => ({ ...d, duckingLevelDb: -Math.abs(val) }), "ducking")
+                }
+              />
               <SwitchRow
                 id="mute-export"
                 label={t("audioPanel.mute")}
                 checked={doc.muted}
                 onChange={(muted) => update((d) => ({ ...d, muted }))}
               />
-              {doc.volume > 1 && (
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {t("audioPanel.boostWarning")}
-                </p>
-              )}
             </Section>
           </TabsContent>
           <TabsContent value="effects" className="space-y-6 p-4">
@@ -892,9 +991,79 @@ export function Inspector({
                 ))}
               </div>
             </Section>
+            <Section
+              title="Clip Speed & Cut Transitions"
+              description="Adjust video playback velocity and transition effects between segment cuts."
+            >
+              <div className="space-y-4">
+                <Field label="Playback Speed Multiplier">
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[0.75, 1.0, 1.25, 1.5].map((spd) => (
+                      <Button
+                        key={spd}
+                        type="button"
+                        size="sm"
+                        variant={(doc.playbackSpeed ?? 1.0) === spd ? "default" : "outline"}
+                        className="h-8 text-xs font-mono"
+                        onClick={() => update((d) => ({ ...d, playbackSpeed: spd }), "speed")}
+                      >
+                        {spd}×
+                      </Button>
+                    ))}
+                  </div>
+                </Field>
+
+                <div className="flex items-center gap-2">
+                  <div className="flex-1">
+                    <Field label="Cut Transition Effect">
+                      <Select
+                        value={doc.transitionType ?? "cut"}
+                        onValueChange={(val: any) => update((d) => ({ ...d, transitionType: val }), "transition")}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue placeholder="Transition" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="cut" className="text-xs">Hard Cut (Instant)</SelectItem>
+                          <SelectItem value="crossfade" className="text-xs">Crossfade (Smooth Dissolve)</SelectItem>
+                          <SelectItem value="dip_black" className="text-xs">Dip to Black</SelectItem>
+                          <SelectItem value="dip_white" className="text-xs">Dip to White (Flash)</SelectItem>
+                          <SelectItem value="zoom_in" className="text-xs">Zoom Punch In</SelectItem>
+                          <SelectItem value="zoom_out" className="text-xs">Zoom Pullback</SelectItem>
+                          <SelectItem value="glitch" className="text-xs">Digital Glitch</SelectItem>
+                          <SelectItem value="whip_left" className="text-xs">Whip Pan Left</SelectItem>
+                          <SelectItem value="whip_right" className="text-xs">Whip Pan Right</SelectItem>
+                          <SelectItem value="slide_up" className="text-xs">Slide Push Up</SelectItem>
+                          <SelectItem value="wipe_left" className="text-xs">Horizontal Wipe</SelectItem>
+                          <SelectItem value="spin" className="text-xs">Clock Spin</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-5 h-8 text-xs"
+                    onClick={() => setTransitionLibraryOpen(true)}
+                  >
+                    Library (12)
+                  </Button>
+                </div>
+              </div>
+            </Section>
           </TabsContent>
         </div>
       </Tabs>
+      <TransitionLibraryDialog
+        open={transitionLibraryOpen}
+        onOpenChange={setTransitionLibraryOpen}
+        selectedTransition={doc.transitionType ?? "cut"}
+        duration={doc.transitionDuration ?? 0.35}
+        onSelect={(transId, dur) => {
+          update((d) => ({ ...d, transitionType: transId as any, transitionDuration: dur }), "transition");
+        }}
+      />
     </Panel>
   );
 }
