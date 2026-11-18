@@ -10,6 +10,7 @@ import {
   CloudOff,
   Download,
   Film,
+  FolderKanban,
   HardDrive,
   History,
   Keyboard,
@@ -58,6 +59,7 @@ import { Inspector, type InspectorTab } from "./inspector";
 import { ExportPanel, readyEditor, type ClipSummary } from "./export-panel";
 import { partTitle } from "@/components/app/clip-wall";
 import { AIPrompt } from "./ai-prompt";
+import { AssetsLibraryDialog } from "./assets-library-dialog";
 import {
   BrowserBackupsDialog,
   RebuildDialog,
@@ -128,6 +130,7 @@ export function EditorWorkspace({
     [restoreOpen, setRestoreOpen] = useState(false),
     [reloadOpen, setReloadOpen] = useState(false),
     [rebuildOpen, setRebuildOpen] = useState(false),
+    [assetsOpen, setAssetsOpen] = useState(false),
     [backupsOpen, setBackupsOpen] = useState(false);
   // Older releases kept every opened clip's full undo history in this
   // browser. Shrink those copies; unsaved changes always stay.
@@ -485,6 +488,13 @@ export function EditorWorkspace({
           >
             <Keyboard />
           </ToolButton>
+          <ToolButton
+            label="Assets Hub"
+            shortcut="76+"
+            onClick={() => setAssetsOpen(true)}
+          >
+            <FolderKanban className="text-sky-400" />
+          </ToolButton>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label={t("workspace.more")}>
@@ -518,6 +528,10 @@ export function EditorWorkspace({
               <DropdownMenuItem onSelect={() => setBackupsOpen(true)}>
                 <HardDrive />
                 {t("recovery.browserBackups")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setAssetsOpen(true)}>
+                <FolderKanban />
+                Cloud Assets Hub (76+)
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("workspace.draftNote")}</p>
@@ -800,6 +814,7 @@ export function EditorWorkspace({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AssetsLibraryDialog open={assetsOpen} onOpenChange={setAssetsOpen} />
     </div>
   );
 }

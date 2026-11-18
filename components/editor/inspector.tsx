@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { editorMessage, Field, Panel, Range, Section } from "./studio-ui";
 import { BRollPanel } from "./broll-panel";
 import { TransitionLibraryDialog } from "./transition-library-dialog";
+import { AssetsLibraryDialog } from "./assets-library-dialog";
 export type InspectorTab = "captions" | "framing" | "broll" | "audio" | "effects";
 
 const TABS = [
@@ -148,6 +149,7 @@ export function Inspector({
   const [script, setScript] = useState<string | null>(null),
     [applying, setApplying] = useState(false);
   const [transitionLibraryOpen, setTransitionLibraryOpen] = useState(false);
+  const [assetsLibraryOpen, setAssetsLibraryOpen] = useState(false);
   const caption = (change: Partial<CaptionStyle>, group = "caption-style") =>
     update((d) => ({ ...d, captions: { ...d.captions, ...change } }), group);
   return (
@@ -1040,15 +1042,26 @@ export function Inspector({
                       </Select>
                     </Field>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="mt-5 h-8 text-xs"
-                    onClick={() => setTransitionLibraryOpen(true)}
-                  >
-                    Library (12)
-                  </Button>
+                  <div className="flex items-center gap-1.5 mt-5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => setTransitionLibraryOpen(true)}
+                    >
+                      Library (12)
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs border-sky-500/30 text-sky-400 hover:bg-sky-500/10"
+                      onClick={() => setAssetsLibraryOpen(true)}
+                    >
+                      Asset Hub (76+)
+                    </Button>
+                  </div>
                 </div>
               </div>
             </Section>
@@ -1063,6 +1076,10 @@ export function Inspector({
         onSelect={(transId, dur) => {
           update((d) => ({ ...d, transitionType: transId as any, transitionDuration: dur }), "transition");
         }}
+      />
+      <AssetsLibraryDialog
+        open={assetsLibraryOpen}
+        onOpenChange={setAssetsLibraryOpen}
       />
     </Panel>
   );
