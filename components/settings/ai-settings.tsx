@@ -1,10 +1,12 @@
 "use client";
 
-import { Bot, Cpu, Sparkles } from "lucide-react";
+import { Bot, Cpu, ShieldCheck, Sparkles, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 
 export interface AIPreferences {
   antigravityEnabled: boolean;
@@ -12,6 +14,8 @@ export interface AIPreferences {
   geminiApiKey: string;
   smartKeyframes: boolean;
   autoSocialCaptions: boolean;
+  youtubeCookiesConfigured?: boolean;
+  youtubeCookies?: string;
 }
 
 interface Props {
@@ -113,6 +117,74 @@ export function AISettings({ prefs, onChange, disabled }: Props) {
           </div>
         </div>
       )}
+
+      <div className="rounded-xl border p-4 space-y-3 bg-muted/20">
+        <div className="flex items-center justify-between gap-4">
+          <Label className="flex flex-col items-start gap-0.5">
+            <span className="text-sm font-medium flex items-center gap-1.5">
+              <ShieldCheck className="size-4 text-emerald-500" /> YouTube Authentication (cookies.txt)
+            </span>
+            <span className="text-xs font-normal text-muted-foreground">
+              Required for videos protected by YouTube anti-bot verification (&apos;Sign in to confirm you’re not a bot&apos;).
+            </span>
+          </Label>
+          <span
+            className={cn(
+              "text-xs font-medium px-2 py-0.5 rounded-full border",
+              prefs.youtubeCookiesConfigured
+                ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                : "bg-muted text-muted-foreground border-border"
+            )}
+          >
+            {prefs.youtubeCookiesConfigured ? "Active" : "Not Set"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="file"
+            accept=".txt"
+            id="youtube-cookies-upload"
+            className="hidden"
+            disabled={disabled}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              const r = new FileReader();
+              r.onload = () => {
+                if (typeof r.result === "string") {
+                  onChange({ youtubeCookies: r.result, youtubeCookiesConfigured: true });
+                }
+              };
+              r.readAsText(f);
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs gap-1.5"
+            disabled={disabled}
+            onClick={() => document.getElementById("youtube-cookies-upload")?.click()}
+          >
+            <Upload className="size-3.5" />
+            Upload cookies.txt
+          </Button>
+
+          {prefs.youtubeCookiesConfigured && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 text-xs text-destructive hover:bg-destructive/10"
+              disabled={disabled}
+              onClick={() => onChange({ youtubeCookies: "", youtubeCookiesConfigured: false })}
+            >
+              Clear Cookies
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -10,13 +10,14 @@ import { type GenerationSummary } from "@/lib/generations";
 
 interface RecentGenerationsProps {
   recent: GenerationSummary[] | null;
+  onDeleted?: (id: string) => void;
 }
 
 /**
  * Recent Creations Wall with skeleton loading, empty state,
  * and library navigation.
  */
-export function RecentGenerations({ recent }: RecentGenerationsProps) {
+export function RecentGenerations({ recent, onDeleted }: RecentGenerationsProps) {
   const t = useTranslations("home");
 
   return (
@@ -58,7 +59,11 @@ export function RecentGenerations({ recent }: RecentGenerationsProps) {
       ) : (
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
           {recent.map((generation, idx) => (
-            <GenerationCard key={`${generation.id}-${idx}`} generation={generation} />
+            <GenerationCard
+              key={`${generation.id}-${idx}`}
+              generation={generation}
+              onDeleted={onDeleted}
+            />
           ))}
         </div>
       )}

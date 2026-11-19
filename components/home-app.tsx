@@ -285,7 +285,7 @@ export default function HomeApp() {
           )}
         </div>
 
-        <RecentGenerations recent={state.recent} />
+        <RecentGenerations recent={state.recent} onDeleted={state.handleDeleteRecent} />
         <FeatureTourHost enabled={Boolean(state.session.user.id)} busy={hasSource || state.isLoading} />
         <UpgradeDialog open={state.upgradeReason !== null} onOpenChange={(open) => { if (!open) state.setUpgradeReason(null); }} reason={state.upgradeReason ?? state.lastUpgradeReason} billing={state.billingSummary} source="home" />
       </main>

@@ -28,6 +28,7 @@ interface GenerationCardProps {
   onToggle?: () => void;
   selectionDisabled?: boolean;
   className?: string;
+  onDeleted?: (id: string) => void;
 }
 
 export function GenerationCard({
@@ -37,6 +38,7 @@ export function GenerationCard({
   selectionDisabled,
   showStatus,
   className,
+  onDeleted,
 }: GenerationCardProps) {
   const t = useTranslations("library");
   const locale = useLocale();
@@ -44,6 +46,7 @@ export function GenerationCard({
   const [showDownloadModal, setShowDownloadModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isDeleted, setIsDeleted] = useState(false);
 
   const active = ACTIVE_TASK_STATUSES.includes(generation.status);
   const failed = generation.status === "error";
@@ -60,7 +63,11 @@ export function GenerationCard({
     try {
       const res = await fetch(`/api/tasks/${encodeURIComponent(generation.id)}`, { method: "DELETE" });
       if (res.ok) {
-        window.location.reload();
+        setIsDeleted(true);
+        onDeleted?.(generation.id);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("generation-deleted", { detail: { id: generation.id } }));
+        }
       }
     } catch (e) {
       console.error("Failed to delete project:", e);
@@ -69,6 +76,10 @@ export function GenerationCard({
       setShowDeleteModal(false);
     }
   };
+
+  if (isDeleted) {
+    return null;
+  }
 
   const handleDownload = async () => {
     setIsDownloading(true);

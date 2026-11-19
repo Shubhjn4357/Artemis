@@ -138,6 +138,15 @@ export function useHomeState() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => setBrollAvailable(data?.configured === true))
       .catch(() => setBrollAvailable(false));
+
+    const handleGenDeleted = (e: Event) => {
+      const customEvent = e as CustomEvent<{ id: string }>;
+      if (customEvent.detail?.id) {
+        setRecent((prev) => (prev ? prev.filter((item) => item.id !== customEvent.detail.id) : null));
+      }
+    };
+    window.addEventListener("generation-deleted", handleGenDeleted);
+    return () => window.removeEventListener("generation-deleted", handleGenDeleted);
   }, [session?.user?.id]);
 
   const attachFile = (next: File | null) => {
@@ -250,5 +259,6 @@ export function useHomeState() {
     setInstructions, rescue, setRescue, suggestion, setSuggestion, recent, billingSummary,
     updateBillingSummary, upgradeReason, lastUpgradeReason, openUpgrade, setUpgradeReason,
     fileInputRef, urlInputRef, topicInputRef, pastedIntoUrl, resetSettings, handleSubmit,
+    setRecent, handleDeleteRecent: (id: string) => setRecent((prev) => (prev ? prev.filter((i) => i.id !== id) : null)),
   };
 }

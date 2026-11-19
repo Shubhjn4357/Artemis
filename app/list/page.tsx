@@ -90,6 +90,18 @@ export default function ListPage() {
   }, []);
 
   useEffect(() => {
+    const handleGenDeleted = (e: Event) => {
+      const customEvent = e as CustomEvent<{ id: string }>;
+      if (customEvent.detail?.id) {
+        setTasks((prev) => prev.filter((t) => t.id !== customEvent.detail.id));
+        setSelectedTaskIds((prev) => prev.filter((id) => id !== customEvent.detail.id));
+      }
+    };
+    window.addEventListener("generation-deleted", handleGenDeleted);
+    return () => window.removeEventListener("generation-deleted", handleGenDeleted);
+  }, []);
+
+  useEffect(() => {
     const loadTasks = async () => {
       if (!session?.user?.id) {
         setTasks([]);
@@ -283,6 +295,10 @@ export default function ListPage() {
   const handleDeleteSelected = async () => {
     const targetTaskIds = [...selectedTaskIds];
 
+    // Optimistically update list without full UI refresh
+    setTasks((prev) => prev.filter((t) => !targetTaskIds.includes(t.id)));
+    setSelectedTaskIds([]);
+
     await runBatchAction(
       "delete",
       targetTaskIds,
@@ -349,6 +365,10 @@ export default function ListPage() {
           selected={selectedTaskIds.includes(task.id)}
           onToggle={() => handleToggleTask(task.id)}
           selectionDisabled={activeBatchAction !== null}
+          onDeleted={(deletedId) => {
+            setTasks((prev) => prev.filter((t) => t.id !== deletedId));
+            setSelectedTaskIds((prev) => prev.filter((id) => id !== deletedId));
+          }}
         />
       ))}
     </div>
