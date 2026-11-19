@@ -23,6 +23,7 @@ import { Announcements } from "@/components/announcements";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAppTheme } from "@/components/theme-provider";
 import { Sidebar, type NavItemDef } from "@/components/app/sidebar";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 import { CommandPalette } from "@/components/app/command-palette";
 import { cn } from "@/lib/utils";
 
@@ -117,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {user && !immersive ? (
           <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur md:hidden">
             <Link href="/" className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
-              <Image src="/logo.png" alt="" width={22} height={22} className="size-[22px] dark:invert" />
+              <ArtemisIcon size={22} className="size-[22px] shrink-0" />
               ArtemisStudio
             </Link>
             <div className="flex items-center gap-1">

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Download, Loader2, Scissors } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 import { sourceTimestamp, type WallClip } from "@/components/app/clip-wall";
 import { Button } from "@/components/ui/button";
 import { getClipUrl } from "@/lib/clip-actions";
@@ -146,7 +147,7 @@ export function HeroClipView({ workflow, clip, plan, taskId, editable, busy, onD
           </Button>
           {editable && (
             <Button size="sm" variant="outline" asChild>
-              <Link href={`/tasks/${taskId}/edit?clip=${clip.id}`}><Scissors className="size-4" />{t("openInEditor")}</Link>
+              <Link href={`/tasks/${taskId}/edit?clip=${clip.id}`}><ArtemisIcon size={16} className="size-4" />{t("openInEditor")}</Link>
             </Button>
           )}
           {actions}

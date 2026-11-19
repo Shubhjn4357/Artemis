@@ -5,7 +5,6 @@ import {
   Bot,
   Send,
   Sparkles,
-  Scissors,
   ZoomIn,
   Video,
   Smile,
@@ -15,6 +14,7 @@ import {
   ChevronRight,
   Flame,
 } from "lucide-react";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +37,7 @@ interface OpenChatCutDrawerProps {
 }
 
 const SUGGESTIONS = [
-  { icon: Scissors, label: "Cut silence (>0.6s)", prompt: "Cut dead air pauses longer than 0.6s and remove filler words" },
+  { icon: ArtemisIcon, label: "Cut silence (>0.6s)", prompt: "Cut dead air pauses longer than 0.6s and remove filler words" },
   { icon: ZoomIn, label: "1.25x Punch Zoom", prompt: "Add 1.25x punch-in zoom keyframes on emphasis points" },
   { icon: Flame, label: "Hormozi Captions", prompt: "Switch subtitles to Hormozi style with bold yellow highlight" },
   { icon: Video, label: "Add B-Roll", prompt: "Insert relevant B-roll video overlay footage" },

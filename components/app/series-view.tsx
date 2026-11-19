@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Copy, Download, Loader2, Play, RotateCcw, Scissors } from "lucide-react";
+import { Copy, Download, Loader2, Play, RotateCcw } from "lucide-react";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 import { ClipCover } from "@/components/app/clip-cover";
 import { DownloadAllButton } from "@/components/app/download-all-button";
 import { isPart, partTitle, type WallClip } from "@/components/app/clip-wall";
@@ -176,7 +177,7 @@ function SeriesPart({ clip, total, taskId, editable, busy, onOpen, onDownload, a
           </Button>
           {editable && (
             <Button size="sm" variant="outline" asChild>
-              <Link href={`/tasks/${taskId}/edit?clip=${clip.id}`}><Scissors className="size-4" />{t("edit")}</Link>
+              <Link href={`/tasks/${taskId}/edit?clip=${clip.id}`}><ArtemisIcon size={16} className="size-4" />{t("edit")}</Link>
             </Button>
           )}
           {actions}

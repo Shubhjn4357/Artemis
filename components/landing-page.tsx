@@ -28,6 +28,7 @@ import { PublishSection } from "@/components/landing/publish-section";
 import { Reveal, SectionHeading } from "@/components/landing/reveal";
 import { CreatorOfferBanner } from "@/components/marketing/creator-offer-banner";
 import { SiteFooter } from "@/components/marketing/site-footer";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 import { SocialProviderIcon } from "@/components/social-provider-icon";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -195,7 +196,7 @@ export default function LandingPage() {
           )}
         >
           <Link href="/" className="flex items-center gap-2">
-            <Image src="/logo.png" alt="ArtemisStudio" width={24} height={24} className="rounded-md dark:invert" />
+            <ArtemisIcon size={24} className="size-6 shrink-0" />
             <span className="font-display text-[17px] font-bold tracking-tight">ArtemisStudio</span>
           </Link>
 

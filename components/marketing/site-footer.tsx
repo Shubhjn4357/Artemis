@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 
 import { catalogKey } from "@/i18n/config";
 import { getMarketingLink, getMarketingLinks } from "@/lib/marketing-links";
@@ -46,7 +46,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-6xl gap-10 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1fr]">
         <div>
           <Link href="/" className="flex items-center gap-2">
-            <Image src="/logo.png" alt="ArtemisStudio" width={24} height={24} className="rounded-md dark:invert" />
+            <ArtemisIcon size={24} className="size-6 shrink-0" />
             <span className="text-sm font-semibold" style={{ fontFamily: "var(--font-syne), system-ui" }}>
               ArtemisStudio
             </span>

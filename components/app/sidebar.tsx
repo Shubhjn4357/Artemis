@@ -29,6 +29,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import { SidebarUserRow } from "@/components/app/sidebar-user-row";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 
 export interface NavItemDef {
   href: string;
@@ -84,8 +85,8 @@ export function Sidebar({ user, items, onOpenPalette, immersive = false }: Sideb
     >
       {/* Brand Header */}
       <div className={cn("flex h-14 w-full items-center", isCompact ? "justify-center" : "justify-between px-1")}>
-        <Link href="/" className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
-          <Image src="/logo.png" alt="" width={24} height={24} className="size-6 dark:invert shrink-0" priority />
+        <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight">
+          <ArtemisIcon size={26} className="size-[26px] shrink-0" />
           {!isCompact && <span className="truncate">ArtemisStudio</span>}
         </Link>
 

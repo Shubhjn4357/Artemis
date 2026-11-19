@@ -6,8 +6,9 @@ import { AnimatePresence, motion, useInView, useMotionValue, type MotionValue } 
 import {
   ArrowLeft, ArrowUp, Bot, Captions, ChartColumn, CheckCircle2, ChevronDown, Clapperboard, Clock, Download,
   ExternalLink, Film, Flame, Link2, Loader2, LogOut, MessageSquare, Paintbrush, Paperclip, Pause, Play, Plus, RefreshCw,
-  Scissors, Search, Send, Settings, Settings2, Share2, Sparkles, Star, Trash2, TrendingUp, Wand2, X,
+  Search, Send, Settings, Settings2, Share2, Sparkles, Star, Trash2, TrendingUp, Wand2, X,
 } from "lucide-react";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 import Image from "next/image";
 
 import { ClipCover, ScoreRing } from "@/components/app/clip-cover";
@@ -284,7 +285,7 @@ function FilmTile({ index, onTarget }: { index: number; onTarget?: boolean }) {
             <Download className="size-3.5" />{t("download")}
           </span>
           <span className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium shadow-xs">
-            <Scissors className="size-3.5" />{t("edit")}
+            <ArtemisIcon size={14} className="size-3.5" />{t("edit")}
           </span>
           <span className="inline-flex size-7 items-center justify-center text-muted-foreground"><Trash2 className="size-3.5" /></span>
         </div>
@@ -432,7 +433,7 @@ function FocusDialog() {
           </div>
           <div className="mt-auto flex items-center gap-2 border-t bg-muted/30 px-5 py-3">
             <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"><Download className="size-4" />{t("download")}</span>
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium shadow-xs"><Scissors className="size-4" />{t("openInEditor")}</span>
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium shadow-xs"><ArtemisIcon size={16} className="size-4" />{t("openInEditor")}</span>
             <span data-film="publish" className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium shadow-xs"><Send className="size-4" />{tSocial("publish")}</span>
             <span className="ml-auto inline-flex h-8 items-center gap-1.5 px-3 text-sm font-medium text-muted-foreground"><Trash2 className="size-4" />{t("delete")}</span>
           </div>

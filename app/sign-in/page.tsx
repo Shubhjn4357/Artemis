@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -116,9 +117,7 @@ function SignInContent() {
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center">
           <Link href="/" className="group mb-3 flex items-center gap-2.5">
-            <div className="flex size-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-primary to-emerald-500 shadow-lg shadow-primary/25 transition-transform group-hover:scale-105">
-              <Flame className="size-6 text-white" />
-            </div>
+            <ArtemisIcon size={40} className="size-10 transition-transform group-hover:scale-105" />
             <span className="font-display text-2xl font-bold tracking-tight text-foreground">
               Artemis<span className="text-primary">Studio</span>
             </span>

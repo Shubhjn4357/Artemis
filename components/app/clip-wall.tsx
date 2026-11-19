@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   Check, ChevronLeft, ChevronRight, Download, Flame, Loader2, MessageSquare,
-  Play, Scissors, Share2, Star, Trash2, TrendingUp,
+  Play, Share2, Star, Trash2, TrendingUp,
 } from "lucide-react";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 import { ClipCover, ScoreRing } from "@/components/app/clip-cover";
 import DynamicVideoPlayer from "@/components/dynamic-video-player";
 import { TranscriptPreview } from "@/components/transcript-preview";
@@ -156,7 +157,7 @@ export function ClipTile({ clip, taskId, busy, best, editable, partTotal, onOpen
           </Button>
           {editable && (
             <Button size="sm" variant="outline" className="h-7 px-2 text-xs" asChild>
-              <Link href={`/tasks/${taskId}/edit?clip=${clip.id}`}><Scissors className="size-3.5" />{t("edit")}</Link>
+              <Link href={`/tasks/${taskId}/edit?clip=${clip.id}`}><ArtemisIcon size={14} className="size-3.5" />{t("edit")}</Link>
             </Button>
           )}
           {onDelete && (
@@ -296,7 +297,7 @@ export function ClipFocus({ clip, taskId, index, total, busy, editable, onNaviga
                 </Button>
                 {editable && (
                   <Button size="sm" variant="outline" asChild>
-                    <Link href={`/tasks/${taskId}/edit?clip=${clip.id}`}><Scissors className="size-4" />{t("openInEditor")}</Link>
+                    <Link href={`/tasks/${taskId}/edit?clip=${clip.id}`}><ArtemisIcon size={16} className="size-4" />{t("openInEditor")}</Link>
                   </Button>
                 )}
                 {actions}

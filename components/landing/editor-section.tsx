@@ -17,13 +17,13 @@ import {
   Play,
   Redo2,
   Scan,
-  Scissors,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
   Type,
   Undo2,
 } from "lucide-react";
+import { ArtemisIcon } from "@/components/brand/artemis-icon";
 
 import { DEMO_CLIPS } from "@/lib/demo";
 import { cn } from "@/lib/utils";
@@ -303,7 +303,7 @@ function StudioMock() {
                   </span>
                 </p>
                 <span className="flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs">
-                  <Scissors className="size-3.5" />
+                  <ArtemisIcon size={14} className="size-3.5" />
                   <span className="hidden sm:inline">{t("timeline.split")}</span>
                 </span>
               </div>
@@ -497,7 +497,7 @@ function StudioMock() {
 }
 
 const POINTS = [
-  { key: "timeline", icon: Scissors },
+  { key: "timeline", icon: ArtemisIcon },
   { key: "transcript", icon: Type },
   { key: "captions", icon: Captions },
   { key: "framing", icon: Crop },
