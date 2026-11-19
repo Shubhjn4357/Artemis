@@ -1,13 +1,49 @@
 import { NextRequest, NextResponse } from "next/server";
 
 /**
- * ArtemisStudio Production Authentication Middleware.
- * Guards protected application routes, parses JWT session cookie,
- * and handles intelligent redirects between login and studio surfaces.
+ * ArtemisStudio Production Authentication Middleware & Route Guard.
+ * Enforces strict RFC 7519 JWT session validation on root (/) and protected studio surfaces.
+ * Unauthenticated requests are immediately routed to /sign-in with redirect preservation.
  */
 
-const PROTECTED_PREFIXES = ["/list", "/tasks", "/editor", "/settings", "/social", "/schedule"];
-const PUBLIC_AUTH_ROUTES = ["/sign-in", "/landing", "/demo"];
+const PROTECTED_PREFIXES = [
+  "/list",
+  "/tasks",
+  "/editor",
+  "/settings",
+  "/social",
+  "/schedule",
+  "/analytics",
+  "/admin",
+  "/voice",
+];
+
+const PUBLIC_EXACT_ROUTES = [
+  "/sign-in",
+  "/sign-up",
+  "/forgot-password",
+  "/reset-password",
+  "/terms",
+  "/privacy",
+  "/faq",
+  "/changelog",
+  "/status",
+  "/pricing",
+  "/affiliate",
+  "/landing",
+  "/demo",
+];
+
+const PUBLIC_PREFIXES = [
+  "/blog",
+  "/oauth",
+  "/api",
+];
+
+function isPublicRoute(pathname: string): boolean {
+  if (PUBLIC_EXACT_ROUTES.includes(pathname)) return true;
+  return PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
 
 function parseJwtExpiry(token: string): number | null {
   try {
@@ -44,8 +80,8 @@ export function proxy(req: NextRequest) {
     }
   }
 
-  // 2. Redirect authenticated users away from /sign-in
-  if (pathname === "/sign-in") {
+  // 2. Redirect authenticated users away from auth entrance pages (/sign-in, /sign-up)
+  if (pathname === "/sign-in" || pathname === "/sign-up") {
     if (isAuthenticated) {
       const redirectUrl = req.nextUrl.searchParams.get("redirect") || "/";
       return NextResponse.redirect(new URL(redirectUrl, req.url));
@@ -53,8 +89,13 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 3. Guard protected routes
-  const isProtected = PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  // 3. Check public routes
+  if (isPublicRoute(pathname)) {
+    return NextResponse.next();
+  }
+
+  // 4. Guard root studio route (/) and protected sections
+  const isProtected = pathname === "/" || PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   if (isProtected && !isAuthenticated) {
     const signInUrl = new URL("/sign-in", req.url);
     const fullPath = `${pathname}${search}`;
@@ -62,7 +103,7 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(signInUrl);
   }
 
-  // 4. Pass downstream with session header
+  // 5. Pass downstream with session verification header
   const response = NextResponse.next();
   if (isAuthenticated) {
     response.headers.set("x-artemis-auth", "verified");
