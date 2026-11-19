@@ -1,6 +1,9 @@
 {
   "nav": {
     "create": "Erstellen",
+    "editor": "Editor",
+    "studio": "Studio",
+    "creator": "KI Creator",
     "library": "Mediathek",
     "voice": "Voice Studio",
     "social": "Social",

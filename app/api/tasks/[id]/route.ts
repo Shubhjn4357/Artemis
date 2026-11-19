@@ -3,6 +3,8 @@ import { findProjectById, removeProject, updateProjectRecord } from "@/lib/db/re
 
 export const dynamic = "force-dynamic";
 
+const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
+
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -10,30 +12,78 @@ export async function GET(
   try {
     const { id } = await params;
     const project = await findProjectById(id);
-    if (!project) {
-      return NextResponse.json({ error: "Task not found" }, { status: 404 });
+
+    if (project) {
+      // If project is still marked processing, check if FastAPI backend has latest progress
+      let status = project.status;
+      let progress = project.progress;
+      let progressMessage = project.progressMessage;
+      let clipsCount = project.clipsCount || 0;
+
+      if (status === "processing") {
+        try {
+          const pyRes = await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`);
+          if (pyRes.ok) {
+            const pyProj = await pyRes.json();
+            status = pyProj.status;
+            progress = pyProj.progress;
+            progressMessage = pyProj.progress_message;
+            clipsCount = pyProj.clips_count || clipsCount;
+          }
+        } catch {
+          // Backend call failed, keep existing values
+        }
+      }
+
+      return NextResponse.json({
+        id: project.id,
+        user_id: project.userId || "usr_default",
+        source_id: project.id,
+        source_title: project.title,
+        source_type: project.source,
+        source_url: project.sourcePath,
+        status: status === "completed" ? "ready" : status,
+        clips_count: clipsCount,
+        progress,
+        progress_message: progressMessage,
+        top_virality_score: 95,
+        cover_clip_id: null,
+        created_at: project.createdAt,
+        updated_at: project.updatedAt,
+        workflow: "clips",
+        output_format: project.aspectRatio || "9:16",
+      });
     }
 
-    const task = {
-      id: project.id,
-      user_id: project.userId || "usr_default",
-      source_id: project.id,
-      source_title: project.title,
-      source_type: project.source,
-      source_url: project.sourcePath,
-      status: project.status === "completed" ? "ready" : project.status,
-      clips_count: project.clipsCount || 0,
-      progress: project.progress,
-      progress_message: project.progressMessage,
-      top_virality_score: 95,
-      cover_clip_id: null,
-      created_at: project.createdAt,
-      updated_at: project.updatedAt,
-      workflow: "clips",
-      output_format: project.aspectRatio || "9:16",
-    };
+    // Direct lookup in FastAPI projects
+    try {
+      const pyRes = await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`);
+      if (pyRes.ok) {
+        const p = await pyRes.json();
+        return NextResponse.json({
+          id: p.id,
+          user_id: "usr_default",
+          source_id: p.id,
+          source_title: p.title,
+          source_type: p.source,
+          source_url: p.source_path,
+          status: p.status === "completed" ? "ready" : p.status,
+          clips_count: p.clips_count || 0,
+          progress: p.progress,
+          progress_message: p.progress_message,
+          top_virality_score: 95,
+          cover_clip_id: null,
+          created_at: p.created_at,
+          updated_at: p.created_at,
+          workflow: "clips",
+          output_format: p.aspect_ratio || "9:16",
+        });
+      }
+    } catch {
+      // Backend error
+    }
 
-    return NextResponse.json(task);
+    return NextResponse.json({ error: "Task not found" }, { status: 404 });
   } catch (err: any) {
     return NextResponse.json({ error: "Failed to fetch task", detail: err.message }, { status: 500 });
   }

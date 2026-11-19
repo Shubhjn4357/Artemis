@@ -28,6 +28,41 @@ export async function GET() {
       output_format: p.aspectRatio || "9:16",
     }));
 
+    // Merge projects from FastAPI backend
+    try {
+      const pyRes = await fetch(`${BACKEND_BASE}/api/projects`);
+      if (pyRes.ok) {
+        const pyData = await pyRes.json();
+        const pyProjects = Array.isArray(pyData) ? pyData : (pyData.projects || []);
+        const seenIds = new Set(tasks.map((t) => t.id));
+        for (const p of pyProjects) {
+          if (!seenIds.has(p.id)) {
+            tasks.push({
+              id: p.id,
+              user_id: "usr_default",
+              source_id: p.id,
+              source_title: p.title,
+              source_type: p.source,
+              source_url: p.source_path,
+              status: p.status === "completed" ? "ready" : p.status,
+              clips_count: p.clips_count || 0,
+              progress: p.progress,
+              progress_message: p.progress_message,
+              top_virality_score: 95,
+              cover_clip_id: null,
+              created_at: p.created_at,
+              updated_at: p.created_at,
+              workflow: "clips",
+              output_format: p.aspect_ratio || "9:16",
+            });
+            seenIds.add(p.id);
+          }
+        }
+      }
+    } catch {
+      // Backend optional
+    }
+
     return NextResponse.json({ tasks, total: tasks.length });
   } catch (err: any) {
     return NextResponse.json({ error: "Failed to list tasks", detail: err.message }, { status: 500 });

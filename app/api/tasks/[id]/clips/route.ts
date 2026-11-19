@@ -3,6 +3,8 @@ import { listAllClips } from "@/lib/db/repositories/projects";
 
 export const dynamic = "force-dynamic";
 
+const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
+
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -10,22 +12,46 @@ export async function GET(
   try {
     const { id } = await params;
     const raw = await listAllClips(id);
-    const clips = raw.map((c) => ({
-      id: c.id,
-      task_id: c.projectId,
-      filename: c.filename,
-      path: c.path,
-      duration: c.duration,
-      virality_score: c.viralityScore,
-      hook_title: c.hookTitle,
-      transcript: c.transcript,
-      words: c.wordsJson ? JSON.parse(c.wordsJson) : [],
-      viral_rationale: c.viralRationaleJson ? JSON.parse(c.viralRationaleJson) : undefined,
-      thumbnail: c.thumbnailUrl,
-      type: c.type || "standard",
-    }));
 
-    return NextResponse.json({ clips, total: clips.length });
+    if (raw.length > 0) {
+      const clips = raw.map((c) => ({
+        id: c.id,
+        task_id: c.projectId,
+        filename: c.filename,
+        path: c.path,
+        duration: c.duration,
+        virality_score: c.viralityScore,
+        hook_title: c.hookTitle,
+        transcript: c.transcript,
+        words: c.wordsJson ? JSON.parse(c.wordsJson) : [],
+        viral_rationale: c.viralRationaleJson ? JSON.parse(c.viralRationaleJson) : undefined,
+        thumbnail: c.thumbnailUrl,
+        type: c.type || "standard",
+      }));
+      return NextResponse.json({ clips, total: clips.length });
+    }
+
+    // Fallback: search clips from FastAPI backend
+    try {
+      const pyRes = await fetch(`${BACKEND_BASE}/api/clips`);
+      if (pyRes.ok) {
+        const pyData = await pyRes.json();
+        const allClips = Array.isArray(pyData.clips) ? pyData.clips : [];
+        const tokens = id.split(/[^a-zA-Z0-9]/).filter((t: string) => t.length >= 4 && t !== "proj" && t !== "task");
+        const matched = allClips.filter((c: any) => {
+          const cid = String(c.id || "");
+          const cpath = String(c.path || "");
+          return tokens.some((token: string) => cid.includes(token) || cpath.includes(token));
+        });
+
+        const targetClips = matched.length > 0 ? matched : allClips;
+        return NextResponse.json({ clips: targetClips, total: targetClips.length });
+      }
+    } catch {
+      // Backend error fallback
+    }
+
+    return NextResponse.json({ clips: [], total: 0 });
   } catch (err: any) {
     return NextResponse.json({ error: "Failed to list task clips", detail: err.message }, { status: 500 });
   }

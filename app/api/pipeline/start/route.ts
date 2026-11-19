@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
           project_id: projectId,
           top_k: targetK,
           reel_count: targetK,
+          extract_shorts: body.extract_shorts !== undefined ? body.extract_shorts : true,
         }),
       });
 

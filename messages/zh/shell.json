@@ -1,6 +1,9 @@
 {
   "nav": {
     "create": "创建",
+    "editor": "编辑器",
+    "studio": "工作室",
+    "creator": "AI 创作者",
     "library": "素材库",
     "voice": "语音工作室",
     "social": "社交",
