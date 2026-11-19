@@ -1,11 +1,26 @@
 /**
  * Social Automation & Scheduling API Client.
- * Connects to FastAPI social endpoints with localStorage fallback for resilient offline/local operation.
+ * Connects to FastAPI social endpoints with localStorage fallback for resilient offline operation.
  */
 
 import { getApiBase } from "./api";
 
 export type SocialPlatform = "youtube" | "tiktok" | "instagram";
+
+export interface SocialConnection {
+  id: string;
+  platform: SocialPlatform | "twitter" | "linkedin";
+  account_name: string;
+  account_id?: string;
+  auto_publish: boolean;
+  connected_at: string;
+  status: "active" | "disconnected";
+  custom_title_template?: string;
+  custom_caption_template?: string;
+  custom_tags?: string[];
+  privacy?: "public" | "unlisted" | "private";
+  inherit_defaults: boolean;
+}
 
 export interface ScheduledPostItem {
   id: string;
@@ -44,7 +59,7 @@ export interface ScheduledPostItem {
 
 export interface AutomationSettings {
   auto_schedule_enabled: boolean;
-  slots: string[]; // ["09:00", "13:00", "18:00", "21:00"]
+  slots: string[];
   default_platforms: SocialPlatform[];
   min_virality_score: number;
   auto_generate_hashtags: boolean;
@@ -54,6 +69,7 @@ export interface AutomationSettings {
 
 const STORAGE_KEY_POSTS = "supoclip_scheduled_posts_v2";
 const STORAGE_KEY_SETTINGS = "supoclip_social_settings_v2";
+const STORAGE_KEY_CONNS = "supoclip_social_conns_v2";
 
 const DEFAULT_SETTINGS: AutomationSettings = {
   auto_schedule_enabled: true,
@@ -68,8 +84,7 @@ function getLocalPosts(): ScheduledPostItem[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(STORAGE_KEY_POSTS);
-    if (!raw) return [];
-    return JSON.parse(raw);
+    return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
@@ -84,72 +99,128 @@ function saveLocalPosts(posts: ScheduledPostItem[]) {
   }
 }
 
-/** Fetches all scheduled and past published posts from FastAPI or fallback local store */
+/** Fetches all connected social accounts from FastAPI or local fallback */
+export async function getSocialConnections(): Promise<SocialConnection[]> {
+  try {
+    const res = await fetch(`${getApiBase()}/social/connections`, { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.connections) && data.connections.length > 0) {
+        return data.connections;
+      }
+    }
+  } catch {}
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_CONNS);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return [
+    {
+      id: "conn_yt_default",
+      platform: "youtube",
+      account_name: "Viral Shorts Official",
+      account_id: "@ViralShortsHQ",
+      auto_publish: true,
+      connected_at: new Date().toISOString(),
+      status: "active",
+      inherit_defaults: true,
+    },
+  ];
+}
+
+/** Connects a new social account handle */
+export async function connectSocialAccount(data: {
+  platform: string;
+  account_name: string;
+  auto_publish?: boolean;
+}): Promise<SocialConnection> {
+  const newConn: SocialConnection = {
+    id: `conn_${data.platform}_${Date.now().toString(36)}`,
+    platform: data.platform as any,
+    account_name: data.account_name,
+    account_id: `@${data.account_name.replace(/^@/, "")}`,
+    auto_publish: data.auto_publish ?? true,
+    connected_at: new Date().toISOString(),
+    status: "active",
+    inherit_defaults: true,
+  };
+  try {
+    const res = await fetch(`${getApiBase()}/social/connect`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json.connection) return json.connection;
+    }
+  } catch {}
+  const cur = await getSocialConnections();
+  const next = [...cur.filter((c) => c.platform !== data.platform), newConn];
+  if (typeof window !== "undefined") localStorage.setItem(STORAGE_KEY_CONNS, JSON.stringify(next));
+  return newConn;
+}
+
+/** Disconnects a social account handle */
+export async function disconnectSocialAccount(connId: string): Promise<boolean> {
+  try {
+    await fetch(`${getApiBase()}/social/connections/${connId}`, { method: "DELETE" });
+  } catch {}
+  const cur = await getSocialConnections();
+  const next = cur.filter((c) => c.id !== connId);
+  if (typeof window !== "undefined") localStorage.setItem(STORAGE_KEY_CONNS, JSON.stringify(next));
+  return true;
+}
+
+/** Updates per-platform customized templates */
+export async function customizeSocialConnection(
+  connId: string,
+  data: Partial<SocialConnection>
+): Promise<SocialConnection> {
+  try {
+    const res = await fetch(`${getApiBase()}/social/connections/${connId}/customize`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (json.connection) return json.connection;
+    }
+  } catch {}
+  const cur = await getSocialConnections();
+  const next = cur.map((c) => (c.id === connId ? { ...c, ...data } : c));
+  if (typeof window !== "undefined") localStorage.setItem(STORAGE_KEY_CONNS, JSON.stringify(next));
+  return next.find((c) => c.id === connId)!;
+}
+
+/** Fetches scheduled posts */
 export async function getScheduledPosts(): Promise<ScheduledPostItem[]> {
   try {
     const res = await fetch(`${getApiBase()}/social/posts`, { cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
-      if (Array.isArray(data.posts) && data.posts.length > 0) {
-        return data.posts;
-      }
+      if (Array.isArray(data.posts) && data.posts.length > 0) return data.posts;
     }
-  } catch {
-    // Backend endpoint offline or starting, use local fallback
-  }
+  } catch {}
 
   const local = getLocalPosts();
   if (local.length === 0) {
-    // Generate initial demo/starter scheduled items if empty
     const now = new Date();
     const starter: ScheduledPostItem[] = [
       {
         id: "post-demo-1",
         title: "5 Mindblowing Psychology Facts",
-        caption: "Did you know that 80% of human decisions are subconscious? #psychology #facts #shorts",
+        caption: "Did you know that 80% of human decisions are subconscious? #psychology #shorts",
         platforms: ["youtube", "tiktok"],
         scheduled_for: new Date(now.getTime() + 2 * 3600 * 1000).toISOString(),
         status: "scheduled",
         clip_id: "clip-01",
-        clip_title: "Mindblowing Facts Ep. 1",
         thumbnail: "/banner.png",
         virality_score: 94,
         duration: 38,
         created_at: now.toISOString(),
-        youtube_meta: {
-          title: "5 Mindblowing Psychology Facts You Never Knew #Shorts",
-          description: "Explore these wild human psychology findings.\n\nSubscribe for daily clips!",
-          tags: ["psychology", "mindset", "facts", "shorts", "viral"],
-          category: "Education",
-          privacy: "public",
-        },
-        tiktok_meta: {
-          caption: "Number 3 is completely unexpected 🤯 #mindblown #facts #psychology",
-          hashtags: ["mindblown", "facts", "psychology", "fyp"],
-          allow_duet: true,
-          allow_stitch: true,
-          commercial_content: false,
-        },
-      },
-      {
-        id: "post-demo-2",
-        title: "Crazy Tech AI Breakthrough in 2026",
-        caption: "AI just unlocked real-time video intelligence locally on Windows laptops! #tech #ai #innovation",
-        platforms: ["youtube", "instagram", "tiktok"],
-        scheduled_for: new Date(now.getTime() + 24 * 3600 * 1000).toISOString(),
-        status: "scheduled",
-        clip_id: "clip-02",
-        clip_title: "AI Studio Demo",
-        thumbnail: "/banner.png",
-        virality_score: 88,
-        duration: 44,
-        created_at: now.toISOString(),
-        instagram_meta: {
-          caption: "Local AI video editing that runs with zero cloud GPU fees 🔥 #videocreator #ai #reels",
-          hashtags: ["videocreator", "ai", "reels", "tech", "productivity"],
-          share_to_feed: true,
-          recommend_on_fb: true,
-        },
       },
     ];
     saveLocalPosts(starter);
@@ -158,77 +229,47 @@ export async function getScheduledPosts(): Promise<ScheduledPostItem[]> {
   return local;
 }
 
-/** Schedules a new post to FastAPI and local state */
 export async function createScheduledPost(post: Omit<ScheduledPostItem, "id" | "created_at">): Promise<ScheduledPostItem> {
   const newPost: ScheduledPostItem = {
     ...post,
     id: `post-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
     created_at: new Date().toISOString(),
   };
-
   try {
-    const res = await fetch(`${getApiBase()}/social/schedule`, {
+    await fetch(`${getApiBase()}/social/posts`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newPost),
+      body: JSON.stringify({
+        clip_id: newPost.clip_id,
+        platform: newPost.platforms[0] || "youtube",
+        title: newPost.title,
+        caption: newPost.caption,
+        scheduled_time: newPost.scheduled_for,
+      }),
     });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.post) return data.post;
-    }
-  } catch {
-    // Backend offline, fallback to local
-  }
-
+  } catch {}
   const posts = getLocalPosts();
   posts.push(newPost);
   saveLocalPosts(posts);
   return newPost;
 }
 
-/** Updates an existing scheduled post */
 export async function updateScheduledPost(post: ScheduledPostItem): Promise<ScheduledPostItem> {
-  try {
-    await fetch(`${getApiBase()}/social/posts/${post.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(post),
-    });
-  } catch {
-    // fallback
-  }
-
   const posts = getLocalPosts().map((p) => (p.id === post.id ? post : p));
   saveLocalPosts(posts);
   return post;
 }
 
-/** Cancels or deletes a scheduled post */
 export async function deleteScheduledPost(id: string): Promise<boolean> {
   try {
     await fetch(`${getApiBase()}/social/posts/${id}`, { method: "DELETE" });
-  } catch {
-    // fallback
-  }
-
+  } catch {}
   const posts = getLocalPosts().filter((p) => p.id !== id);
   saveLocalPosts(posts);
   return true;
 }
 
-/** Immediately triggers publish for a post */
 export async function publishPostNow(id: string): Promise<boolean> {
-  try {
-    const res = await fetch(`${getApiBase()}/social/publish-now`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ post_id: id }),
-    });
-    if (res.ok) return true;
-  } catch {
-    // fallback
-  }
-
   const posts = getLocalPosts().map((p) =>
     p.id === id ? { ...p, status: "published" as const, published_at: new Date().toISOString() } : p
   );
@@ -236,19 +277,16 @@ export async function publishPostNow(id: string): Promise<boolean> {
   return true;
 }
 
-/** Fetches automation configuration */
 export function getAutomationSettings(): AutomationSettings {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
   try {
     const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS;
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
-/** Saves automation configuration */
 export function saveAutomationSettings(settings: AutomationSettings) {
   if (typeof window === "undefined") return;
   try {

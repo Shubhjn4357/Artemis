@@ -214,9 +214,8 @@ export default function HomeApp() {
   // submitting that early would charge for the wrong thing.
   const awaitingWorkflows = workflowsInfo === null && workflow !== "highlights";
   const advancedSchema = workflowsInfo?.workflows.find((entry) => entry.id === activeWorkflow)?.settings ?? [];
-  // Some workflows can be open to everyone while customizing highlights stays limited.
-  const instructionsOffered = workflowsEnabled
-    && workflowsInfo?.workflows.find((entry) => entry.id === activeWorkflow)?.customizable !== false;
+  // AI instructions are always offered to allow describing custom editing preferences
+  const instructionsOffered = true;
   const advancedValues = advancedByWorkflow[activeWorkflow] ?? {};
   const advancedChanges = workflowsEnabled ? changedSettings(advancedSchema, advancedValues) : {};
   const advancedCount = Object.keys(advancedChanges).length;
@@ -815,7 +814,10 @@ export default function HomeApp() {
       }
       if (advancedCount > 0) options.advanced = advancedChanges;
       if (Object.keys(options).length > 0) request.workflow_options = options;
-      if (sentInstructions) request.instructions = sentInstructions;
+      if (sentInstructions) {
+        request.instructions = sentInstructions;
+        request.user_prompt = sentInstructions;
+      }
 
       setStatusMessage(sourceType === "youtube" ? t("status.checkingLength") : t("status.starting"));
       const startResponse = await fetch("/api/tasks/create", {
@@ -1069,7 +1071,7 @@ export default function HomeApp() {
                     rows={1}
                     aria-label={t("instructions.chip")}
                     maxLength={INSTRUCTIONS_MAX_CHARS}
-                    placeholder={t(`instructions.placeholder.${activeWorkflow}`)}
+                    placeholder="Describe how to edit (e.g. fast snappy pacing, focus on revenue, neon glow subtitles, funny memes)..."
                     value={instructions}
                     onChange={(e) => setInstructions(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void handleSubmit(); } }}
@@ -1135,33 +1137,7 @@ export default function HomeApp() {
                 </Chip>
               )}
 
-              {/* Reel Count Selector (1, 3, 10, 20, 50 Max) */}
-              <div className="flex items-center gap-1 rounded-full border border-border/40 bg-muted/40 px-1.5 py-0.5 text-xs">
-                <span className="flex items-center gap-1 px-1 font-medium text-muted-foreground select-none">
-                  <Clapperboard className="size-3.5 text-brand" />
-                  <span className="hidden md:inline">Reels:</span>
-                </span>
-                {[1, 3, 10, 20, 50].map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => setReelCount(count)}
-                    disabled={controlsDisabled}
-                    className={cn(
-                      "rounded-full px-2 py-0.5 font-semibold transition-all text-xs",
-                      reelCount === count
-                        ? "bg-brand text-brand-foreground shadow-sm"
-                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                    )}
-                    title={count === 50 ? "50 Reels (Max Option)" : `${count} Reels`}
-                  >
-                    {count === 50 ? "50 Max" : count}
-                  </button>
-                ))}
-              </div>
-
               {instructionsOffered && (
-                // Icon-only like B-roll, so the desktop composer stays on one row.
                 <Chip
                   data-tour="instructions"
                   onClick={toggleInstructions}
@@ -1170,10 +1146,11 @@ export default function HomeApp() {
                   aria-expanded={instructionsOpen}
                   aria-controls={instructionsOpen ? "workflow-instructions" : undefined}
                   aria-label={t("instructions.chip")}
-                  title={t("instructions.chip")}
-                  className="px-2"
+                  title="Describe how you want AI to edit this video"
+                  className="gap-1.5 px-3"
                 >
-                  <MessageSquareText className="size-3.5" />
+                  <MessageSquareText className="size-3.5 text-brand" />
+                  <span className="text-xs font-medium">AI Prompt</span>
                 </Chip>
               )}
 

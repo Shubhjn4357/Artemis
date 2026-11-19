@@ -17,6 +17,7 @@ import { CalendarView } from "./calendar-view";
 import { PostCard } from "./post-card";
 import { MetadataDialog } from "./metadata-dialog";
 import { AutomationDialog } from "./automation-drawer";
+import { SocialHandlesPanel } from "./social-handles-panel";
 
 export function SocialPageContent() {
   const [posts, setPosts] = useState<ScheduledPostItem[]>([]);
@@ -124,6 +125,9 @@ export function SocialPageContent() {
           </Button>
         </div>
       </div>
+
+      {/* Connected Social Accounts & Per-Platform Customization */}
+      <SocialHandlesPanel />
 
       {/* Control bar: Views & Platform filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">

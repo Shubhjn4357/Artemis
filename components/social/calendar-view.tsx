@@ -117,7 +117,7 @@ export function CalendarView({ posts, onSelectDate, onPublishNow, onDelete, onEd
         </div>
 
         {/* Days cells */}
-        <div className="grid grid-cols-7 divide-x divide-y divide-border text-sm">
+        <div className="grid grid-cols-7 divide-x divide-y divide-border text-xs">
           {daysInMonth.map(({ date, isCurrentMonth }, idx) => {
             const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
             const dayPosts = postsByDateStr.get(dateKey) || [];
@@ -127,14 +127,14 @@ export function CalendarView({ posts, onSelectDate, onPublishNow, onDelete, onEd
               <div
                 key={idx}
                 className={cn(
-                  "group relative min-h-[110px] p-2 transition-colors hover:bg-muted/30",
+                  "group relative min-h-[58px] p-1.5 transition-colors hover:bg-muted/30",
                   !isCurrentMonth && "bg-muted/15 text-muted-foreground/60"
                 )}
               >
                 <div className="flex items-center justify-between">
                   <span
                     className={cn(
-                      "flex size-6 items-center justify-center rounded-full text-xs font-semibold",
+                      "flex size-5 items-center justify-center rounded-full text-[11px] font-semibold",
                       today ? "bg-primary text-primary-foreground font-bold" : "text-muted-foreground"
                     )}
                   >
@@ -144,23 +144,23 @@ export function CalendarView({ posts, onSelectDate, onPublishNow, onDelete, onEd
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-5 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="size-4 opacity-0 group-hover:opacity-100 transition-opacity p-0"
                     onClick={() => onSelectDate(date)}
                     title="Schedule post on this date"
                   >
-                    <Plus className="size-3" />
+                    <Plus className="size-2.5" />
                   </Button>
                 </div>
 
                 {/* Posts preview list in this day */}
-                <div className="mt-1.5 flex flex-col gap-1">
+                <div className="mt-1 flex flex-col gap-0.5">
                   {dayPosts.map((post) => (
                     <button
                       key={post.id}
                       type="button"
                       onClick={() => onEdit(post)}
                       className={cn(
-                        "w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium transition-colors border",
+                        "w-full truncate rounded px-1 py-0 text-left text-[10px] font-medium transition-colors border",
                         post.status === "published"
                           ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
                           : "border-border bg-card hover:bg-accent text-foreground"
