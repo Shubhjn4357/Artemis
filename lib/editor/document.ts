@@ -471,11 +471,11 @@ export const brollMinimum = (clip: BRollClip) =>
   clip.fadeIn === false || clip.fadeOut === false ? BROLL_CONTINUATION_MIN_SECONDS : BROLL_MIN_SECONDS;
 export const brollFadeDuration = (clip: BRollClip) =>
   clip.fadeDuration ?? Math.min(BROLL_FADE_SECONDS, (clip.end - clip.start) / 3);
-export const brollOf = (doc: EditDocument) => doc.broll ?? [];
-export const footageKey = (footage: BRollFootage) =>
-  `${footage.id}/${footage.width}x${footage.height}`;
-export const footageUrl = (endpoint: string, footage: BRollFootage) =>
-  `${endpoint}/broll/footage/${footage.id}/${footage.width}x${footage.height}.mp4`;
+export const brollOf = (doc: EditDocument) => (doc?.broll ?? []).filter((b) => Boolean(b && b.footage));
+export const footageKey = (footage?: BRollFootage | null) =>
+  footage ? `${footage.id ?? ""}/${footage.width ?? 0}x${footage.height ?? 0}` : "none";
+export const footageUrl = (endpoint: string, footage?: BRollFootage | null) =>
+  footage ? `${endpoint}/broll/footage/${footage.id ?? 0}/${footage.width ?? 0}x${footage.height ?? 0}.mp4` : "";
 
 /** The B-roll clip on screen at a source time, if any. */
 export function brollAt(doc: EditDocument, sourceTime: number) {

@@ -36,7 +36,7 @@ export default function TaskEditPage() {
           status: string;
         }>(`/api/tasks/${id}`);
         setTask(next);
-        if (next.status === "completed") {
+        if (next.status === "completed" || next.status === "ready") {
           const result = await editorRequest<{ clips: ClipSummary[] }>(
             `/api/tasks/${id}/clips`,
           );
@@ -70,7 +70,8 @@ export default function TaskEditPage() {
       void load();
     }
   }, [signedOut, signedIn, load, router]);
-  const ready = task?.status === "completed" && clips.length > 0;
+  const isReadyStatus = task?.status === "completed" || task?.status === "ready";
+  const ready = isReadyStatus && clips.length > 0;
   const openedTask = useRef<string | null>(null);
   useEffect(() => {
     // Once per task, not per clip switch inside the studio.
@@ -81,11 +82,11 @@ export default function TaskEditPage() {
   if (loading || signedOut) return <PageLoading />;
   if (error) return <PageError message={error} retry={() => void load()} />;
   const clip = clips.find((c) => c.id === selected);
-  if (!clip || task?.status !== "completed")
+  if (!clip || !isReadyStatus)
     return (
       <div className="max-w-lg mx-auto px-4 py-24 text-center space-y-4">
         <h1 className="text-xl font-semibold">
-          {task?.status !== "completed"
+          {!isReadyStatus
             ? t("editPage.processing")
             : t("editPage.empty")}
         </h1>

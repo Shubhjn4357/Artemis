@@ -14,12 +14,15 @@ export async function GET(
     const raw = await listAllClips(id);
 
     if (raw.length > 0) {
-      const clips = raw.map((c) => ({
+      const clips = raw.map((c, idx) => ({
         id: c.id,
         task_id: c.projectId,
+        clip_order: idx + 1,
         filename: c.filename,
         path: c.path,
         duration: c.duration,
+        text: c.transcript || "",
+        video_url: `/api/media/${c.filename}`,
         virality_score: c.viralityScore,
         hook_title: c.hookTitle,
         transcript: c.transcript,
@@ -44,7 +47,12 @@ export async function GET(
           return tokens.some((token: string) => cid.includes(token) || cpath.includes(token));
         });
 
-        const targetClips = matched.length > 0 ? matched : allClips;
+        const targetClips = (matched.length > 0 ? matched : allClips).map((c: any, idx: number) => ({
+          ...c,
+          clip_order: c.clip_order || idx + 1,
+          text: c.text || c.transcript || "",
+          video_url: c.video_url || `/api/media/${c.filename || "clip.mp4"}`,
+        }));
         return NextResponse.json({ clips: targetClips, total: targetClips.length });
       }
     } catch {

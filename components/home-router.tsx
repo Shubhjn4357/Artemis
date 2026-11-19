@@ -18,10 +18,9 @@ const HomeApp = dynamic(() => import("@/components/home-app"), {
 
 export function HomeRouter() {
   const { data: session, isPending } = useSession();
-  const [cookieHasAuth, setCookieHasAuth] = useState(false);
+  const [cookieHasAuth, setCookieHasAuth] = useState<boolean | null>(null);
 
   useEffect(() => {
-    // Immediate client-side cookie & storage detection to eliminate layout shifts
     if (typeof document !== "undefined") {
       const hasCookie = document.cookie.includes("artemis_session");
       const hasLocalAuth = localStorage.getItem("artemis_authenticated") === "true";
@@ -29,13 +28,13 @@ export function HomeRouter() {
     }
   }, []);
 
-  // 1. If session is confirmed or client-side auth cookie exists, show Studio Workspace immediately
-  if (session?.user || cookieHasAuth) {
+  // 1. If user session is confirmed, render creator workspace
+  if (session?.user) {
     return <HomeApp />;
   }
 
-  // 2. While checking session in flight, show smooth splash
-  if (isPending) {
+  // 2. While checking session in flight, show smooth splash only if client might be authenticated
+  if (isPending && cookieHasAuth !== false) {
     return (
       <div className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-background">
         <ArtemisIcon size={44} className="animate-pulse" />

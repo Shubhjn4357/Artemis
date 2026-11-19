@@ -38,7 +38,7 @@ export default function HomeApp() {
   const state = useHomeState();
   const fontUploadRef = useRef<HTMLInputElement | null>(null);
 
-  if (state.isPending || !state.session?.user) {
+  if (state.isPending && !state.session?.user) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
         <div className="w-full max-w-2xl space-y-4">
@@ -117,7 +117,7 @@ export default function HomeApp() {
         {/* Hero Section */}
         <div className="mx-auto max-w-3xl text-center space-y-3">
           <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl md:text-5xl">
-            Welcome back, <span className="text-gradient bg-clip-text text-transparent bg-gradient-to-r from-brand to-amber-500">{state.session.user.name?.split(" ")[0] || "Creator"}</span>
+            Welcome back, <span className="text-gradient bg-clip-text text-transparent bg-gradient-to-r from-brand to-amber-500">{state.session?.user?.name?.split(" ")[0] || "Creator"}</span>
           </h1>
           <p className="text-sm text-muted-foreground">{state.t(`subtitleByWorkflow.${state.activeWorkflow}`)}</p>
           {upgradeState && <PlanStatusNudge state={upgradeState} onUpgrade={state.openUpgrade} />}
@@ -286,7 +286,7 @@ export default function HomeApp() {
         </div>
 
         <RecentGenerations recent={state.recent} onDeleted={state.handleDeleteRecent} />
-        <FeatureTourHost enabled={Boolean(state.session.user.id)} busy={hasSource || state.isLoading} />
+        <FeatureTourHost enabled={Boolean(state.session?.user?.id)} busy={hasSource || state.isLoading} />
         <UpgradeDialog open={state.upgradeReason !== null} onOpenChange={(open) => { if (!open) state.setUpgradeReason(null); }} reason={state.upgradeReason ?? state.lastUpgradeReason} billing={state.billingSummary} source="home" />
       </main>
     </AppShell>
