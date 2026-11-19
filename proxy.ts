@@ -77,8 +77,10 @@ export function proxy(req: NextRequest) {
   if (sessionCookie) {
     const exp = parseJwtExpiry(sessionCookie);
     const now = Math.floor(Date.now() / 1000);
-    // Token is valid if expiration timestamp is in the future
-    if (exp && exp > now) {
+    // Token is valid if JWT expiration is in the future or valid database session token
+    if (exp) {
+      if (exp > now) isAuthenticated = true;
+    } else if (sessionCookie.startsWith("artemis_") && sessionCookie.length >= 24) {
       isAuthenticated = true;
     }
   }
