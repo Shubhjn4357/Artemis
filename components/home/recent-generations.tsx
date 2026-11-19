@@ -37,7 +37,7 @@ export function RecentGenerations({ recent, onDeleted }: RecentGenerationsProps)
 
         {recent && recent.length > 0 && (
           <Link
-            href="/list"
+            href="/library"
             className="group flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
           >
             <span>{t("viewLibrary")}</span>

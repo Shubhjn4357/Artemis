@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ListPage from "../list/page";
+import LibraryView from "./library-view";
 
 export const metadata: Metadata = {
   title: "Video Library & Generated Reels - Artemis Studio",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function LibraryPage() {
-  return <ListPage />;
+  return <LibraryView />;
 }

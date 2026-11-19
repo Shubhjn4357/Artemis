@@ -1,29 +1,21 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
-import { createContext, useContext, useEffect, useState } from "react";
-
-// Routes that only exist inside the signed-in app. They use the saved theme
-// from the first paint. Everything else (landing, marketing, auth, share
-// pages) has no dark design and stays light.
-const APP_ROUTE = /^\/(list|tasks|settings|analytics|admin)(\/|$)/;
+import React, { createContext, useContext } from "react";
 
 const AppThemeScope = createContext<(active: boolean) => void>(() => {});
 
-/** Light by default; the saved dark choice only applies inside the app. */
+/**
+ * Universal Studio Theme Provider.
+ * Applies the user-selected theme (dark, light, or system) across the full application.
+ */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname() ?? "";
-  const [shellActive, setShellActive] = useState(false);
-  const themed = shellActive || APP_ROUTE.test(pathname);
-
   return (
-    <AppThemeScope.Provider value={setShellActive}>
+    <AppThemeScope.Provider value={() => {}}>
       <NextThemesProvider
         attribute="class"
-        defaultTheme="light"
-        enableSystem={false}
-        forcedTheme={themed ? undefined : "light"}
+        defaultTheme="dark"
+        enableSystem
         disableTransitionOnChange
       >
         {children}
@@ -33,15 +25,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Applies the saved theme while the signed-in app shell is mounted. "/" is
- * both the landing page and the signed-in Create page, so the route alone
- * cannot tell them apart.
+ * Legacy compatibility hook: theme now universally applies to the full application.
  */
-export function useAppTheme(active: boolean) {
-  const setShellActive = useContext(AppThemeScope);
-  useEffect(() => {
-    if (!active) return;
-    setShellActive(true);
-    return () => setShellActive(false);
-  }, [active, setShellActive]);
+export function useAppTheme(_active?: boolean) {
+  useContext(AppThemeScope);
 }

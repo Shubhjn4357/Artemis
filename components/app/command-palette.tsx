@@ -79,7 +79,7 @@ export function CommandPalette({
         href: `/?workflow=${shortcut.id}`,
         icon: shortcut.icon,
       })),
-      { id: "library", label: t("palette.library"), href: "/list", icon: Film },
+      { id: "library", label: t("palette.library"), href: "/library", icon: Film },
       { id: "voice", label: "Voice Studio", hint: "Neural voice synthesis & multilingual dubbing", href: "/voice", icon: Mic },
       { id: "social-sched", label: "Social Scheduler", hint: "Calendar, post queue & metadata automation", href: "/social", icon: Calendar },
       ...(socialAccess === true

@@ -321,8 +321,16 @@ export default function TaskPage() {
           cache: "no-store",
         });
 
-        // Handle 404 or transient 5xx proxy blips with backoff retry
-        if ((taskResponse.status === 404 || taskResponse.status >= 500) && retryCount < maxRetries) {
+        // Handle 404 cleanly without throwing an unhandled exception or polling forever
+        if (taskResponse.status === 404) {
+          if (!background) {
+            setError("Generation not found or was deleted.");
+          }
+          return false;
+        }
+
+        // Handle transient 5xx proxy blips with backoff retry
+        if (taskResponse.status >= 500 && retryCount < maxRetries) {
           console.log(
             `Task response ${taskResponse.status}, retrying in ${(retryCount + 1) * 600}ms... (${retryCount + 1}/${maxRetries})`,
           );
@@ -521,7 +529,7 @@ export default function TaskPage() {
 
       if (response.ok) {
         removeTaskDrafts(String(params.id));
-        router.push("/list");
+        router.push("/library");
       } else {
         toast.error(await buildSupportError(response, t("errors.deleteTask")));
       }
@@ -782,7 +790,28 @@ export default function TaskPage() {
   };
 
   if (isLoading) return <PageLoading />;
-  if (error) return <PageError message={error} retry={() => void fetchTaskStatus()} />;
+  if (error) {
+    const isNotFound = error.toLowerCase().includes("not found");
+    if (isNotFound) {
+      return (
+        <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
+          <div className="max-w-md space-y-4">
+            <div className="inline-flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground mx-auto">
+              <Clapperboard className="size-6" />
+            </div>
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">Generation Not Found</h2>
+            <p className="text-sm text-muted-foreground">This video generation was deleted or does not exist.</p>
+            <div className="pt-2">
+              <Button asChild variant="default">
+                <Link href="/library">Back to Library</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return <PageError message={error} retry={() => void fetchTaskStatus()} />;
+  }
 
   const readOnly = Boolean(session?.user?.id && task?.user_id && session.user.id !== task.user_id);
   const sourceVideoUrl = task ? originalVideoUrl(task) : null;
@@ -863,7 +892,7 @@ export default function TaskPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 md:py-8">
-      <Link href="/list" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/library" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-3.5" />{t("back")}
       </Link>
 
