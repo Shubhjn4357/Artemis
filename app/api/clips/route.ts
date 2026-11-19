@@ -33,7 +33,22 @@ export async function GET(req: NextRequest) {
       const pyRes = await fetch(`${BACKEND_BASE}/api/clips`);
       if (pyRes.ok) {
         const pyData = await pyRes.json();
-        return NextResponse.json(pyData);
+        const rawClips = Array.isArray(pyData.clips) ? pyData.clips : [];
+        if (projectId) {
+          const tokens = projectId.split(/[^a-zA-Z0-9]/).filter((t: string) => t.length >= 4 && t !== "proj" && t !== "task");
+          const filtered = rawClips.filter((c: any) => {
+            const cid = String(c.id || "");
+            const cpath = String(c.path || "");
+            const cproj = String(c.project_id || c.task_id || "");
+            return (
+              cid === projectId ||
+              cproj === projectId ||
+              tokens.some((token: string) => cid.includes(token) || cpath.includes(token) || cproj.includes(token))
+            );
+          });
+          return NextResponse.json({ clips: filtered, total: filtered.length });
+        }
+        return NextResponse.json({ clips: rawClips, total: rawClips.length });
       }
     } catch {
       // Backend unreachable; return empty array

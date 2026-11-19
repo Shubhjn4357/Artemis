@@ -22,12 +22,15 @@ export async function GET(
 
       if (status === "processing") {
         try {
-          const pyRes = await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`);
+          let pyRes = await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`);
+          if (!pyRes.ok) {
+            pyRes = await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`);
+          }
           if (pyRes.ok) {
             const pyProj = await pyRes.json();
-            status = pyProj.status;
-            progress = pyProj.progress;
-            progressMessage = pyProj.progress_message;
+            status = pyProj.status === "ready" || pyProj.status === "completed" ? "completed" : pyProj.status;
+            progress = pyProj.progress ?? progress;
+            progressMessage = pyProj.progress_message ?? progressMessage;
             clipsCount = pyProj.clips_count || clipsCount;
           }
         } catch {
@@ -113,8 +116,10 @@ export async function DELETE(
 
     // Forward deletion to FastAPI backend to purge media, cancel jobs, and remove from projects.json
     try {
-      await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
-      await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const delRes = await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!delRes.ok && delRes.status === 404) {
+        await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+      }
     } catch {
       // Backend best-effort
     }

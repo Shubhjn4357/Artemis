@@ -34,8 +34,23 @@ export async function GET(
       return NextResponse.json({ clips, total: clips.length });
     }
 
-    // Fallback: search clips from FastAPI backend
+    // Fallback: search clips specifically belonging to this task from FastAPI backend
     try {
+      const taskClipsRes = await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}/clips`);
+      if (taskClipsRes.ok) {
+        const taskClipsData = await taskClipsRes.json();
+        const clips = Array.isArray(taskClipsData.clips) ? taskClipsData.clips : [];
+        if (clips.length > 0) {
+          const formatted = clips.map((c: any, idx: number) => ({
+            ...c,
+            clip_order: c.clip_order || idx + 1,
+            text: c.text || c.transcript || "",
+            video_url: c.video_url || `/api/media/${c.filename || "clip.mp4"}`,
+          }));
+          return NextResponse.json({ clips: formatted, total: formatted.length });
+        }
+      }
+
       const pyRes = await fetch(`${BACKEND_BASE}/api/clips`);
       if (pyRes.ok) {
         const pyData = await pyRes.json();
@@ -44,10 +59,16 @@ export async function GET(
         const matched = allClips.filter((c: any) => {
           const cid = String(c.id || "");
           const cpath = String(c.path || "");
-          return tokens.some((token: string) => cid.includes(token) || cpath.includes(token));
+          const cproj = String(c.project_id || c.task_id || "");
+          return (
+            cid === id ||
+            cproj === id ||
+            tokens.some((token: string) => cid.includes(token) || cpath.includes(token) || cproj.includes(token))
+          );
         });
 
-        const targetClips = (matched.length > 0 ? matched : allClips).map((c: any, idx: number) => ({
+        // ONLY return matched clips - NEVER return allClips from other projects
+        const targetClips = matched.map((c: any, idx: number) => ({
           ...c,
           clip_order: c.clip_order || idx + 1,
           text: c.text || c.transcript || "",

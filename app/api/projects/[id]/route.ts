@@ -44,8 +44,10 @@ export async function DELETE(
     await removeProject(id);
 
     try {
-      await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
-      await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const delRes = await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!delRes.ok && delRes.status === 404) {
+        await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+      }
     } catch {
       // Backend best-effort
     }
