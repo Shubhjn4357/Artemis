@@ -195,6 +195,7 @@ export function useHomeState() {
       const payload: Record<string, unknown> = {
         source_url: sourceUrl,
         file_path: sourceUrl,
+        workflow: activeWorkflow,
         reel_count: reelCount,
         top_k: reelCount,
         use_memes: useMemes,
