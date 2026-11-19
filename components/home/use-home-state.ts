@@ -76,8 +76,9 @@ export function useHomeState() {
   const [outputFormat, setOutputFormat] = useState<OutputFormat>("vertical");
   const [clipLength, setClipLength] = useState<ClipLength>("auto");
   const [addSubtitles, setAddSubtitles] = useState(true);
-  const [brollAvailable, setBrollAvailable] = useState(false);
-  const [includeBroll, setIncludeBroll] = useState(false);
+  const [hookMode, setHookMode] = useState(true);
+  const [brollAvailable, setBrollAvailable] = useState(true);
+  const [includeBroll, setIncludeBroll] = useState(true);
   const [cutLongPauses, setCutLongPauses] = useState(true);
   const [pauseThresholdMs, setPauseThresholdMs] = useState("1200");
   const [removeFillerWords, setRemoveFillerWords] = useState(true);
@@ -198,6 +199,7 @@ export function useHomeState() {
         workflow: activeWorkflow,
         reel_count: reelCount,
         top_k: reelCount,
+        hook_mode: hookMode,
         use_memes: useMemes,
         output_format: outputFormat,
         clip_length: clipLength,
@@ -241,7 +243,7 @@ export function useHomeState() {
     promptOpen, setPromptOpen, settingsOpen, setSettingsOpen, fontFamily, setFontFamily,
     fontSize, setFontSize, fontColor, setFontColor, availableFonts, fontSearch, setFontSearch,
     isUploadingFont, captionTemplate, setCaptionTemplate, availableTemplates, outputFormat,
-    setOutputFormat, clipLength, setClipLength, addSubtitles, setAddSubtitles, brollAvailable,
+    setOutputFormat, clipLength, setClipLength, addSubtitles, setAddSubtitles, hookMode, setHookMode, brollAvailable,
     includeBroll, setIncludeBroll, cutLongPauses, setCutLongPauses, pauseThresholdMs,
     setPauseThresholdMs, removeFillerWords, setRemoveFillerWords, activeWorkflow, setWorkflow,
     workflowsEnabled, offeredWorkflows, topic, setTopic, showTopicIssue, instructions,

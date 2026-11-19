@@ -1,7 +1,9 @@
 "use client";
 
-import { Film, Image as ImageIcon, Link as LinkIcon, PlaySquare } from "lucide-react";
+import { useRef } from "react";
+import { Film, Image as ImageIcon, Link as LinkIcon, PlaySquare, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
@@ -26,12 +28,39 @@ interface Props {
 }
 
 export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
+  const introFileRef = useRef<HTMLInputElement | null>(null);
+  const outroFileRef = useRef<HTMLInputElement | null>(null);
+
   const updateIntro = (patch: Partial<FrameConfig>) => {
     onChange({ customIntro: { ...prefs.customIntro, ...patch } });
   };
 
   const updateOutro = (patch: Partial<FrameConfig>) => {
     onChange({ customOutro: { ...prefs.customOutro, ...patch } });
+  };
+
+  const handleIntroFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        updateIntro({ url: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleOutroFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        updateOutro({ url: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   return (
@@ -75,13 +104,34 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
 
             <div className="space-y-1.5 sm:col-span-2">
               <Label className="text-xs">Intro File URL or Asset Path</Label>
-              <Input
-                value={prefs.customIntro.url}
-                onChange={(e) => updateIntro({ url: e.target.value })}
-                placeholder="https://.../intro.png or assets/intro.mp4"
-                disabled={disabled}
-                className="h-9 text-xs font-mono"
-              />
+              <div className="flex items-center gap-1.5">
+                <Input
+                  value={prefs.customIntro.url}
+                  onChange={(e) => updateIntro({ url: e.target.value })}
+                  placeholder="https://.../intro.png or browse file"
+                  disabled={disabled}
+                  className="h-9 text-xs font-mono flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => introFileRef.current?.click()}
+                  className="h-9 px-2 text-xs shrink-0 gap-1"
+                  title="Pick local intro file"
+                >
+                  <Upload className="size-3" />
+                  <span>Browse</span>
+                </Button>
+                <input
+                  ref={introFileRef}
+                  type="file"
+                  accept={prefs.customIntro.type === "video" ? "video/*" : "image/*"}
+                  className="hidden"
+                  onChange={handleIntroFile}
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5 sm:col-span-3">
@@ -141,13 +191,34 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
 
             <div className="space-y-1.5 sm:col-span-2">
               <Label className="text-xs">Outro File URL or Asset Path</Label>
-              <Input
-                value={prefs.customOutro.url}
-                onChange={(e) => updateOutro({ url: e.target.value })}
-                placeholder="https://.../outro.png or assets/outro.mp4"
-                disabled={disabled}
-                className="h-9 text-xs font-mono"
-              />
+              <div className="flex items-center gap-1.5">
+                <Input
+                  value={prefs.customOutro.url}
+                  onChange={(e) => updateOutro({ url: e.target.value })}
+                  placeholder="https://.../outro.png or browse file"
+                  disabled={disabled}
+                  className="h-9 text-xs font-mono flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => outroFileRef.current?.click()}
+                  className="h-9 px-2 text-xs shrink-0 gap-1"
+                  title="Pick local outro file"
+                >
+                  <Upload className="size-3" />
+                  <span>Browse</span>
+                </Button>
+                <input
+                  ref={outroFileRef}
+                  type="file"
+                  accept={prefs.customOutro.type === "video" ? "video/*" : "image/*"}
+                  className="hidden"
+                  onChange={handleOutroFile}
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5 sm:col-span-3">

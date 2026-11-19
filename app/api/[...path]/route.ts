@@ -1,0 +1,69 @@
+import { NextRequest, NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
+
+/**
+ * Robust API Proxy Route Handler.
+ * Transparently forwards requests to local FastAPI backend with automatic retry on socket reset,
+ * eliminating Next.js `read ECONNRESET` proxy errors during rapid polling.
+ */
+async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  const { path } = await params;
+  const subPath = path.join("/");
+  const url = new URL(req.url);
+  const targetUrl = `${BACKEND_BASE}/api/${subPath}${url.search}`;
+
+  const headers = new Headers(req.headers);
+  headers.delete("host");
+  headers.set("connection", "keep-alive");
+
+  const method = req.method;
+  const isBodyAllowed = method !== "GET" && method !== "HEAD";
+  const body = isBodyAllowed ? req.body : undefined;
+
+  const maxAttempts = 2;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await fetch(targetUrl, {
+        method,
+        headers,
+        body,
+        // @ts-expect-error Node fetch duplex support for streaming requests
+        duplex: isBodyAllowed ? "half" : undefined,
+        cache: "no-store",
+      });
+
+      const resHeaders = new Headers(response.headers);
+      resHeaders.delete("transfer-encoding");
+
+      return new NextResponse(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: resHeaders,
+      });
+    } catch (err: any) {
+      const isReset = err?.code === "ECONNRESET" || err?.message?.includes("fetch failed");
+      if (attempt < maxAttempts && isReset) {
+        await new Promise((r) => setTimeout(r, 60));
+        continue;
+      }
+      return NextResponse.json(
+        { error: "Backend service temporarily unavailable", detail: String(err?.message || err) },
+        { status: 503 }
+      );
+    }
+  }
+
+  return NextResponse.json({ error: "Backend request failed" }, { status: 502 });
+}
+
+export const GET = proxyRequest;
+export const POST = proxyRequest;
+export const PUT = proxyRequest;
+export const PATCH = proxyRequest;
+export const DELETE = proxyRequest;
+export const HEAD = proxyRequest;
+export const OPTIONS = proxyRequest;

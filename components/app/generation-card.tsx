@@ -114,16 +114,24 @@ export function GenerationCard({
           >
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/0 to-black/20" />
             {active && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-stone-950/60 text-white">
-                <Loader2 className="size-5 animate-spin" aria-hidden />
-                <span className="text-xs font-medium">
-                  {generation.status === "queued"
-                    ? t("card.queued")
-                    : workflow === "highlights"
-                      ? t("card.finding")
-                      : t(`card.findingByWorkflow.${workflow}`)}
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-3 text-center bg-stone-950/75 text-white backdrop-blur-xs">
+                <Loader2 className="size-5 animate-spin text-brand" aria-hidden />
+                <span className="text-xs font-semibold leading-tight line-clamp-2">
+                  {generation.progress_message || (generation.status === "queued" ? t("card.queued") : t("card.finding"))}
                 </span>
-                <div className="progress-sheen relative mt-1 h-0.5 w-24 overflow-hidden rounded-full bg-white/20" />
+                {typeof generation.progress === "number" && (
+                  <div className="w-full max-w-[120px] space-y-1 mt-1">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+                      <div
+                        className="h-full bg-brand transition-all duration-300 rounded-full"
+                        style={{ width: `${Math.max(5, Math.min(100, generation.progress))}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] tabular-nums font-mono text-white/80">
+                      {Math.round(generation.progress)}%
+                    </span>
+                  </div>
+                )}
               </div>
             )}
             {failed && (

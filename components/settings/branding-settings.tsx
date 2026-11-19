@@ -1,7 +1,9 @@
 "use client";
 
-import { Sparkles, Tag, Type } from "lucide-react";
+import { useRef } from "react";
+import { Sparkles, Tag, Type, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
@@ -22,6 +24,19 @@ interface Props {
 }
 
 export function BrandingSettings({ prefs, onChange, disabled }: Props) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        onChange({ brandLogo: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
   return (
     <div className="space-y-6">
       {/* Brand & Watermark Section */}
@@ -38,14 +53,35 @@ export function BrandingSettings({ prefs, onChange, disabled }: Props) {
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs">Watermark Logo URL or Image</Label>
-          <Input
-            value={prefs.brandLogo}
-            onChange={(e) => onChange({ brandLogo: e.target.value })}
-            placeholder="https://.../logo.png or /logo.png"
-            disabled={disabled}
-            className="h-9 text-xs font-mono"
-          />
+          <Label className="text-xs">Watermark Logo URL or File</Label>
+          <div className="flex items-center gap-1.5">
+            <Input
+              value={prefs.brandLogo}
+              onChange={(e) => onChange({ brandLogo: e.target.value })}
+              placeholder="https://.../logo.png or browse file"
+              disabled={disabled}
+              className="h-9 text-xs font-mono flex-1"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={() => fileRef.current?.click()}
+              className="h-9 px-2.5 text-xs shrink-0 gap-1"
+              title="Pick local image file"
+            >
+              <Upload className="size-3.5" />
+              <span>Browse</span>
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleFileSelect}
+            />
+          </div>
         </div>
 
         <div className="space-y-1.5">

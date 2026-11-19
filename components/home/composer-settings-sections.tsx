@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
-import { Timer, Clapperboard, Captions, CaptionsOff, Crop, Wand2, Check, Upload } from "lucide-react";
+import { Timer, Clapperboard, Captions, CaptionsOff, Crop, Wand2, Check, Upload, Zap } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -67,6 +67,8 @@ export interface ComposerSectionsParams {
   includeBroll: boolean;
   setIncludeBroll: (val: boolean) => void;
   brollAvailable: boolean;
+  hookMode?: boolean;
+  setHookMode?: (val: boolean) => void;
 }
 
 /**
@@ -288,6 +290,21 @@ export function buildComposerSections(p: ComposerSectionsParams) {
         </div>
       ),
     },
+    ...(typeof p.hookMode === "boolean" && p.setHookMode ? [{
+      id: "hook",
+      label: "Viral Hook Mode",
+      icon: <Zap className="size-4 text-amber-500" />,
+      value: p.hookMode ? t("composerSettings.on") : t("composerSettings.off"),
+      content: (
+        <div className="flex items-center justify-between">
+          <div>
+            <label htmlFor="hook-mode-switch" className="text-sm font-semibold cursor-pointer">Viral Hook Intro</label>
+            <p className="text-xs text-muted-foreground">Restructures opening seconds with high-retention hook and B-roll tease</p>
+          </div>
+          <Switch id="hook-mode-switch" checked={p.hookMode} onCheckedChange={p.setHookMode} disabled={p.controlsDisabled} />
+        </div>
+      ),
+    }] : []),
     ...(p.brollAvailable ? [{
       id: "broll",
       label: t("broll"),

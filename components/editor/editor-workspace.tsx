@@ -16,12 +16,17 @@ import {
   Keyboard,
   Layers,
   Loader2,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
+  PanelBottomClose,
+  PanelBottomOpen,
   RefreshCw,
   Redo2,
   RotateCcw,
   Undo2,
 } from "lucide-react";
+import { AssetsDrawer, type AssetRecord } from "./assets-drawer";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -45,9 +50,11 @@ import {
 import { downloadBlob } from "@/lib/clip-actions";
 import {
   clamp,
+  insertBroll,
   outputTime,
   splitSegment,
   timecode,
+  type BRollFootage,
   type CaptionStyle,
 } from "@/lib/editor/document";
 import { cn } from "@/lib/utils";
@@ -131,7 +138,56 @@ export function EditorWorkspace({
     [reloadOpen, setReloadOpen] = useState(false),
     [rebuildOpen, setRebuildOpen] = useState(false),
     [assetsOpen, setAssetsOpen] = useState(false),
+    [assetsDrawerOpen, setAssetsDrawerOpen] = useState(false),
+    [timelineCollapsed, setTimelineCollapsed] = useState(false),
+    [timelineHeight, setTimelineHeight] = useState(250),
+    [fullscreenPreview, setFullscreenPreview] = useState(false),
     [backupsOpen, setBackupsOpen] = useState(false);
+  const isDraggingSplitter = useRef(false);
+
+  const handleSplitterMouseDown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    isDraggingSplitter.current = true;
+    const startY = e.clientY;
+    const startH = timelineHeight;
+
+    const onMouseMove = (ev: MouseEvent) => {
+      if (!isDraggingSplitter.current) return;
+      const delta = startY - ev.clientY;
+      const nextH = Math.max(120, Math.min(500, startH + delta));
+      setTimelineHeight(nextH);
+    };
+
+    const onMouseUp = () => {
+      isDraggingSplitter.current = false;
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+  }, [timelineHeight]);
+
+  const handleApplyDrawerAsset = useCallback((assetItem: AssetRecord) => {
+    if (!doc) return;
+    const totalDur = doc.segments.reduce((acc, s) => acc + (s.end - s.start), 0);
+    const numId = parseInt(assetItem.id.replace(/\D/g, ""), 10) || Math.floor(Math.random() * 1000000);
+    const footage: BRollFootage = {
+      provider: "pexels",
+      id: numId,
+      duration: 10,
+      width: 1080,
+      height: 1920,
+      fileUrl: assetItem.drive_url,
+      pageUrl: assetItem.drive_url,
+      thumbnail: assetItem.thumbnail_url || "",
+      credit: assetItem.title,
+    };
+    editor.update((d) => {
+      const res = insertBroll(d, footage, time, totalDur || 5.0, assetItem.title);
+      return res ? res.doc : d;
+    });
+  }, [doc, time, editor]);
   // Older releases kept every opened clip's full undo history in this
   // browser. Shrink those copies; unsaved changes always stay.
   useEffect(() => {
@@ -489,11 +545,22 @@ export function EditorWorkspace({
             <Keyboard />
           </ToolButton>
           <ToolButton
-            label="Assets Hub"
-            shortcut="76+"
-            onClick={() => setAssetsOpen(true)}
+            label={assetsDrawerOpen ? "Close Assets Drawer" : "Open Assets Drawer"}
+            onClick={() => setAssetsDrawerOpen(!assetsDrawerOpen)}
           >
-            <FolderKanban className="text-sky-400" />
+            <FolderKanban className={cn("transition-colors", assetsDrawerOpen ? "text-brand" : "text-sky-400")} />
+          </ToolButton>
+          <ToolButton
+            label={fullscreenPreview ? "Exit Fullscreen Video" : "Fullscreen Video Preview"}
+            onClick={() => setFullscreenPreview(!fullscreenPreview)}
+          >
+            {fullscreenPreview ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </ToolButton>
+          <ToolButton
+            label={timelineCollapsed ? "Expand Timeline" : "Collapse Timeline"}
+            onClick={() => setTimelineCollapsed(!timelineCollapsed)}
+          >
+            {timelineCollapsed ? <PanelBottomOpen className="size-4" /> : <PanelBottomClose className="size-4" />}
           </ToolButton>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -623,100 +690,148 @@ export function EditorWorkspace({
           )}
         </div>
       )}
-      <div className="flex flex-1 flex-col gap-2 px-2 lg:min-h-0 lg:flex-row">
-        {doc && asset?.status === "ready" ? (
-          <>
-            <main className="flex min-w-0 flex-col lg:min-h-0 lg:flex-1">
-              <Preview
-                doc={doc}
-                asset={asset}
-                endpoint={endpoint}
-                segmentIndex={index}
-                select={setSegmentIndex}
-                time={time}
-                onTime={setTime}
-                seekRequest={seekRequest}
-                textDraft={timelineTextDraft}
-                tab={tab}
-                update={editor.update}
-                videoRef={videoRef}
-                footer={
-                  asset.aiEditing ? (
-                    <AIPrompt
-                      endpoint={endpoint}
-                      basis={asset.basis}
-                      initialUsage={asset.aiEditUsage}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {/* Left Assets Drawer */}
+        <AssetsDrawer
+          isOpen={assetsDrawerOpen}
+          onToggle={() => setAssetsDrawerOpen(!assetsDrawerOpen)}
+          onApplyAsset={handleApplyDrawerAsset}
+        />
+
+        <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
+          <div className="flex flex-1 flex-col gap-2 px-2 lg:min-h-0 lg:flex-row overflow-hidden">
+            {doc && asset?.status === "ready" ? (
+              <>
+                <main className={cn("flex min-w-0 flex-col lg:min-h-0 lg:flex-1", fullscreenPreview && "fixed inset-0 z-50 bg-background p-4")}>
+                  {fullscreenPreview && (
+                    <div className="flex justify-end pb-2">
+                      <Button size="sm" variant="outline" onClick={() => setFullscreenPreview(false)} className="gap-1 text-xs">
+                        <Minimize2 className="size-3.5" /> Exit Fullscreen Preview
+                      </Button>
+                    </div>
+                  )}
+                  <Preview
+                    doc={doc}
+                    asset={asset}
+                    endpoint={endpoint}
+                    segmentIndex={index}
+                    select={setSegmentIndex}
+                    time={time}
+                    onTime={setTime}
+                    seekRequest={seekRequest}
+                    textDraft={timelineTextDraft}
+                    tab={tab}
+                    update={editor.update}
+                    videoRef={videoRef}
+                    footer={
+                      asset.aiEditing ? (
+                        <AIPrompt
+                          endpoint={endpoint}
+                          basis={asset.basis}
+                          initialUsage={asset.aiEditUsage}
+                          doc={doc}
+                          playhead={time}
+                          update={editor.update}
+                          undo={editor.undo}
+                        />
+                      ) : null
+                    }
+                  />
+                </main>
+                {!fullscreenPreview && (
+                  <div className="shrink-0 lg:w-[320px] xl:w-[360px] 2xl:w-[400px]">
+                    <Inspector
                       doc={doc}
-                      playhead={time}
+                      asset={asset}
+                      tab={tab}
+                      setTab={setTab}
+                      time={time}
+                      editTime={outputTime(doc, Math.min(index, doc.segments.length - 1), time)}
+                      seek={seekSource}
                       update={editor.update}
-                      undo={editor.undo}
+                      applyAll={applyAll}
+                      endpoint={endpoint}
+                      brollId={brollId}
+                      selectBroll={selectBroll}
                     />
-                  ) : null
-                }
-              />
-            </main>
-            <div className="shrink-0 lg:w-[320px] xl:w-[360px] 2xl:w-[400px]">
-              <Inspector
-                doc={doc}
-                asset={asset}
-                tab={tab}
-                setTab={setTab}
-                time={time}
-                editTime={outputTime(doc, Math.min(index, doc.segments.length - 1), time)}
-                seek={seekSource}
-                update={editor.update}
-                applyAll={applyAll}
-                endpoint={endpoint}
-                brollId={brollId}
-                selectBroll={selectBroll}
-              />
+                  </div>
+                )}
+              </>
+            ) : (
+              <Panel className="flex min-h-[420px] flex-1 flex-col items-center justify-center p-8 text-center">
+                <div className="mb-5 flex size-14 items-center justify-center rounded-full bg-muted">
+                  {editor.error ? (
+                    <AlertCircle className="size-6 text-destructive" />
+                  ) : (
+                    <Film className="size-6 text-muted-foreground" />
+                  )}
+                </div>
+                <h2 className="font-display text-xl font-bold">
+                  {editor.error
+                    ? t("workspace.previewBack")
+                    : t("workspace.preparingCanvas")}
+                </h2>
+                <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+                  {editor.error
+                    ? t("workspace.previewBackDetail")
+                    : t("workspace.preparingDetail")}
+                </p>
+                {!editor.error && (
+                  <Loader2 className="mt-5 size-5 animate-spin text-muted-foreground" />
+                )}
+              </Panel>
+            )}
+          </div>
+
+          {/* Resizable Splitter Drag Handle */}
+          {doc && asset?.status === "ready" && !timelineCollapsed && (
+            <div
+              onMouseDown={handleSplitterMouseDown}
+              className="group flex h-2 w-full cursor-row-resize items-center justify-center hover:bg-brand/20 transition-colors select-none z-10"
+              title="Drag to resize timeline height"
+            >
+              <div className="h-0.5 w-16 rounded-full bg-border/80 group-hover:bg-brand transition-colors" />
             </div>
-          </>
-        ) : (
-          <Panel className="flex min-h-[420px] flex-1 flex-col items-center justify-center p-8 text-center">
-            <div className="mb-5 flex size-14 items-center justify-center rounded-full bg-muted">
-              {editor.error ? (
-                <AlertCircle className="size-6 text-destructive" />
+          )}
+
+          {/* Collapsible Timeline */}
+          {doc && asset?.status === "ready" && (
+            <div
+              style={{ height: timelineCollapsed ? 36 : timelineHeight }}
+              className={cn(
+                "shrink-0 border-t border-border/60 transition-[height] duration-200 overflow-hidden bg-background",
+                timelineCollapsed ? "h-9 p-1 px-3 bg-muted/20" : "p-2"
+              )}
+            >
+              {timelineCollapsed ? (
+                <div className="flex items-center justify-between text-xs text-muted-foreground h-full px-2">
+                  <span className="font-medium">Timeline collapsed</span>
+                  <Button size="sm" variant="ghost" onClick={() => setTimelineCollapsed(false)} className="h-6 text-xs gap-1">
+                    <PanelBottomOpen className="size-3" /> Expand Timeline
+                  </Button>
+                </div>
               ) : (
-                <Film className="size-6 text-muted-foreground" />
+                <Timeline
+                  pause={() => videoRef.current?.pause()}
+                  doc={doc}
+                  asset={asset}
+                  endpoint={endpoint}
+                  currentTime={time}
+                  onTextDraft={setTimelineTextDraft}
+                  index={index}
+                  select={setSegmentIndex}
+                  seek={seek}
+                  update={editor.update}
+                  brollId={brollId}
+                  selectBroll={selectBroll}
+                  seekBroll={seekSource}
+                  addBroll={() => setTab("broll")}
+                />
               )}
             </div>
-            <h2 className="font-display text-xl font-bold">
-              {editor.error
-                ? t("workspace.previewBack")
-                : t("workspace.preparingCanvas")}
-            </h2>
-            <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-              {editor.error
-                ? t("workspace.previewBackDetail")
-                : t("workspace.preparingDetail")}
-            </p>
-            {!editor.error && (
-              <Loader2 className="mt-5 size-5 animate-spin text-muted-foreground" />
-            )}
-          </Panel>
-        )}
-      </div>
-      {doc && asset?.status === "ready" && (
-        <div className={cn("shrink-0 p-2 lg:h-[252px]", doc.hookTitle?.trim() && "lg:h-[284px]")}>
-          <Timeline
-            pause={() => videoRef.current?.pause()}
-            doc={doc}
-            asset={asset}
-            endpoint={endpoint}
-            currentTime={time}
-            onTextDraft={setTimelineTextDraft}
-            index={index}
-            select={setSegmentIndex}
-            seek={seek}
-            update={editor.update}
-            brollId={brollId}
-            selectBroll={selectBroll}
-            seekBroll={seekSource}
-            addBroll={() => setTab("broll")}
-          />
+          )}
         </div>
-      )}
+      </div>
       {doc && asset && (
         <ExportPanel
           open={exportOpen}

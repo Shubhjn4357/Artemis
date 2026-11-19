@@ -4,7 +4,7 @@ import React, { useRef } from "react";
 import Link from "next/link";
 import {
   AlertCircle, ArrowUp, ChevronDown, FileVideo, Info, Link2, Loader2, MessageSquareText,
-  Paperclip, SlidersHorizontal, Upload, X,
+  Paperclip, SlidersHorizontal, Upload, X, Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,23 +27,8 @@ import { useHomeState } from "./home/use-home-state";
 import { buildComposerSections } from "./home/composer-settings-sections";
 import { RecentGenerations } from "./home/recent-generations";
 import { PlanStatusNudge } from "./home/plan-status-nudge";
+import { Chip } from "./home/chip";
 import { cn } from "@/lib/utils";
-
-function Chip({ active, className, children, ...props }: React.ComponentProps<"button"> & { active?: boolean }) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "flex h-8 items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 text-xs font-medium transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 select-none",
-        active && "border-foreground/30 bg-accent text-accent-foreground font-semibold",
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </button>
-  );
-}
 
 /**
  * Compact Creator Workspace: Classic card layout with live caption & framing previews,
@@ -115,6 +100,8 @@ export default function HomeApp() {
     includeBroll: state.includeBroll,
     setIncludeBroll: state.setIncludeBroll,
     brollAvailable: state.brollAvailable,
+    hookMode: state.hookMode,
+    setHookMode: state.setHookMode,
   });
 
   const settingsSummary = `${state.reelCount} Reels · ${state.clipLength} · ${state.outputFormat}`;
@@ -189,10 +176,23 @@ export default function HomeApp() {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  onClick={() => state.setHookMode(!state.hookMode)}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold border transition-all",
+                    state.hookMode ? "bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400" : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted"
+                  )}
+                  title="Viral Hook Cold-Open & Retention Intro"
+                >
+                  <Zap className="size-3 text-amber-500" />
+                  <span className="hidden sm:inline">Hook:</span>
+                  <span>{state.hookMode ? "ON" : "OFF"}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => state.setUseMemes(!state.useMemes)}
                   className={cn(
                     "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold border transition-all",
-                    state.useMemes ? "bg-amber-500/15 border-amber-500/50 text-amber-600 dark:text-amber-400" : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted"
+                    state.useMemes ? "bg-indigo-500/15 border-indigo-500/50 text-indigo-600 dark:text-indigo-400" : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted"
                   )}
                 >
                   <span>🎭</span>
