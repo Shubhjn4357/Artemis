@@ -1,7 +1,7 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, or } from "drizzle-orm";
 import { db } from "../client";
 import { ensureDatabase } from "../init";
-import { projects, clips } from "../schema";
+import { projects, clips, queueJobs } from "../schema";
 
 export interface ProjectData {
   id: string;
@@ -68,6 +68,7 @@ export async function updateProjectRecord(id: string, updates: Partial<ProjectDa
 export async function removeProject(id: string) {
   await ensureDatabase();
   await db.delete(clips).where(eq(clips.projectId, id));
+  await db.delete(queueJobs).where(or(eq(queueJobs.projectId, id), eq(queueJobs.id, id), eq(queueJobs.id, `job_${id}`)));
   await db.delete(projects).where(eq(projects.id, id));
   return true;
 }

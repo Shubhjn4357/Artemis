@@ -110,6 +110,15 @@ export async function DELETE(
   try {
     const { id } = await params;
     await removeProject(id);
+
+    // Forward deletion to FastAPI backend to purge media, cancel jobs, and remove from projects.json
+    try {
+      await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+    } catch {
+      // Backend best-effort
+    }
+
     return NextResponse.json({ success: true, deleted: id });
   } catch (err: any) {
     return NextResponse.json({ error: "Failed to delete task", detail: err.message }, { status: 500 });

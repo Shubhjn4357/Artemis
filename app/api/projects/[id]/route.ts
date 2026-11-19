@@ -3,6 +3,8 @@ import { findProjectById, updateProjectRecord, removeProject } from "@/lib/db/re
 
 export const dynamic = "force-dynamic";
 
+const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
+
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -40,6 +42,14 @@ export async function DELETE(
   try {
     const { id } = await params;
     await removeProject(id);
+
+    try {
+      await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+    } catch {
+      // Backend best-effort
+    }
+
     return NextResponse.json({ success: true, deleted: id });
   } catch (err: any) {
     return NextResponse.json({ error: "Failed to delete project", detail: err.message }, { status: 500 });

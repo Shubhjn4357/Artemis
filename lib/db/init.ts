@@ -124,5 +124,23 @@ export async function ensureDatabase(): Promise<void> {
     }
   }
 
+  // Auto-cancel orphaned tasks and jobs from prior sessions upon server boot
+  try {
+    await client.execute(`
+      UPDATE projects 
+      SET status = 'cancelled', 
+          progress_message = 'Auto-cancelled: server was closed or restarted' 
+      WHERE status IN ('processing', 'pending', 'queued');
+    `);
+    await client.execute(`
+      UPDATE queue_jobs 
+      SET status = 'cancelled', 
+          message = 'Auto-cancelled: server was closed or restarted' 
+      WHERE status IN ('processing', 'pending', 'queued', 'running');
+    `);
+  } catch {
+    // Best-effort cleanup
+  }
+
   isInitialized = true;
 }
