@@ -36,8 +36,21 @@ async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ pa
         cache: "no-store",
       });
 
-      const resHeaders = new Headers(response.headers);
-      resHeaders.delete("transfer-encoding");
+      const resHeaders = new Headers();
+      response.headers.forEach((value, key) => {
+        if (key.toLowerCase() !== "transfer-encoding") {
+          resHeaders.append(key, value);
+        }
+      });
+
+      // Ensure set-cookie headers from FastAPI backend are preserved across proxy
+      if ("getSetCookie" in response.headers && typeof (response.headers as any).getSetCookie === "function") {
+        const cookies = (response.headers as any).getSetCookie();
+        if (cookies && cookies.length > 0) {
+          resHeaders.delete("set-cookie");
+          cookies.forEach((c: string) => resHeaders.append("set-cookie", c));
+        }
+      }
 
       return new NextResponse(response.body, {
         status: response.status,

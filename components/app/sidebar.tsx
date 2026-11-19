@@ -28,6 +28,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
+import { SidebarUserRow } from "@/components/app/sidebar-user-row";
 
 export interface NavItemDef {
   href: string;
@@ -37,7 +38,7 @@ export interface NavItemDef {
 }
 
 interface SidebarProps {
-  user: { id: string; name?: string | null; email?: string | null };
+  user: { id: string; name?: string | null; email?: string | null; image?: string | null; picture?: string | null };
   items: NavItemDef[];
   onOpenPalette: () => void;
   immersive?: boolean;
@@ -152,7 +153,7 @@ export function Sidebar({ user, items, onOpenPalette, immersive = false }: Sideb
         {!isCompact && billing?.monetization_enabled && <UsageMiniCard billing={billing} />}
 
         {/* User Account Row */}
-        <SidebarUserRow compact={isCompact} name={user.name} email={user.email} />
+        <SidebarUserRow compact={isCompact} name={user.name} email={user.email} image={user.image || user.picture} />
 
         {/* Expand toggle in icon mode */}
         {!immersive && isCompact && (
@@ -241,61 +242,5 @@ function UsageMiniCard({ billing }: { billing: NonNullable<ReturnType<typeof use
         </div>
       ) : null}
     </Link>
-  );
-}
-
-function SidebarUserRow({
-  compact,
-  name,
-  email,
-}: {
-  compact: boolean;
-  name?: string | null;
-  email?: string | null;
-}) {
-  const t = useTranslations("shell");
-  const [signingOut, setSigningOut] = useState(false);
-
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await signOut();
-      resetAnalytics();
-      window.location.assign("/sign-in");
-    } catch {
-      toast.error(t("user.signOutError"));
-      setSigningOut(false);
-    }
-  };
-
-  return (
-    <div className={cn("flex items-center gap-1.5 rounded-lg", compact ? "flex-col" : "px-1 py-0.5")}>
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-amber-400 text-xs font-semibold text-white shadow-xs">
-        {initials(name, email)}
-      </span>
-      {!compact && (
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-xs font-medium">{name || t("user.creator")}</p>
-          <p className="truncate text-[10px] text-muted-foreground">{email}</p>
-        </div>
-      )}
-      <ThemeToggle tooltipSide={compact ? "right" : "top"} className="size-7 p-1" />
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={() => void handleSignOut()}
-            disabled={signingOut}
-            aria-label={t("user.signOut")}
-            className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50 transition-colors"
-          >
-            <LogOut className="size-3.5" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side={compact ? "right" : "top"}>
-          {signingOut ? t("user.signingOut") : t("user.signOut")}
-        </TooltipContent>
-      </Tooltip>
-    </div>
   );
 }
