@@ -99,8 +99,8 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 4. Guard root studio route (/) and protected sections
-  const isProtected = pathname === "/" || PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  // 4. Guard protected studio sections
+  const isProtected = PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   if (isProtected && !isAuthenticated) {
     const signInUrl = new URL("/sign-in", req.url);
     const fullPath = `${pathname}${search}`;

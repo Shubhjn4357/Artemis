@@ -13,9 +13,11 @@ import {
   Info,
   Menu,
   Upload,
+  Sparkles,
   X,
 } from "lucide-react";
 import { Github } from "@/components/icons";
+import { useSession } from "@/lib/auth-client";
 
 import { Announcements } from "@/components/announcements";
 import { BillingIntervalToggle, ComingSoonTag, useBillingPlanText } from "@/components/billing/upgrade-prompt";
@@ -165,6 +167,7 @@ function PrimaryCta({ authEnabled, label, hostedLabel, className }: {
 }
 
 export default function LandingPage() {
+  const { data: session } = useSession();
   const t = useTranslations("marketing");
   const tCommon = useTranslations("common");
   const planText = useBillingPlanText();
@@ -213,7 +216,14 @@ export default function LandingPage() {
           </div>
 
           <div className="hidden items-center gap-1 xl:flex">
-            {authEnabled ? (
+            {session?.user ? (
+              <Button asChild size="sm" className="rounded-full px-4 bg-gradient-to-r from-primary to-emerald-500 text-white font-semibold shadow-sm">
+                <Link href="/" className="flex items-center gap-1.5">
+                  <Sparkles className="size-3.5" />
+                  Open Studio
+                </Link>
+              </Button>
+            ) : authEnabled ? (
               <>
                 <Button asChild variant="ghost" size="sm" className="rounded-full">
                   <Link href="/sign-in">{t("nav.signIn")}</Link>
