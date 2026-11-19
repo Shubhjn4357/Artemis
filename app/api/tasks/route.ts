@@ -1,0 +1,94 @@
+import { NextRequest, NextResponse } from "next/server";
+import { listAllProjects, insertProject } from "@/lib/db/repositories/projects";
+import { enqueueNewJob } from "@/lib/db/repositories/queue";
+
+export const dynamic = "force-dynamic";
+
+const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
+
+export async function GET() {
+  try {
+    const raw = await listAllProjects();
+    const tasks = raw.map((p) => ({
+      id: p.id,
+      user_id: p.userId || "usr_default",
+      source_id: p.id,
+      source_title: p.title,
+      source_type: p.source,
+      source_url: p.sourcePath,
+      status: p.status === "completed" ? "ready" : p.status,
+      clips_count: p.clipsCount || 0,
+      progress: p.progress,
+      progress_message: p.progressMessage,
+      top_virality_score: 94,
+      cover_clip_id: null,
+      created_at: p.createdAt,
+      updated_at: p.updatedAt,
+      workflow: "clips",
+      output_format: p.aspectRatio || "9:16",
+    }));
+
+    return NextResponse.json({ tasks, total: tasks.length });
+  } catch (err: any) {
+    return NextResponse.json({ error: "Failed to list tasks", detail: err.message }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const sourceUrl = body.source_url || body.file_path || body.input_source;
+    if (!sourceUrl) {
+      return NextResponse.json({ error: "source_url or file_path is required" }, { status: 400 });
+    }
+
+    const taskId = body.id || `task_${Date.now()}`;
+    const reelCount = Math.max(1, Math.min(50, Number(body.reel_count || body.top_k || 3)));
+    const title = sourceUrl.includes("://") ? sourceUrl : sourceUrl.split(/[\\/]/).pop() || "Video Project";
+
+    // Insert task project into Drizzle DB
+    await insertProject({
+      id: taskId,
+      title,
+      source: sourceUrl.includes("youtu") ? "YouTube" : "File",
+      sourcePath: sourceUrl,
+      videoType: body.reframe_mode === "split_gameplay" ? "Gameplay Split" : "Viral Clips",
+      aspectRatio: body.output_format || "9:16",
+      status: "processing",
+      progress: 5,
+      progressMessage: "Queued for AI speech and face analysis...",
+      clipsCount: 0,
+    });
+
+    await enqueueNewJob({
+      id: `job_${taskId}`,
+      projectId: taskId,
+      type: body.workflow || "long_to_shorts",
+      title: `Task: ${title}`,
+      params: { ...body, reel_count: reelCount },
+    });
+
+    // Notify Python pipeline worker in background
+    fetch(`${BACKEND_BASE}/api/pipeline/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        input_source: sourceUrl,
+        project_id: taskId,
+        reel_count: reelCount,
+        ...body,
+      }),
+    }).catch((err) => {
+      console.warn("Python worker dispatch async warning:", err.message);
+    });
+
+    return NextResponse.json({
+      status: "started",
+      task_id: taskId,
+      id: taskId,
+      message: "Task scheduled successfully",
+    });
+  } catch (err: any) {
+    return NextResponse.json({ error: "Failed to create task", detail: err.message }, { status: 500 });
+  }
+}
