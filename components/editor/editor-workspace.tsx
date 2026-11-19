@@ -66,6 +66,7 @@ import { Inspector, type InspectorTab } from "./inspector";
 import { ExportPanel, readyEditor, type ClipSummary } from "./export-panel";
 import { partTitle } from "@/components/app/clip-wall";
 import { AIPrompt } from "./ai-prompt";
+import { OpenChatCutDrawer } from "./openchatcut-drawer";
 import { AssetsLibraryDialog } from "./assets-library-dialog";
 import {
   BrowserBackupsDialog,
@@ -142,6 +143,7 @@ export function EditorWorkspace({
     [timelineCollapsed, setTimelineCollapsed] = useState(false),
     [timelineHeight, setTimelineHeight] = useState(250),
     [fullscreenPreview, setFullscreenPreview] = useState(false),
+    [chatcutOpen, setChatcutOpen] = useState(false),
     [backupsOpen, setBackupsOpen] = useState(false);
   const isDraggingSplitter = useRef(false);
 
@@ -930,6 +932,25 @@ export function EditorWorkspace({
         </DialogContent>
       </Dialog>
       <AssetsLibraryDialog open={assetsOpen} onOpenChange={setAssetsOpen} />
+      <OpenChatCutDrawer
+        clipId={clip.id}
+        currentSettings={{
+          cut_long_pauses: true,
+          caption_template: doc?.captions?.template || "hormozi",
+        }}
+        onApplySettings={(newSettings) => {
+          if (newSettings.caption_template && editor) {
+            editor.update((draft) => {
+              if (draft.captions) {
+                draft.captions.template = newSettings.caption_template;
+              }
+              return draft;
+            });
+          }
+        }}
+        isOpen={chatcutOpen}
+        onToggle={() => setChatcutOpen((v) => !v)}
+      />
     </div>
   );
 }

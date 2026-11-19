@@ -16,6 +16,7 @@ const PROTECTED_PREFIXES = [
   "/analytics",
   "/admin",
   "/voice",
+  "/ai-creator",
 ];
 
 const PUBLIC_EXACT_ROUTES = [
@@ -38,6 +39,8 @@ const PUBLIC_PREFIXES = [
   "/blog",
   "/oauth",
   "/api",
+  "/share",
+  "/email",
 ];
 
 function isPublicRoute(pathname: string): boolean {

@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 
 type NavConfig = {
   href: string;
-  labelKey: "create" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
+  labelKey: "create" | "creator" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
   icon: typeof Film;
   match: (path: string) => boolean;
   mobile?: boolean;
@@ -37,6 +37,7 @@ type NavConfig = {
 
 const NAV: NavConfig[] = [
   { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" },
+  { href: "/ai-creator", labelKey: "creator", icon: Bot, match: (p) => p.startsWith("/ai-creator") },
   { href: "/list", labelKey: "library", icon: Film, match: (p) => p.startsWith("/list") || p.startsWith("/tasks") },
   { href: "/voice", labelKey: "voice", icon: Mic, match: (p) => p.startsWith("/voice") },
   { href: "/social", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/social") || p.startsWith("/schedule") },
@@ -85,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .filter((item) => !item.social || socialAccess === true)
     .map((item) => ({
       href: item.href,
-      label: t(`nav.${item.labelKey}`),
+      label: item.labelKey === "creator" ? "AI Creator" : t(`nav.${item.labelKey}`),
       icon: item.icon,
       active: item.match(pathname),
     }));
