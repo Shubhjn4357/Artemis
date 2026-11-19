@@ -8,8 +8,10 @@ import { NextRequest, NextResponse } from "next/server";
 
 const PROTECTED_PREFIXES = [
   "/list",
+  "/library",
   "/tasks",
   "/editor",
+  "/studio",
   "/settings",
   "/social",
   "/schedule",
@@ -33,6 +35,8 @@ const PUBLIC_EXACT_ROUTES = [
   "/affiliate",
   "/landing",
   "/demo",
+  "/sitemap.xml",
+  "/robots.txt",
 ];
 
 const PUBLIC_PREFIXES = [

@@ -1,6 +1,8 @@
 {
   "nav": {
     "create": "Create",
+    "editor": "Timeline Editor",
+    "studio": "Studio Workspace",
     "library": "Library",
     "voice": "Voice Studio",
     "social": "Social & Scheduler",

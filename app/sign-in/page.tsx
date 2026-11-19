@@ -80,7 +80,12 @@ function SignInContent() {
         setLoadingGoogle(false);
         return;
       }
-      router.push(redirectTarget);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("artemis_authenticated", "true");
+        window.location.href = redirectTarget;
+      } else {
+        router.push(redirectTarget);
+      }
     } catch (err: any) {
       setError(err?.message || "Google authentication failed");
       setLoadingGoogle(false);
@@ -98,7 +103,12 @@ function SignInContent() {
         setLoadingEmail(false);
         return;
       }
-      router.push(redirectTarget);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("artemis_authenticated", "true");
+        window.location.href = redirectTarget;
+      } else {
+        router.push(redirectTarget);
+      }
     } catch (err: any) {
       setError(err?.message || "Sign in failed");
       setLoadingEmail(false);

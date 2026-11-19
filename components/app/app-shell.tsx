@@ -13,6 +13,7 @@ import {
   Search,
   Settings,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   Bot,
 } from "lucide-react";
@@ -29,7 +30,7 @@ import { cn } from "@/lib/utils";
 
 type NavConfig = {
   href: string;
-  labelKey: "create" | "creator" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
+  labelKey: "create" | "editor" | "creator" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
   icon: typeof Film;
   match: (path: string) => boolean;
   mobile?: boolean;
@@ -37,9 +38,10 @@ type NavConfig = {
 };
 
 const NAV: NavConfig[] = [
-  { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" },
+  { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" || p === "/studio" },
+  { href: "/editor", labelKey: "editor", icon: SlidersHorizontal, match: (p) => p.startsWith("/editor") || p.includes("/edit") },
   { href: "/ai-creator", labelKey: "creator", icon: Bot, match: (p) => p.startsWith("/ai-creator") },
-  { href: "/list", labelKey: "library", icon: Film, match: (p) => p.startsWith("/list") || p.startsWith("/tasks") },
+  { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || p.startsWith("/list") || p.startsWith("/tasks") },
   { href: "/voice", labelKey: "voice", icon: Mic, match: (p) => p.startsWith("/voice") },
   { href: "/social", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/social") || p.startsWith("/schedule") },
   { href: "/analytics", labelKey: "analytics", icon: ChartColumn, match: (p) => p.startsWith("/analytics"), social: true },

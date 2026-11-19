@@ -143,6 +143,9 @@ export async function signInCredentials(
       return { data: null, error: { message: err?.detail || "Authentication failed" } };
     }
     const fresh = await fetchSessionFromServer();
+    if (typeof window !== "undefined") {
+      localStorage.setItem("artemis_authenticated", "true");
+    }
     notifyListeners(fresh);
     return { data: fresh, error: null };
   } catch (err: any) {
@@ -162,6 +165,9 @@ export async function signInGoogleOneClick(custom?: { email?: string; name?: str
       return { data: null, error: { message: "Google sign-in gateway failed" } };
     }
     const fresh = await fetchSessionFromServer();
+    if (typeof window !== "undefined") {
+      localStorage.setItem("artemis_authenticated", "true");
+    }
     notifyListeners(fresh);
     return { data: fresh, error: null };
   } catch (err: any) {
@@ -180,6 +186,7 @@ export async function signOut(): Promise<AuthResponse<boolean>> {
   }
   notifyListeners(null);
   if (typeof window !== "undefined") {
+    localStorage.removeItem("artemis_authenticated");
     window.location.href = "/sign-in";
   }
   return { data: true, error: null };
