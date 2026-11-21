@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { MoveVertical, Sparkles, ShieldCheck, Eye, Palette } from "lucide-react";
+import { MoveVertical, Sparkles, ShieldCheck, Eye, Palette, SplitSquareVertical } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
@@ -18,17 +18,27 @@ interface LayoutGeometryCustomizerProps {
   setHookText: (t: string) => void;
   badgeText: string;
   setBadgeText: (t: string) => void;
-  fitMode: "fill" | "fit";
-  setFitMode: (mode: "fill" | "fit") => void;
+  fitMode: "cupoftrending" | "fill" | "fit";
+  setFitMode: (mode: "cupoftrending" | "fill" | "fit") => void;
+  facecamCorner?: string;
+  setFacecamCorner?: (corner: string) => void;
 }
 
 const PRESET_COLORS = [
+  { label: "Neon Green", hex: "#00FF66" },
+  { label: "Vibrant Yellow", hex: "#FFEE00" },
+  { label: "Cyan", hex: "#00F0FF" },
   { label: "Gold", hex: "#FFD700" },
   { label: "Crimson", hex: "#FF0055" },
-  { label: "Cyan", hex: "#00F0FF" },
-  { label: "Emerald", hex: "#10B981" },
   { label: "Purple", hex: "#A855F7" },
-  { label: "Orange", hex: "#F97316" },
+];
+
+const CORNER_PRESETS = [
+  { id: "auto", label: "Auto (AI)" },
+  { id: "top-left", label: "Top-Left (Kai)" },
+  { id: "top-right", label: "Top-Right (Speed)" },
+  { id: "bottom-left", label: "Bottom-Left" },
+  { id: "bottom-right", label: "Bottom-Right" },
 ];
 
 export function LayoutGeometryCustomizer({
@@ -42,10 +52,12 @@ export function LayoutGeometryCustomizer({
   setBadgeText,
   fitMode,
   setFitMode,
+  facecamCorner = "auto",
+  setFacecamCorner,
 }: LayoutGeometryCustomizerProps) {
-  // Height is 1000/1920 (~52.1%) in fill mode, or 608/1920 (~31.7%) in fit mode
-  const actionHeightPct = fitMode === "fill" ? 52.1 : 31.7;
-  const topPct = (videoTopY / 1920) * 100;
+  const isSplit = fitMode === "cupoftrending";
+  const splitPct = (videoTopY / 1920) * 100;
+  const actionHeightPct = fitMode === "fill" ? 52.1 : fitMode === "fit" ? 31.7 : 100 - splitPct;
 
   return (
     <Card className="border-border/60 bg-card/60 backdrop-blur-md shadow-xl">
@@ -53,11 +65,13 @@ export function LayoutGeometryCustomizer({
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-lg font-bold flex items-center gap-2">
-              <MoveVertical className="size-5 text-primary" />
+              <SplitSquareVertical className="size-5 text-emerald-400" />
               Viral Layout & Geometry Engine
             </CardTitle>
             <CardDescription>
-              1080x1000 Center Action frame with mobile safe margins (<span className="text-amber-400">safe from YouTube header & subscribe UI</span>).
+              {isSplit
+                ? "@cupoftrending Dual Split: Full-bleed reaction + gameplay with seam captions."
+                : "Centered Action frame with mobile-safe upper title and lower subtitle zones."}
             </CardDescription>
           </div>
           <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 bg-emerald-500/10">
@@ -72,101 +86,142 @@ export function LayoutGeometryCustomizer({
         <div className="lg:col-span-5 flex flex-col items-center justify-center p-3 rounded-xl bg-black/40 border border-white/5">
           <div className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5 font-medium">
             <Eye className="size-3.5" />
-            Live Safe Zone Preview (9:16 Vertical)
+            Live Preview ({isSplit ? "CupOfTrending Split" : "Action View"})
           </div>
 
           <div
-            className="relative w-[230px] h-[408px] rounded-[24px] bg-black border-2 border-zinc-700/80 shadow-2xl overflow-hidden select-none"
+            className="relative w-[220px] h-[391px] rounded-[22px] bg-black border-2 border-zinc-700 shadow-2xl overflow-hidden select-none"
             style={{ aspectRatio: "9/16" }}
           >
-            {/* Top YouTube Header Safe Margin (y < 350px -> ~18%) */}
-            <div className="absolute top-0 inset-x-0 h-[18%] bg-red-500/10 border-b border-red-500/30 flex items-center justify-center pointer-events-none z-10">
-              <span className="text-[9px] uppercase tracking-wider font-semibold text-red-400/80">
-                YouTube Header Zone (&lt;350px)
-              </span>
-            </div>
+            {isSplit ? (
+              <>
+                <div
+                  className="absolute inset-x-0 top-0 bg-gradient-to-b from-zinc-800 to-black flex flex-col items-center justify-center border-b-2"
+                  style={{ height: `${splitPct}%`, borderColor: badgeColor }}
+                >
+                  <span className="text-[10px] font-bold text-white/90 uppercase">Facecam ({facecamCorner})</span>
+                  <span className="text-[9px] font-mono text-zinc-400">Height: {videoTopY}px</span>
+                </div>
 
-            {/* Streamer Badge & Hook Line */}
-            <div
-              className="absolute inset-x-2 text-center pointer-events-none transition-all duration-150 z-20"
-              style={{ top: `${Math.max(18, topPct - 7)}%` }}
-            >
-              <div
-                className="text-[10px] font-bold uppercase tracking-wider drop-shadow-md truncate"
-                style={{ color: badgeColor }}
-              >
-                {badgeText || "🔴 LIVE STREAM CLIP"}
-              </div>
-              <div className="text-[11px] font-black text-white leading-tight uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] truncate">
-                {hookText || "WAIT FOR THE END 😭"}
-              </div>
-            </div>
+                <div className="absolute inset-x-2 text-center pointer-events-none z-30" style={{ top: `${splitPct - 4}%` }}>
+                  <div
+                    className="inline-block px-2 py-0.5 rounded-full text-[9px] font-black uppercase shadow-lg"
+                    style={{ backgroundColor: badgeColor, color: "#000" }}
+                  >
+                    {badgeText || "🔴 LIVE GTA 6"}
+                  </div>
+                  <div className="text-[11px] font-black text-white uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,1)] tracking-wide">
+                    POP CAPTIONS ON SEAM
+                  </div>
+                </div>
 
-            {/* Centered Gameplay Action Frame */}
-            <div
-              className="absolute inset-x-0 bg-gradient-to-br from-indigo-950 via-zinc-900 to-black border-y-2 border-emerald-500/60 transition-all duration-150 flex flex-col items-center justify-center shadow-lg"
-              style={{
-                top: `${topPct}%`,
-                height: `${actionHeightPct}%`,
-              }}
-            >
-              <div className="text-center px-2">
-                <span className="text-[11px] font-bold text-white tracking-wide block">
-                  1080x1000 Action Frame
-                </span>
-                <span className="text-[9px] text-emerald-400 font-mono">
-                  Offset y={videoTopY}px
-                </span>
-              </div>
-
-              {/* Visual Drag Handle Indicator */}
-              <div className="absolute -top-3.5 right-2 px-2 py-0.5 rounded-full bg-emerald-500 text-black text-[9px] font-bold flex items-center gap-1 shadow">
-                <MoveVertical className="size-2.5" /> Drag Y
-              </div>
-            </div>
-
-            {/* Word-Level Pop Subtitles Safe Zone (y = 1500..1650 -> ~78..86%) */}
-            <div
-              className="absolute inset-x-3 text-center pointer-events-none z-20"
-              style={{ top: "78%" }}
-            >
-              <div className="inline-block px-2 py-0.5 rounded bg-black/80 border border-yellow-400/50 text-[10px] font-black text-yellow-300 uppercase shadow-lg">
-                WORD-POP SUBTITLES
-              </div>
-            </div>
-
-            {/* Bottom YouTube Mobile Subscribe & Engagement Safe Margin (y > 1700px -> ~88%) */}
-            <div className="absolute bottom-0 inset-x-0 h-[12%] bg-red-500/10 border-t border-red-500/30 flex items-center justify-center pointer-events-none z-10">
-              <span className="text-[9px] uppercase tracking-wider font-semibold text-red-400/80">
-                Channel / Subscribe Zone (&gt;1700px)
-              </span>
-            </div>
+                <div
+                  className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-indigo-950 to-zinc-950 flex flex-col items-center justify-center"
+                  style={{ height: `${100 - splitPct}%` }}
+                >
+                  <span className="text-[11px] font-black text-white/95 uppercase">Gameplay Action</span>
+                  <span className="text-[9px] text-emerald-400 font-mono">Height: {1920 - videoTopY}px</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="absolute top-0 inset-x-0 h-[18%] bg-red-500/10 border-b border-red-500/30 flex items-center justify-center pointer-events-none z-10">
+                  <span className="text-[9px] uppercase font-semibold text-red-400/80">Header (&lt;350px)</span>
+                </div>
+                <div className="absolute inset-x-2 text-center pointer-events-none z-20" style={{ top: `${Math.max(18, splitPct - 7)}%` }}>
+                  <div className="text-[10px] font-bold uppercase truncate" style={{ color: badgeColor }}>{badgeText || "🔴 LIVE CLIP"}</div>
+                  <div className="text-[11px] font-black text-white uppercase drop-shadow truncate">{hookText || "WAIT FOR THE END 😭"}</div>
+                </div>
+                <div
+                  className="absolute inset-x-0 bg-zinc-900 border-y-2 border-emerald-500/60 flex flex-col items-center justify-center shadow-lg"
+                  style={{ top: `${splitPct}%`, height: `${actionHeightPct}%` }}
+                >
+                  <span className="text-[11px] font-bold text-white block">1080x1000 Action Frame</span>
+                  <span className="text-[9px] text-emerald-400 font-mono">y={videoTopY}px</span>
+                </div>
+                <div className="absolute inset-x-3 text-center pointer-events-none z-20" style={{ top: "78%" }}>
+                  <div className="inline-block px-2 py-0.5 rounded bg-black/80 border border-yellow-400/50 text-[10px] font-black text-yellow-300 uppercase shadow-lg">
+                    WORD-POP SUBTITLES
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
         {/* Configuration Controls */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="space-y-2">
+        <div className="lg:col-span-7 space-y-3.5">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">Layout Preset Style</Label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={fitMode === "cupoftrending" ? "default" : "outline"}
+                onClick={() => { setFitMode("cupoftrending"); setVideoTopY(920); }}
+                className="h-8 text-xs font-bold gap-1.5"
+              >
+                <Sparkles className="size-3.5 text-yellow-400" />
+                CupOfTrending (Dual Split)
+              </Button>
+              <Button
+                size="sm"
+                variant={fitMode === "fill" ? "default" : "outline"}
+                onClick={() => { setFitMode("fill"); setVideoTopY(480); }}
+                className="h-8 text-xs font-semibold"
+              >
+                1080x1000 Center Action
+              </Button>
+              <Button
+                size="sm"
+                variant={fitMode === "fit" ? "default" : "outline"}
+                onClick={() => { setFitMode("fit"); setVideoTopY(656); }}
+                className="h-8 text-xs font-semibold"
+              >
+                16:9 Letterbox
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label className="text-xs font-semibold">Vertical Frame Position (Y-Offset)</Label>
+              <Label className="text-xs font-semibold">{isSplit ? "Dividing Seam (Y-Split)" : "Vertical Offset"}</Label>
               <span className="text-xs font-mono text-emerald-400 font-bold">{videoTopY}px</span>
             </div>
             <Slider
-              min={380}
-              max={580}
+              min={isSplit ? 700 : 380}
+              max={isSplit ? 1150 : 680}
               step={5}
               value={[videoTopY]}
               onValueChange={([val]) => setVideoTopY(val)}
               className="py-1"
             />
             <p className="text-[11px] text-muted-foreground">
-              Default is <span className="font-semibold text-foreground">480px</span> (perfect golden ratio matching top viral shorts).
+              {isSplit ? "Default 920px (48% top reaction, 52% bottom gameplay — @cupoftrending ratio)." : "Default 480px (golden ratio centering)."}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          {isSplit && setFacecamCorner && (
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Streamer Identity Badge</Label>
+              <Label className="text-xs font-semibold">Streamer Webcam Location</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {CORNER_PRESETS.map((c) => (
+                  <Button
+                    key={c.id}
+                    size="sm"
+                    variant={facecamCorner === c.id ? "secondary" : "outline"}
+                    onClick={() => setFacecamCorner(c.id)}
+                    className="h-7 text-[11px] px-2.5"
+                  >
+                    {c.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-0.5">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Streamer Seam Badge</Label>
               <Input
                 value={badgeText}
                 onChange={(e) => setBadgeText(e.target.value)}
@@ -174,8 +229,8 @@ export function LayoutGeometryCustomizer({
                 className="h-8 text-xs font-semibold"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Viral Hook Question</Label>
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Hook Title Text</Label>
               <Input
                 value={hookText}
                 onChange={(e) => setHookText(e.target.value)}
@@ -185,10 +240,9 @@ export function LayoutGeometryCustomizer({
             </div>
           </div>
 
-          <div className="space-y-2 pt-1">
+          <div className="space-y-1.5 pt-0.5">
             <Label className="text-xs font-semibold flex items-center gap-1.5">
-              <Palette className="size-3.5 text-primary" />
-              Badge Accent Color
+              <Palette className="size-3.5 text-primary" /> Accent & Seam Color
             </Label>
             <div className="flex flex-wrap gap-2">
               {PRESET_COLORS.map((color) => (
@@ -202,35 +256,10 @@ export function LayoutGeometryCustomizer({
                       : "border-border/60 hover:bg-muted/40"
                   }`}
                 >
-                  <span
-                    className="size-3 rounded-full border border-black/40 shadow-sm"
-                    style={{ backgroundColor: color.hex }}
-                  />
+                  <span className="size-3 rounded-full border border-black/40" style={{ backgroundColor: color.hex }} />
                   <span>{color.label}</span>
                 </button>
               ))}
-            </div>
-          </div>
-
-          <div className="pt-2 flex items-center gap-3">
-            <div className="text-xs font-semibold text-muted-foreground">Layout Framing:</div>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant={fitMode === "fill" ? "default" : "outline"}
-                onClick={() => setFitMode("fill")}
-                className="h-7 text-xs font-semibold"
-              >
-                1080x1000 Center Action (Viral Reference)
-              </Button>
-              <Button
-                size="sm"
-                variant={fitMode === "fit" ? "default" : "outline"}
-                onClick={() => setFitMode("fit")}
-                className="h-7 text-xs font-semibold"
-              >
-                Full 16:9 Letterbox
-              </Button>
             </div>
           </div>
         </div>

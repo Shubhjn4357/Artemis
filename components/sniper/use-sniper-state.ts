@@ -37,7 +37,9 @@ export interface SniperState {
   badgeColor: string;
   hookText: string;
   badgeText: string;
-  fitMode: "fill" | "fit";
+  fitMode: "cupoftrending" | "fill" | "fit";
+  facecamCorner: string;
+  setFacecamCorner: (corner: string) => void;
   warmthBlend: boolean;
   selectedClipForUpload: ReadyClip | null;
   isUploadDialogOpen: boolean;
@@ -56,11 +58,12 @@ export function useSniperState() {
   // Active Job & Layout state
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<string | null>(null);
-  const [videoTopY, setVideoTopY] = useState(480);
-  const [badgeColor, setBadgeColor] = useState("#FFD700");
+  const [videoTopY, setVideoTopY] = useState(920);
+  const [badgeColor, setBadgeColor] = useState("#00FF66");
   const [hookText, setHookText] = useState("WAIT FOR THE END 😭");
   const [badgeText, setBadgeText] = useState("🔴 KAI CENAT GTA 6");
-  const [fitMode, setFitMode] = useState<"fill" | "fit">("fill");
+  const [fitMode, setFitMode] = useState<"cupoftrending" | "fill" | "fit">("cupoftrending");
+  const [facecamCorner, setFacecamCorner] = useState("auto");
   const [warmthBlend, setWarmthBlend] = useState(true);
 
   // Upload dialog state
@@ -173,6 +176,7 @@ export function useSniperState() {
           hook_text: hookText,
           badge_text: badgeText,
           fit_mode: fitMode,
+          facecam_corner: facecamCorner,
         }),
       });
       if (res.ok) {
@@ -262,6 +266,8 @@ export function useSniperState() {
     setBadgeText,
     fitMode,
     setFitMode,
+    facecamCorner,
+    setFacecamCorner,
     warmthBlend,
     setWarmthBlend,
     selectedClipForUpload,

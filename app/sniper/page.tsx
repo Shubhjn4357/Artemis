@@ -72,6 +72,8 @@ export default function SniperPage() {
           setBadgeText={state.setBadgeText}
           fitMode={state.fitMode}
           setFitMode={state.setFitMode}
+          facecamCorner={state.facecamCorner}
+          setFacecamCorner={state.setFacecamCorner}
         />
 
         {/* Section 3: Dual-HLS Audio & Warmth Mastering Controls */}
