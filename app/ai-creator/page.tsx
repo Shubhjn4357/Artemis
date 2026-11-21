@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function AiCreatorPage() {
   return (
     <AppShell>
-      <UnifiedCreatorStudio />
+      <UnifiedCreatorStudio initialMode="blueprint" />
     </AppShell>
   );
 }

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function SniperPage() {
   return (
     <AppShell>
-      <UnifiedCreatorStudio />
+      <UnifiedCreatorStudio initialMode="sniper" />
     </AppShell>
   );
 }

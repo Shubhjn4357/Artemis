@@ -17,6 +17,7 @@ import {
   Sparkles,
   Bot,
   Radio,
+  Wand2,
 } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { useSocialAccess } from "@/hooks/use-social-access";
@@ -39,11 +40,11 @@ type NavConfig = {
 };
 
 const NAV: NavConfig[] = [
-  { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" || p === "/studio" },
-  { href: "/creator", labelKey: "creator", icon: Radio, match: (p) => p.startsWith("/creator") || p.startsWith("/sniper") || p.startsWith("/ai-creator") },
-  { href: "/editor", labelKey: "editor", icon: SlidersHorizontal, match: (p) => p.startsWith("/editor") || p.includes("/edit") },
-  { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || p.startsWith("/tasks") },
+  { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" },
+  { href: "/ai-creator", labelKey: "creator", icon: Wand2, match: (p) => p.startsWith("/ai-creator") },
+  { href: "/sniper", labelKey: "sniper", icon: Radio, match: (p) => p.startsWith("/sniper") },
   { href: "/voice", labelKey: "voice", icon: Mic, match: (p) => p.startsWith("/voice") },
+  { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || p.startsWith("/tasks") },
   { href: "/social", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/social") || p.startsWith("/schedule") },
   { href: "/analytics", labelKey: "analytics", icon: ChartColumn, match: (p) => p.startsWith("/analytics"), social: true },
   { href: "/settings/api-keys", labelKey: "agents", icon: Bot, match: (p) => p.startsWith("/settings/api-keys"), mobile: false },
@@ -81,19 +82,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [router]);
 
-  const user = session?.user;
+  const localDefaultUser = {
+    id: "local_creator",
+    name: "Creator",
+    email: "creator@local",
+    image: null,
+  };
+  const user = session?.user || localDefaultUser;
   useAppTheme(Boolean(user));
   const admin = Boolean((user as { is_admin?: boolean } | undefined)?.is_admin);
   const socialAccess = useSocialAccess(Boolean(user));
 
   const items: NavItemDef[] = NAV
     .filter((item) => !item.social || socialAccess === true)
-    .map((item) => ({
-      href: item.href,
-      label: item.labelKey === "creator" ? "AI Creator" : t(`nav.${item.labelKey}`),
-      icon: item.icon,
-      active: item.match(pathname),
-    }));
+    .map((item) => {
+      let label = t(`nav.${item.labelKey}`);
+      if (item.labelKey === "creator") label = "AI Creator";
+      else if (item.labelKey === "sniper") label = "Stream Sniper";
+      else if (item.labelKey === "voice") label = "Voice Studio";
+      else if (item.labelKey === "create") label = "Create";
+      return {
+        href: item.href,
+        label,
+        icon: item.icon,
+        active: item.match(pathname),
+      };
+    });
 
   if (admin) {
     items.push({
@@ -107,18 +121,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const mobileNav = NAV.filter((item) => item.mobile !== false && (!item.social || socialAccess === true));
 
   return (
-    <div data-app-shell={user ? "" : undefined} className={cn(user && "flex min-h-dvh bg-canvas")}>
-      {user ? (
-        <Sidebar
-          user={user}
-          items={items}
-          onOpenPalette={() => setPaletteOpen(true)}
-          immersive={immersive}
-        />
-      ) : null}
+    <div data-app-shell={user ? "" : undefined} className={cn("flex min-h-dvh bg-canvas")}>
+      <Sidebar
+        user={user}
+        items={items}
+        onOpenPalette={() => setPaletteOpen(true)}
+        immersive={immersive}
+      />
 
-      <div className={cn(user && "flex min-w-0 flex-1 flex-col", user && !immersive && "pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0")}>
-        {user && !immersive ? (
+      <div className={cn("flex min-w-0 flex-1 flex-col", !immersive && "pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0")}>
+        {!immersive ? (
           <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 px-4 backdrop-blur md:hidden">
             <Link href="/" className="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
               <ArtemisIcon size={22} className="size-[22px] shrink-0" />

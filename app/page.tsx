@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
-import { HomeRouter } from "@/components/home-router";
+import { AppShell } from "@/components/app/app-shell";
+import { UnifiedCreatorStudio } from "@/components/creator/unified-creator-studio";
 
 export const metadata: Metadata = {
   title: "ArtemisStudio - Create Viral Shorts & Clips",
-  description: "AI-powered video clipping and timeline studio running locally.",
+  description: "Unified AI-powered video clipping, live stream sniper, and faceless short generator.",
 };
 
 /**
  * Root Studio Home Page
- * Renders the HomeApp creator workspace with instant local workflow access.
+ * Renders the unified creator workspace with mode selector and complete pipeline controls.
  */
 export default function HomePage() {
-  return <HomeRouter />;
+  return (
+    <AppShell>
+      <UnifiedCreatorStudio initialMode="clipper" />
+    </AppShell>
+  );
 }

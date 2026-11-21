@@ -13,9 +13,19 @@ import { CollapsibleOptionsPanel } from "./collapsible-options-panel";
 import { CreatorClipperPanel } from "./creator-clipper-panel";
 import { CreatorBlueprintPanel } from "./creator-blueprint-panel";
 
-export function UnifiedCreatorStudio() {
-  const [mode, setMode] = useState<CreatorWorkflowMode>("sniper");
+interface Props {
+  initialMode?: CreatorWorkflowMode;
+}
+
+export function UnifiedCreatorStudio({ initialMode = "sniper" }: Props) {
+  const [mode, setMode] = useState<CreatorWorkflowMode>(initialMode);
   const state = useSniperState();
+
+  React.useEffect(() => {
+    if (initialMode) {
+      setMode(initialMode);
+    }
+  }, [initialMode]);
 
   return (
     <div className="flex-1 p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
