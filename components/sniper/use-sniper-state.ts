@@ -120,7 +120,12 @@ export function useSniperState() {
             setActiveJobId(null);
             fetchReadyClips();
           } else if (data.status === "failed") {
-            toast.error(`Job failed: ${data.error || "Unknown error"}`);
+            const err = data.error || "Unknown error";
+            if (err.includes("Daily upload limit reached")) {
+              toast.warning("YouTube Channel Daily Limit Reached. Complete 1-time phone verification in YouTube Studio to unlock unlimited uploads, or wait 24h.", { duration: 10000 });
+            } else {
+              toast.error(`Job failed: ${err}`);
+            }
             setActiveJobId(null);
           }
         }
