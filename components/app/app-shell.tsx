@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Bot,
+  Radio,
 } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { useSocialAccess } from "@/hooks/use-social-access";
@@ -30,7 +31,7 @@ import { cn } from "@/lib/utils";
 
 type NavConfig = {
   href: string;
-  labelKey: "create" | "editor" | "creator" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
+  labelKey: "create" | "sniper" | "editor" | "creator" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
   icon: typeof Film;
   match: (path: string) => boolean;
   mobile?: boolean;
@@ -39,6 +40,7 @@ type NavConfig = {
 
 const NAV: NavConfig[] = [
   { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" || p === "/studio" },
+  { href: "/sniper", labelKey: "sniper", icon: Radio, match: (p) => p.startsWith("/sniper") },
   { href: "/editor", labelKey: "editor", icon: SlidersHorizontal, match: (p) => p.startsWith("/editor") || p.includes("/edit") },
   { href: "/ai-creator", labelKey: "creator", icon: Bot, match: (p) => p.startsWith("/ai-creator") },
   { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || p.startsWith("/tasks") },

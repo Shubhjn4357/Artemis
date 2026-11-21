@@ -1,6 +1,7 @@
 {
   "nav": {
     "create": "Create",
+    "sniper": "Live Stream Sniper",
     "editor": "Timeline Editor",
     "studio": "Studio Workspace",
     "creator": "AI Creator",
