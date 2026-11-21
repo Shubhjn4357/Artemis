@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CheckCircle2, ExternalLink, Loader2, PlaySquare, Sparkles } from "lucide-react";
+import { Check, CheckCircle2, Copy, ExternalLink, Loader2, PlaySquare, Sparkles } from "lucide-react";
 import { Youtube } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -147,7 +147,19 @@ export function ManualPublishDialog({ video, open, onOpenChange }: Props) {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs">Short Title (Auto-Formatted)</Label>
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">Short Title (Auto-Formatted)</Label>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(title);
+                  toast.success("Title copied to clipboard!");
+                }}
+                className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Copy className="size-3" /> Copy
+              </button>
+            </div>
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -158,7 +170,19 @@ export function ManualPublishDialog({ video, open, onOpenChange }: Props) {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-xs">Description & Hashtags</Label>
+            <div className="flex items-center justify-between">
+              <Label className="text-xs">Description & Hashtags</Label>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(description);
+                  toast.success("Description copied to clipboard!");
+                }}
+                className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Copy className="size-3" /> Copy
+              </button>
+            </div>
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -202,30 +226,41 @@ export function ManualPublishDialog({ video, open, onOpenChange }: Props) {
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isLaunching}>
-            Cancel
-          </Button>
+        <DialogFooter className="gap-2 sm:justify-between items-center">
           <Button
+            variant="ghost"
             size="sm"
-            onClick={handleLaunch}
-            disabled={isLaunching}
-            className="gap-2 bg-red-600 hover:bg-red-700 text-white font-medium"
+            type="button"
+            className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => window.open("https://studio.youtube.com", "_blank")}
           >
-            {isLaunching ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin" /> Auto-Filling Studio...
-              </>
-            ) : isReadyInBrowser ? (
-              <>
-                <Check className="size-3.5" /> Re-open YouTube Studio
-              </>
-            ) : (
-              <>
-                <Youtube className="size-3.5" /> Launch Studio & Auto-Fill
-              </>
-            )}
+            <ExternalLink className="size-3.5" /> Open studio.youtube.com
           </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isLaunching}>
+              Close
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleLaunch}
+              disabled={isLaunching}
+              className="gap-2 bg-red-600 hover:bg-red-700 text-white font-medium"
+            >
+              {isLaunching ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" /> Auto-Filling Studio...
+                </>
+              ) : isReadyInBrowser ? (
+                <>
+                  <Check className="size-3.5" /> Re-open YouTube Studio
+                </>
+              ) : (
+                <>
+                  <Youtube className="size-3.5" /> Launch Studio & Auto-Fill
+                </>
+              )}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
