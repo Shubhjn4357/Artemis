@@ -135,15 +135,29 @@ export function ManualPublishDialog({ video, open, onOpenChange }: Props) {
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          {/* File summary pill */}
+          {/* File summary pill with 1-click path copy */}
           <div className="flex items-center justify-between rounded-lg bg-muted/40 p-3 text-xs border">
             <div className="truncate pr-2">
               <p className="font-semibold truncate">{video.filename}</p>
               <p className="text-[11px] text-muted-foreground">{video.size_mb} MB · Stored in {video.location}</p>
             </div>
-            <span className="shrink-0 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-500">
-              Ready to Publish
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                className="h-7 text-[11px] gap-1 px-2"
+                onClick={() => {
+                  navigator.clipboard.writeText(video.path);
+                  toast.success("File path copied! In YouTube upload picker, press Ctrl+V to select.");
+                }}
+              >
+                <Copy className="size-3" /> Copy Path
+              </Button>
+              <span className="rounded bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-500">
+                Ready
+              </span>
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -226,17 +240,22 @@ export function ManualPublishDialog({ video, open, onOpenChange }: Props) {
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:justify-between items-center">
+        <DialogFooter className="flex-col sm:flex-row gap-2 sm:justify-between items-stretch sm:items-center pt-2">
           <Button
-            variant="ghost"
+            variant="default"
             size="sm"
             type="button"
-            className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => window.open("https://studio.youtube.com", "_blank")}
+            className="gap-1.5 text-xs bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-white dark:text-slate-950 font-medium"
+            onClick={() => {
+              navigator.clipboard.writeText(title);
+              window.open("https://studio.youtube.com", "_blank");
+              toast.success("Title copied! YouTube Studio opened in your active Chrome.");
+            }}
           >
-            <ExternalLink className="size-3.5" /> Open studio.youtube.com
+            <ExternalLink className="size-3.5 text-red-500" /> Open in My Chrome Tab
           </Button>
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-2 justify-end">
             <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isLaunching}>
               Close
             </Button>
@@ -248,15 +267,15 @@ export function ManualPublishDialog({ video, open, onOpenChange }: Props) {
             >
               {isLaunching ? (
                 <>
-                  <Loader2 className="size-3.5 animate-spin" /> Auto-Filling Studio...
+                  <Loader2 className="size-3.5 animate-spin" /> Auto-Filling...
                 </>
               ) : isReadyInBrowser ? (
                 <>
-                  <Check className="size-3.5" /> Re-open YouTube Studio
+                  <Check className="size-3.5" /> Re-open Chrome Assistant
                 </>
               ) : (
                 <>
-                  <Youtube className="size-3.5" /> Launch Studio & Auto-Fill
+                  <Youtube className="size-3.5" /> Launch Chrome Assistant Window
                 </>
               )}
             </Button>

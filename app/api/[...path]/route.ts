@@ -12,9 +12,9 @@ const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
  */
 async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
-  const subPath = path.join("/");
+  const encodedSubPath = path.map((segment) => encodeURIComponent(segment)).join("/");
   const url = new URL(req.url);
-  const targetUrl = `${BACKEND_BASE}/api/${subPath}${url.search}`;
+  const targetUrl = `${BACKEND_BASE}/api/${encodedSubPath}${url.search}`;
 
   const headers = new Headers(req.headers);
   headers.delete("host");
