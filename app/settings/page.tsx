@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Check, Clapperboard, CreditCard, Languages, Loader2, Sparkles, Tag, Type } from "lucide-react";
+import { Bot, Check, Clapperboard, CreditCard, Languages, Loader2, Share2, Sparkles, Tag, Type } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FontSelectOption, type FontOption } from "@/components/font-select-option";
@@ -13,10 +13,18 @@ import { Slider } from "@/components/ui/slider";
 import { AISettings, type AIPreferences } from "@/components/settings/ai-settings";
 import { BrandingSettings, type BrandingPreferences } from "@/components/settings/branding-settings";
 import { IntroOutroSettings, type IntroOutroPreferences } from "@/components/settings/intro-outro-settings";
+import {
+  UploadPipelineSettings,
+  type UploadPipelinePreferences,
+} from "@/components/settings/upload-pipeline-settings";
 import { getApiBase } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-interface FullPreferences extends BrandingPreferences, AIPreferences, IntroOutroPreferences {
+interface FullPreferences
+  extends BrandingPreferences,
+    AIPreferences,
+    IntroOutroPreferences,
+    UploadPipelinePreferences {
   fontFamily: string;
   fontSize: number;
   fontColor: string;
@@ -34,6 +42,7 @@ const DEFAULT_PREFS: FullPreferences = {
   watermarkOpacity: 85,
   defaultTags: "#shorts #viral #trending #fyp",
   defaultKeywords: "viral clips, podcast shorts, AI highlights",
+  uploadDestination: "google_drive",
   antigravityEnabled: true,
   geminiModel: "gemini-2.5-flash",
   geminiApiKey: "",
@@ -122,7 +131,16 @@ export default function SettingsPage() {
           <BrandingSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
         </SettingsCard>
 
-        {/* Section 2: AI Engines & Models */}
+        {/* Section 2: Upload Destination Pipeline */}
+        <SettingsCard
+          icon={<Share2 className="size-4 text-sky-400" />}
+          title="Upload Destination Pipeline"
+          description="Choose whether the background sniper pipeline publishes directly via YouTube API or stages to Google Drive."
+        >
+          <UploadPipelineSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
+        </SettingsCard>
+
+        {/* Section 3: AI Engines & Models */}
         <SettingsCard
           icon={<Bot className="size-4 text-purple-500" />}
           title="AI Engines & Models"
@@ -131,7 +149,7 @@ export default function SettingsPage() {
           <AISettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
         </SettingsCard>
 
-        {/* Section 3: Custom Start & End Frames (Intro & Outro) */}
+        {/* Section 4: Custom Start & End Frames (Intro & Outro) */}
         <SettingsCard
           icon={<Clapperboard className="size-4 text-amber-500" />}
           title="Custom Intro & Outro Stingers"
@@ -140,7 +158,7 @@ export default function SettingsPage() {
           <IntroOutroSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
         </SettingsCard>
 
-        {/* Section 4: Subtitle Fonts & Styling */}
+        {/* Section 5: Subtitle Fonts & Styling */}
         <SettingsCard
           icon={<Type className="size-4 text-blue-500" />}
           title="Default Subtitle & Caption Typography"

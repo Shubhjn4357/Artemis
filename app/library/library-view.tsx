@@ -34,6 +34,8 @@ import {
 import { useSession } from "@/lib/auth-client";
 import { formatSupportMessage, parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import { StorageVideosView } from "@/components/library/storage-videos-view";
+import { Youtube } from "@/components/icons";
 import {
   PlayCircle,
   Plus,
@@ -75,6 +77,7 @@ export default function LibraryView() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "ready" | "active" | "attention">("all");
   const [sort, setSort] = useState<LibrarySort>("newest");
+  const [activeTab, setActiveTab] = useState<"storage" | "tasks">("storage");
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -322,22 +325,6 @@ export default function LibraryView() {
 
   if (isPending) return <PageLoading />;
 
-  if (!session?.user) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="max-w-4xl mx-auto px-4 py-24 text-center">
-          <h1 className="text-3xl font-bold text-foreground mb-4">{t("signInTitle")}</h1>
-          <p className="text-muted-foreground mb-8">
-            {t("signInBody")}
-          </p>
-          <Link href="/sign-in">
-            <Button size="lg">{t("signIn")}</Button>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   /* ── Main render ──────────────────────────────────────────── */
 
   const query = search.trim().toLowerCase();
@@ -380,29 +367,73 @@ export default function LibraryView() {
         <div>
           <h1 className="font-display text-3xl font-bold tracking-tight">{t("title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t("summary", { count: tasks.length })}
+            Browse rendered shorts in storage, launch YouTube Studio manual publishing, or inspect pipeline tasks.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="relative flex-1 md:w-72 md:flex-none">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              ref={searchRef}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t("searchPlaceholder")}
-              aria-label={t("searchLabel")}
-              className="h-9 rounded-lg bg-background pl-9 pr-8"
-            />
-            <Kbd className="absolute right-2 top-1/2 -translate-y-1/2">/</Kbd>
-          </div>
+          {activeTab === "tasks" && (
+            <div className="relative flex-1 md:w-72 md:flex-none">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                ref={searchRef}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchLabel")}
+                className="h-9 rounded-lg bg-background pl-9 pr-8"
+              />
+              <Kbd className="absolute right-2 top-1/2 -translate-y-1/2">/</Kbd>
+            </div>
+          )}
           <Button asChild size="sm" className="h-9 rounded-lg">
             <Link href="/"><Plus className="size-4" /><span className="hidden sm:inline">{t("new")}</span></Link>
           </Button>
         </div>
       </div>
 
-      {!isLoading && !error && tasks.length > 0 && (
+      {/* Top Tab Bar: Storage Videos vs Pipeline Tasks */}
+      <div className="mt-6 flex items-center gap-2 border-b pb-4">
+        <button
+          type="button"
+          onClick={() => setActiveTab("storage")}
+          className={cn(
+            "flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all",
+            activeTab === "storage"
+              ? "bg-foreground text-background shadow-sm"
+              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+          )}
+        >
+          <Youtube className="size-4 text-red-500" />
+          Rendered Videos & Storage (Manual Publish)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("tasks")}
+          className={cn(
+            "flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all",
+            activeTab === "tasks"
+              ? "bg-foreground text-background shadow-sm"
+              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+          )}
+        >
+          <PlayCircle className="size-4 text-purple-500" />
+          Generation Tasks & Pipelines
+        </button>
+      </div>
+
+      {activeTab === "storage" ? (
+        <div className="mt-6">
+          <StorageVideosView />
+        </div>
+      ) : !session?.user ? (
+        <div className="max-w-4xl mx-auto px-4 py-16 text-center border rounded-2xl border-dashed mt-6">
+          <h2 className="text-xl font-bold text-foreground mb-2">{t("signInTitle")}</h2>
+          <p className="text-muted-foreground mb-6 text-sm">{t("signInBody")}</p>
+          <Link href="/sign-in"><Button size="sm">{t("signIn")}</Button></Link>
+        </div>
+      ) : (
+        <>
+          {!isLoading && !error && tasks.length > 0 && (
         <div className="scrollbar-none -mx-4 mt-6 flex items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <div className="flex shrink-0 items-center gap-1.5" role="tablist" aria-label={t("filterLabel")}>
             {filters.map((item) => (
@@ -657,6 +688,8 @@ export default function LibraryView() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+        </>
+      )}
     </main>
   );
 }

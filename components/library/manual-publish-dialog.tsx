@@ -1,0 +1,233 @@
+"use client";
+
+import { useState } from "react";
+import { Check, CheckCircle2, ExternalLink, Loader2, PlaySquare, Sparkles } from "lucide-react";
+import { Youtube } from "@/components/icons";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { getApiBase } from "@/lib/api";
+
+export interface StorageVideo {
+  id: string;
+  filename: string;
+  path: string;
+  size_mb: number;
+  title: string;
+  description: string;
+  tags: string[];
+  thumbnail_url?: string | null;
+  video_url: string;
+  location: string;
+  status: string;
+  modified_at: string;
+}
+
+interface Props {
+  video: StorageVideo | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function ManualPublishDialog({ video, open, onOpenChange }: Props) {
+  const [title, setTitle] = useState(video?.title || "");
+  const [description, setDescription] = useState(video?.description || "");
+  const [tags, setTags] = useState(video?.tags?.join(", ") || "");
+  const [isLaunching, setIsLaunching] = useState(false);
+  const [statusStep, setStatusStep] = useState<string | null>(null);
+  const [isReadyInBrowser, setIsReadyInBrowser] = useState(false);
+
+  // Sync state when video prop changes
+  const prevId = video?.id;
+  const [syncedId, setSyncedId] = useState(prevId);
+  if (prevId !== syncedId) {
+    setSyncedId(prevId);
+    setTitle(video?.title || "");
+    setDescription(video?.description || "");
+    setTags(video?.tags?.join(", ") || "");
+    setIsLaunching(false);
+    setStatusStep(null);
+    setIsReadyInBrowser(false);
+  }
+
+  if (!video) return null;
+
+  const handleLaunch = async () => {
+    setIsLaunching(true);
+    setStatusStep("Launching Chrome browser session...");
+    setIsReadyInBrowser(false);
+
+    try {
+      const res = await fetch(`${getApiBase()}/library/manual-publish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          video_path: video.path,
+          title: title.trim() || video.title,
+          description: description.trim() || video.description,
+          tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error("Failed to start YouTube Studio assistant");
+      }
+
+      const data = await res.json();
+      const jobId = data.job_id;
+
+      // Poll status until ready or error
+      const pollInterval = setInterval(async () => {
+        try {
+          const pollRes = await fetch(`${getApiBase()}/library/manual-publish/status/${jobId}`);
+          if (pollRes.ok) {
+            const job = await pollRes.json();
+            if (job.step) setStatusStep(job.step);
+            if (job.status === "ready_for_manual_publish") {
+              clearInterval(pollInterval);
+              setIsLaunching(false);
+              setIsReadyInBrowser(true);
+              toast.success("YouTube Studio opened with details filled! Review & click Publish in Chrome.");
+            } else if (job.status === "failed") {
+              clearInterval(pollInterval);
+              setIsLaunching(false);
+              toast.error(job.error || "Assistant encountered an error.");
+            }
+          }
+        } catch {
+          // Ignore transient poll drops
+        }
+      }, 1500);
+
+      // Failsafe timeout after 2 minutes
+      setTimeout(() => clearInterval(pollInterval), 120000);
+    } catch (err) {
+      setIsLaunching(false);
+      setStatusStep(null);
+      toast.error(err instanceof Error ? err.message : "Failed to launch YouTube Studio assistant");
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <span className="flex size-7 items-center justify-center rounded-lg bg-red-500/10 text-red-500">
+              <Youtube className="size-4" />
+            </span>
+            Manual Publish to YouTube Studio
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            The assistant opens YouTube Studio in genuine Chrome, attaches this video from storage, and auto-fills all metadata.
+            You only need to review and click <strong className="text-foreground">Publish</strong>.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          {/* File summary pill */}
+          <div className="flex items-center justify-between rounded-lg bg-muted/40 p-3 text-xs border">
+            <div className="truncate pr-2">
+              <p className="font-semibold truncate">{video.filename}</p>
+              <p className="text-[11px] text-muted-foreground">{video.size_mb} MB · Stored in {video.location}</p>
+            </div>
+            <span className="shrink-0 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-500">
+              Ready to Publish
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs">Short Title (Auto-Formatted)</Label>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={isLaunching}
+              className="h-9 text-xs"
+              placeholder="Title for YouTube Short"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs">Description & Hashtags</Label>
+            <Textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={isLaunching}
+              rows={4}
+              className="text-xs leading-relaxed"
+              placeholder="Caption and hashtags"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs">Tags (comma-separated)</Label>
+            <Input
+              value={tags}
+              onChange={(e) => setTags(e.target.value)}
+              disabled={isLaunching}
+              className="h-9 text-xs"
+              placeholder="Shorts, Gaming, Viral"
+            />
+          </div>
+
+          {/* Assistant Live Step Progress */}
+          {(isLaunching || isReadyInBrowser) && (
+            <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs">
+              <div className="flex items-center gap-2">
+                {isLaunching ? (
+                  <Loader2 className="size-4 animate-spin text-red-500" />
+                ) : (
+                  <CheckCircle2 className="size-4 text-emerald-500" />
+                )}
+                <span className="font-medium text-foreground">
+                  {isReadyInBrowser ? "YouTube Studio Form Filled!" : statusStep || "Processing..."}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {isReadyInBrowser
+                  ? "Look at the open Chrome window: Title, Description, and Audience are set. Click Publish to release!"
+                  : "Chrome is launching. Please keep the window visible while video is attached."}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isLaunching}>
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            onClick={handleLaunch}
+            disabled={isLaunching}
+            className="gap-2 bg-red-600 hover:bg-red-700 text-white font-medium"
+          >
+            {isLaunching ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" /> Auto-Filling Studio...
+              </>
+            ) : isReadyInBrowser ? (
+              <>
+                <Check className="size-3.5" /> Re-open YouTube Studio
+              </>
+            ) : (
+              <>
+                <Youtube className="size-3.5" /> Launch Studio & Auto-Fill
+              </>
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
