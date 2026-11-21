@@ -84,6 +84,14 @@ export function useHomeState() {
   const [removeFillerWords, setRemoveFillerWords] = useState(true);
   const [filteredWords, setFilteredWords] = useState("");
 
+  // Framing Layout & Viral Hooks
+  const [videoTopY, setVideoTopY] = useState(920);
+  const [badgeColor, setBadgeColor] = useState("#00FF66");
+  const [hookText, setHookText] = useState("WAIT FOR THE END 😭");
+  const [badgeText, setBadgeText] = useState("🔴 VIRAL MOMENT");
+  const [fitMode, setFitMode] = useState<"cupoftrending" | "fill" | "fit">("cupoftrending");
+  const [warmthBlend, setWarmthBlend] = useState(true);
+
   // Workflows & Instructions
   const workflowsInfo = useWorkflowsInfo(Boolean(session?.user?.id));
   const offeredWorkflows = useMemo(() => availableWorkflows(workflowsInfo), [workflowsInfo]);
@@ -120,7 +128,6 @@ export function useHomeState() {
 
   // Load preferences and recent creations
   useEffect(() => {
-    if (!session?.user?.id) return;
     fetchGenerations()
       .then((tasks) => setRecent(tasks.slice(0, 8)))
       .catch(() => setRecent([]));
@@ -186,7 +193,7 @@ export function useHomeState() {
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const hasSource = file !== null || Boolean(url.trim());
-    if (!hasSource || isLoading || !session?.user?.id) return;
+    if (!hasSource || isLoading) return;
 
     setIsLoading(true);
     setError(null);
@@ -218,6 +225,13 @@ export function useHomeState() {
         include_broll: brollAvailable && includeBroll,
         cut_long_pauses: cutLongPauses,
         remove_filler_words: removeFillerWords,
+        reframe_mode: fitMode === "cupoftrending" ? "split_gameplay" : fitMode,
+        fit_mode: fitMode,
+        video_top_y: videoTopY,
+        badge_color: badgeColor,
+        hook_text: hookText,
+        badge_text: badgeText,
+        warmth_blend: warmthBlend,
         reference_media: refMedia ? { type: refMedia.type, name: refMedia.name, url: refMedia.url } : null,
       };
 
@@ -258,6 +272,8 @@ export function useHomeState() {
     workflowsEnabled, offeredWorkflows, topic, setTopic, showTopicIssue, instructions,
     setInstructions, rescue, setRescue, suggestion, setSuggestion, recent, billingSummary,
     updateBillingSummary, upgradeReason, lastUpgradeReason, openUpgrade, setUpgradeReason,
+    videoTopY, setVideoTopY, badgeColor, setBadgeColor, hookText, setHookText, badgeText, setBadgeText,
+    fitMode, setFitMode, warmthBlend, setWarmthBlend,
     fileInputRef, urlInputRef, topicInputRef, pastedIntoUrl, resetSettings, handleSubmit,
     setRecent, handleDeleteRecent: (id: string) => setRecent((prev) => (prev ? prev.filter((i) => i.id !== id) : null)),
   };

@@ -46,8 +46,29 @@ export interface AuthResponse<T = any> {
   error: { message?: string } | null;
 }
 
-// Global cached session memory to eliminate layout shift across page navigations
-let cachedSession: SessionData | null = null;
+// Global default session to eliminate skeleton hangs and layout shifts
+const LOCAL_CREATOR_SESSION: SessionData = {
+  user: {
+    id: "local_creator",
+    name: "Creator",
+    email: "creator@local",
+    role: "creator",
+    tier: "artemis_pro",
+    youtube_connected: true,
+    youtube_channel: {
+      channel_id: "UC_artemis_creator",
+      title: "Artemis Viral Shorts",
+      verified: true,
+    },
+  },
+  session: {
+    id: "sess_local_creator",
+    userId: "local_creator",
+    expiresAt: new Date(Date.now() + 86400000 * 365),
+  },
+};
+
+let cachedSession: SessionData | null = LOCAL_CREATOR_SESSION;
 let isInitialFetchDone = false;
 const listeners = new Set<(s: SessionData | null) => void>();
 

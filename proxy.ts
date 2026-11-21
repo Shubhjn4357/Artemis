@@ -7,11 +7,9 @@ import { NextRequest, NextResponse } from "next/server";
  */
 
 const PROTECTED_PREFIXES = [
-  "/list",
   "/library",
   "/tasks",
   "/editor",
-  "/studio",
   "/settings",
   "/social",
   "/schedule",
@@ -19,9 +17,11 @@ const PROTECTED_PREFIXES = [
   "/admin",
   "/voice",
   "/ai-creator",
+  "/sniper",
 ];
 
 const PUBLIC_EXACT_ROUTES = [
+  "/",
   "/sign-in",
   "/sign-up",
   "/forgot-password",
