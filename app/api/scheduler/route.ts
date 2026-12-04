@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db, activeSchema, isPostgres } from "@/lib/db/client";
+import { resolveBackendUrl } from "@/lib/backend-url";
 
-const BACKEND_URL = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-
-async function checkBackendHealth() {
+async function checkBackendHealth(backendUrl: string) {
   try {
-    const res = await fetch(`${BACKEND_URL}/api/health`, {
+    const res = await fetch(`${backendUrl}/api/health`, {
       signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return { online: false, driveConnected: false };
@@ -21,7 +20,7 @@ async function checkBackendHealth() {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const { scheduledTasks } = activeSchema;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const database = db as any;
@@ -30,7 +29,8 @@ export async function GET() {
     .from(scheduledTasks)
     .orderBy(desc(scheduledTasks.createdAt));
 
-  const backend = await checkBackendHealth();
+  const backendUrl = await resolveBackendUrl(req);
+  const backend = await checkBackendHealth(backendUrl);
 
   return NextResponse.json({
     tasks,
@@ -38,7 +38,7 @@ export async function GET() {
       database: isPostgres ? "neon-postgres" : "local-sqlite",
       backendOnline: backend.online,
       driveConnected: backend.driveConnected,
-      backendUrl: BACKEND_URL,
+      backendUrl,
       cronSchedule: "Every 5 minutes (Cloudflare Worker)",
     },
   });

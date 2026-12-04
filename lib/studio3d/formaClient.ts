@@ -25,10 +25,13 @@ export interface FormaEvalResponse {
   blueprint_svg?: string;
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+import { getClientBackendUrl } from "@/lib/backend-url-client";
+
+const getApiBase = () =>
+  getClientBackendUrl() || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 export async function getFormaSpec(): Promise<string> {
-  const res = await fetch(`${API_BASE}/api/forma/spec`);
+  const res = await fetch(`${getApiBase()}/api/forma/spec`);
   if (!res.ok) {
     throw new Error(`Failed to fetch Forma spec (${res.status})`);
   }
@@ -37,7 +40,7 @@ export async function getFormaSpec(): Promise<string> {
 }
 
 export async function evalFormaScript(payload: FormaEvalRequest): Promise<FormaEvalResponse> {
-  const res = await fetch(`${API_BASE}/api/forma/eval`, {
+  const res = await fetch(`${getApiBase()}/api/forma/eval`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -50,7 +53,7 @@ export async function evalFormaScript(payload: FormaEvalRequest): Promise<FormaE
 }
 
 export async function lintFormaScript(script: string): Promise<Record<string, unknown>> {
-  const res = await fetch(`${API_BASE}/api/forma/lint`, {
+  const res = await fetch(`${getApiBase()}/api/forma/lint`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ script }),

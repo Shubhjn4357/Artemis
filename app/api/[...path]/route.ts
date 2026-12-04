@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveBackendUrl } from "@/lib/backend-url";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-
-const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
 
 /**
  * Robust API Proxy Route Handler.
@@ -11,10 +10,11 @@ const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
  * eliminating Next.js `read ECONNRESET` proxy errors during rapid polling.
  */
 async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  const backendBase = await resolveBackendUrl(req);
   const { path } = await params;
   const encodedSubPath = path.map((segment) => encodeURIComponent(segment)).join("/");
   const url = new URL(req.url);
-  const targetUrl = `${BACKEND_BASE}/api/${encodedSubPath}${url.search}`;
+  const targetUrl = `${backendBase}/api/${encodedSubPath}${url.search}`;
 
   const headers = new Headers(req.headers);
   headers.delete("host");

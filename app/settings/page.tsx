@@ -11,6 +11,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { AISettings, type AIPreferences } from "@/components/settings/ai-settings";
+import { BackendConnectionSettings } from "@/components/settings/backend-connection-settings";
 import { BrandingSettings, type BrandingPreferences } from "@/components/settings/branding-settings";
 import { IntroOutroSettings, type IntroOutroPreferences } from "@/components/settings/intro-outro-settings";
 import {
@@ -122,6 +123,9 @@ export default function SettingsPage() {
       </div>
 
       <div className="mt-8 space-y-6">
+        {/* Section 0: Backend Connection (Cloudflare Quick Tunnel / Local URL) */}
+        <BackendConnectionSettings />
+
         {/* Section 1: Default Branding, Watermark & Social Tags */}
         <SettingsCard
           icon={<Tag className="size-4 text-emerald-500" />}

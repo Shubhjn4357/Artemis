@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listAllClips } from "@/lib/db/repositories/projects";
+import { resolveBackendUrl } from "@/lib/backend-url";
 
 export const dynamic = "force-dynamic";
-
-const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
 
 export async function GET(req: NextRequest) {
   try {
@@ -30,7 +29,8 @@ export async function GET(req: NextRequest) {
 
     // Fallback: discover rendered studio clips directly from backend
     try {
-      const pyRes = await fetch(`${BACKEND_BASE}/api/clips`);
+      const backendBase = await resolveBackendUrl(req);
+    const pyRes = await fetch(`${backendBase}/api/clips`);
       if (pyRes.ok) {
         const pyData = await pyRes.json();
         const rawClips = Array.isArray(pyData.clips) ? pyData.clips : [];

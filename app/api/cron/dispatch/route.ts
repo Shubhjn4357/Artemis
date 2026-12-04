@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, inArray, lte, eq } from "drizzle-orm";
 import { db, activeSchema } from "@/lib/db/client";
-
-const BACKEND_URL = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+import { resolveBackendUrl } from "@/lib/backend-url";
 
 function getBackoffIso(retryCount: number): string {
   const delaySeconds = Math.min(60 * Math.pow(2, retryCount), 3600);
@@ -17,9 +16,10 @@ async function executeTask(task: {
   payloadJson: string | null;
 }) {
   const payload = task.payloadJson ? JSON.parse(task.payloadJson) : {};
+  const backendUrl = await resolveBackendUrl();
 
   if (task.taskType === "upload_drive" || task.storageProvider === "drive") {
-    const res = await fetch(`${BACKEND_URL}/api/drive/upload`, {
+    const res = await fetch(`${backendUrl}/api/drive/upload`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -36,7 +36,7 @@ async function executeTask(task: {
   }
 
   if (task.taskType === "publish_social" && task.targetPlatform !== "none") {
-    const res = await fetch(`${BACKEND_URL}/api/social/publish`, {
+    const res = await fetch(`${backendUrl}/api/social/publish`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -54,7 +54,7 @@ async function executeTask(task: {
   }
 
   // Default: sync_backend or render_video health/task ping
-  const res = await fetch(`${BACKEND_URL}/api/health`, {
+  const res = await fetch(`${backendUrl}/api/health`, {
     method: "GET",
     signal: AbortSignal.timeout(8000),
   });

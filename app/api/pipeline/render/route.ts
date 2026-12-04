@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { insertProject, updateProjectRecord } from "@/lib/db/repositories/projects";
 import { enqueueNewJob, updateJobProgress, finishJob } from "@/lib/db/repositories/queue";
+import { resolveBackendUrl } from "@/lib/backend-url";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-
-const PYTHON_WORKER_URL = process.env.PYTHON_WORKER_URL || "http://127.0.0.1:8000";
 
 export async function POST(req: NextRequest) {
   try {
@@ -42,7 +41,8 @@ export async function POST(req: NextRequest) {
       ...body,
     };
 
-    fetch(`${PYTHON_WORKER_URL}/api/pipeline/execute`, {
+    const pythonWorkerUrl = await resolveBackendUrl(req);
+    fetch(`${pythonWorkerUrl}/api/pipeline/execute`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(renderPayload),

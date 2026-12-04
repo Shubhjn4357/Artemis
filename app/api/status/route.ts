@@ -1,12 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { resolveBackendUrl } from "@/lib/backend-url";
 
 export const dynamic = "force-dynamic";
 
-const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
-
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const res = await fetch(`${BACKEND_BASE}/api/status`, {
+    const backendBase = await resolveBackendUrl(req);
+    const res = await fetch(`${backendBase}/api/status`, {
       cache: "no-store",
       headers: { Accept: "application/json" },
     });

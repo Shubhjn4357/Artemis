@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { insertProject, updateProjectRecord } from "@/lib/db/repositories/projects";
 import { enqueueNewJob } from "@/lib/db/repositories/queue";
+import { resolveBackendUrl } from "@/lib/backend-url";
 
 export const dynamic = "force-dynamic";
-
-const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,7 +43,8 @@ export async function POST(req: NextRequest) {
 
     // 3. Dispatch to Python Heavy Rendering Engine (FastAPI)
     try {
-      const pyRes = await fetch(`${BACKEND_BASE}/api/pipeline/start`, {
+      const backendBase = await resolveBackendUrl(req);
+      const pyRes = await fetch(`${backendBase}/api/pipeline/start`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
