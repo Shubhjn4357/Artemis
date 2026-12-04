@@ -22,7 +22,7 @@ import { ArtemisIcon } from "@/components/brand/artemis-icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { signInCredentials, signInGoogleOneClick } from "@/lib/auth-client";
+import { signInCredentials } from "@/lib/auth-client";
 
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -65,31 +65,20 @@ function SignInContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [loadingEmail, setLoadingEmail] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const queryError = searchParams.get("error");
+  const initialError =
+    queryError === "google_not_configured"
+      ? "Google Sign-In is not configured (GOOGLE_CLIENT_ID is missing). Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or sign in with email below."
+      : queryError
+      ? `Google Sign-In failed (${queryError}). Please try again or sign in with email.`
+      : null;
+  const [error, setError] = useState<string | null>(initialError);
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = () => {
     setLoadingGoogle(true);
     setError(null);
-    try {
-      const res = await signInGoogleOneClick({
-        email: "alex.creator@gmail.com",
-        name: "Alex Rivera (Creator)",
-      });
-      if (res.error) {
-        setError(res.error.message || "Failed to authenticate with Google");
-        setLoadingGoogle(false);
-        return;
-      }
-      if (typeof window !== "undefined") {
-        localStorage.setItem("artemis_authenticated", "true");
-        window.location.href = redirectTarget;
-      } else {
-        router.push(redirectTarget);
-      }
-    } catch (err: any) {
-      setError(err?.message || "Google authentication failed");
-      setLoadingGoogle(false);
-    }
+    const loginUrl = `/api/auth/google/login?redirect=${encodeURIComponent(redirectTarget)}`;
+    window.location.href = loginUrl;
   };
 
   const handleEmailSignIn = async (e: React.FormEvent) => {
