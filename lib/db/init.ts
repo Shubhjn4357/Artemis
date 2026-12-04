@@ -116,6 +116,10 @@ export async function ensureDatabase(): Promise<void> {
     );`,
   ];
 
+  if (!client) {
+    return;
+  }
+
   for (const stmt of createTableStatements) {
     try {
       await client.execute(stmt);

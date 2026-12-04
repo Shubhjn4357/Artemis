@@ -18,6 +18,7 @@ import {
   Bot,
   Radio,
   Wand2,
+  Clapperboard,
 } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { useSocialAccess } from "@/hooks/use-social-access";
@@ -32,7 +33,7 @@ import { cn } from "@/lib/utils";
 
 type NavConfig = {
   href: string;
-  labelKey: "create" | "sniper" | "editor" | "creator" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
+  labelKey: "create" | "sniper" | "editor" | "creator" | "animation" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
   icon: typeof Film;
   match: (path: string) => boolean;
   mobile?: boolean;
@@ -42,10 +43,11 @@ type NavConfig = {
 const NAV: NavConfig[] = [
   { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" },
   { href: "/ai-creator", labelKey: "creator", icon: Wand2, match: (p) => p.startsWith("/ai-creator") },
+  { href: "/animation-studio", labelKey: "animation", icon: Clapperboard, match: (p) => p.startsWith("/animation-studio") },
   { href: "/sniper", labelKey: "sniper", icon: Radio, match: (p) => p.startsWith("/sniper") },
   { href: "/voice", labelKey: "voice", icon: Mic, match: (p) => p.startsWith("/voice") },
   { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || p.startsWith("/tasks") },
-  { href: "/social", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/social") || p.startsWith("/schedule") },
+  { href: "/schedule", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/schedule") || p.startsWith("/social") },
   { href: "/analytics", labelKey: "analytics", icon: ChartColumn, match: (p) => p.startsWith("/analytics"), social: true },
   { href: "/settings/api-keys", labelKey: "agents", icon: Bot, match: (p) => p.startsWith("/settings/api-keys"), mobile: false },
   { href: "/settings", labelKey: "settings", icon: Settings, match: (p) => p === "/settings" },
@@ -96,11 +98,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const items: NavItemDef[] = NAV
     .filter((item) => !item.social || socialAccess === true)
     .map((item) => {
-      let label = t(`nav.${item.labelKey}`);
+      let label = item.labelKey === "animation" ? "Animation Studio" : t(`nav.${item.labelKey}`);
       if (item.labelKey === "creator") label = "AI Creator";
       else if (item.labelKey === "sniper") label = "Stream Sniper";
       else if (item.labelKey === "voice") label = "Voice Studio";
       else if (item.labelKey === "create") label = "Create";
+      else if (item.labelKey === "social") label = "Schedule & Social";
       return {
         href: item.href,
         label,

@@ -111,3 +111,20 @@ export const systemSettings = sqliteTable("system_settings", {
   value: text("value").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
+
+export const scheduledTasks = sqliteTable("scheduled_tasks", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  taskType: text("task_type").notNull().default("upload_drive"), // upload_drive | publish_social | render_video | sync_backend
+  status: text("status").notNull().default("pending"), // pending | running | completed | rescheduled | failed
+  storageProvider: text("storage_provider").notNull().default("drive"), // drive | backend
+  targetPlatform: text("target_platform").notNull().default("none"), // none | youtube | instagram | tiktok | drive
+  payloadJson: text("payload_json").default("{}"),
+  retryCount: integer("retry_count").notNull().default(0),
+  maxRetries: integer("max_retries").notNull().default(5),
+  nextRunAt: text("next_run_at").notNull(),
+  lastError: text("last_error"),
+  resultJson: text("result_json"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});

@@ -17,6 +17,7 @@ import { CalendarView } from "./calendar-view";
 import { PostCard } from "./post-card";
 import { MetadataDialog } from "./metadata-dialog";
 import { AutomationDialog } from "./automation-drawer";
+import { SocialConnectHub } from "./social-connect-hub";
 import { SocialHandlesPanel } from "./social-handles-panel";
 
 export function SocialPageContent() {
@@ -206,6 +207,8 @@ export function SocialPageContent() {
         onOpenChange={setAutomationOpen}
         onSettingsUpdated={loadPosts}
       />
+
+      <SocialConnectHub />
     </div>
   );
 }
