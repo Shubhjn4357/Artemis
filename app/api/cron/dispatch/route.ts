@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, inArray, lte, eq } from "drizzle-orm";
 import { db, activeSchema } from "@/lib/db/client";
+import { ensureDatabase } from "@/lib/db/init";
 import { resolveBackendUrl } from "@/lib/backend-url";
 
 function getBackoffIso(retryCount: number): string {
@@ -73,6 +74,7 @@ export async function handleCronDispatch(req: NextRequest) {
     }
   }
 
+  await ensureDatabase();
   const now = new Date().toISOString();
   const { scheduledTasks } = activeSchema;
 

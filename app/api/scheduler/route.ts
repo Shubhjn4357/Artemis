@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
-import { db, activeSchema, isPostgres } from "@/lib/db/client";
+import { db, activeSchema, getIsD1 } from "@/lib/db/client";
+import { ensureDatabase } from "@/lib/db/init";
 import { resolveBackendUrl } from "@/lib/backend-url";
 
 async function checkBackendHealth(backendUrl: string) {
@@ -21,6 +22,7 @@ async function checkBackendHealth(backendUrl: string) {
 }
 
 export async function GET(req: NextRequest) {
+  await ensureDatabase();
   const { scheduledTasks } = activeSchema;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const database = db as any;
@@ -35,7 +37,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     tasks,
     system: {
-      database: isPostgres ? "neon-postgres" : "local-sqlite",
+      database: getIsD1() ? "cloudflare-d1" : "local-sqlite",
       backendOnline: backend.online,
       driveConnected: backend.driveConnected,
       backendUrl,
@@ -45,6 +47,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  await ensureDatabase();
   const body = await req.json();
   const { scheduledTasks } = activeSchema;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -75,6 +78,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  await ensureDatabase();
   const body = await req.json();
   const { id, action } = body;
   if (!id) {
@@ -111,6 +115,7 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  await ensureDatabase();
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
   if (!id) {

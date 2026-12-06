@@ -14,5 +14,13 @@
   "vars": {
     "BACKEND_URL": "http://192.168.29.56:8000",
     "NEXT_PUBLIC_APP_NAME": "Artemis Studio"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "artemis-db",
+      "database_id": "28f6243d-0e18-40b8-af43-9eb588384b75",
+      "migrations_dir": "drizzle"
+    }
+  ]
 }

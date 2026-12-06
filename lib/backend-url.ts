@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { db, activeSchema } from "@/lib/db/client";
+import { ensureDatabase } from "@/lib/db/init";
 import {
   BACKEND_URL_COOKIE,
   DEFAULT_BACKEND_URL,
@@ -54,6 +55,7 @@ export async function resolveBackendUrl(req?: NextRequest | Request): Promise<st
   }
 
   try {
+    await ensureDatabase();
     const { systemSettings } = activeSchema;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const database = db as any;

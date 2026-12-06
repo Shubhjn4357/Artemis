@@ -1,13 +1,10 @@
 import { defineConfig } from "drizzle-kit";
 
-const dbUrl = process.env.DATABASE_URL?.trim() || "";
-const isPostgres = dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://");
-
 export default defineConfig({
-  schema: isPostgres ? "./lib/db/schema-pg.ts" : "./lib/db/schema.ts",
+  schema: "./lib/db/schema.ts",
   out: "./drizzle",
-  dialect: isPostgres ? "postgresql" : "sqlite",
+  dialect: "sqlite",
   dbCredentials: {
-    url: dbUrl || "file:../workspace/artemis_studio.db",
+    url: process.env.DATABASE_URL?.trim() || "file:../workspace/artemis_studio.db",
   },
 });

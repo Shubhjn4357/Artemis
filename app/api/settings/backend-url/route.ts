@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db, activeSchema } from "@/lib/db/client";
+import { ensureDatabase } from "@/lib/db/init";
 import {
   BACKEND_URL_COOKIE,
   BACKEND_URL_SETTING_KEY,
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    await ensureDatabase();
     const now = new Date().toISOString();
     const { systemSettings } = activeSchema;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -101,6 +103,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE() {
   try {
+    await ensureDatabase();
     const { systemSettings } = activeSchema;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const database = db as any;

@@ -1,4 +1,4 @@
-import { createClient, type Client } from "@libsql/client";
+import { createClient } from "@libsql/client";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle as drizzleLibsql, type LibSQLDatabase } from "drizzle-orm/libsql";
@@ -113,7 +113,6 @@ function getLocalDatabaseUrl(): string {
 
 let cachedUrl: string | null = null;
 let cachedLocalDb: AppDatabase | null = null;
-let cachedClient: Client | null = null;
 
 function getLocalDbSync(): AppDatabase {
   const targetUrl = getLocalDatabaseUrl();
@@ -125,7 +124,6 @@ function getLocalDbSync(): AppDatabase {
     url: targetUrl,
     authToken: typeof process !== "undefined" ? process.env?.DATABASE_AUTH_TOKEN : undefined,
   });
-  cachedClient = libsqlClient;
   cachedUrl = targetUrl;
   cachedLocalDb = drizzleLibsql(libsqlClient, { schema: sqliteSchema });
   return cachedLocalDb;
@@ -151,14 +149,6 @@ export async function getDb(): Promise<AppDatabase> {
     throw new Error(MISSING_WORKER_DB_MESSAGE);
   }
   return getLocalDbSync();
-}
-
-export function getLibsqlClient(): Client | null {
-  if (getIsD1()) {
-    return null;
-  }
-  getLocalDbSync();
-  return cachedClient;
 }
 
 function createDeferredDbProxy(): AppDatabase {
@@ -205,7 +195,5 @@ export const db: AppDatabase = new Proxy({} as AppDatabase, {
     return typeof value === "function" ? value.bind(instance) : value;
   },
 });
-
-export const client: Client | null = null;
 
 export const activeSchema: typeof sqliteSchema = sqliteSchema;
