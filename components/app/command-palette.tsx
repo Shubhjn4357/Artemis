@@ -79,17 +79,21 @@ export function CommandPalette({
         href: `/?workflow=${shortcut.id}`,
         icon: shortcut.icon,
       })),
-      { id: "library", label: t("palette.library"), href: "/library", icon: Film },
-      { id: "voice", label: "Voice Studio", hint: "Neural voice synthesis & multilingual dubbing", href: "/voice", icon: Mic },
-      { id: "social-sched", label: "Social Scheduler", hint: "Calendar, post queue & metadata automation", href: "/social", icon: Calendar },
+      { id: "studio3d", label: "Studio 3D", hint: "3D scenes & Forma CAD", href: "/animation-studio", icon: Play },
+      { id: "editor", label: "Timeline Editor", hint: "Edit clips, captions & audio", href: "/editor", icon: Film },
+      { id: "library", label: "Library", hint: "Projects, clips & Google Drive", href: "/library", icon: Film },
+      { id: "sniper", label: "Stream Sniper", hint: "Watch streams & auto-clip", href: "/sniper", icon: Target },
+      { id: "voice", label: "Voice Studio", hint: "AI voiceover & dubbing", href: "/voice", icon: Mic },
+      { id: "social-sched", label: "Social & Publishing", hint: "Calendar & connected accounts", href: "/social", icon: Calendar },
+      { id: "schedule-queue", label: "Auto-Retry Queue", hint: "Background cron tasks", href: "/schedule", icon: Calendar },
       ...(socialAccess === true
         ? [
-            { id: "social", label: t("palette.social"), hint: t("palette.socialHint"), href: "/settings/social", icon: Share2 },
-            { id: "analytics", label: t("nav.analytics"), hint: t("palette.analyticsHint"), href: "/analytics", icon: ChartColumn },
+            { id: "social", label: "Connected Accounts", hint: "YouTube, Instagram & social login", href: "/social?tab=accounts", icon: Share2 },
+            { id: "analytics", label: "Analytics", hint: "Views & post performance", href: "/analytics", icon: ChartColumn },
           ]
         : []),
-      { id: "keys", label: t("nav.agents"), hint: t("palette.agentsHint"), href: "/settings/api-keys", icon: Bot },
-      { id: "settings", label: t("nav.settings"), href: "/settings", icon: Settings },
+      { id: "keys", label: "API Keys", hint: "Developer & MCP access keys", href: "/settings/api-keys", icon: Bot },
+      { id: "settings", label: "Settings", hint: "Backend URL, Drive & AI keys", href: "/settings", icon: Settings },
     ].filter((entry) => !q || entry.label.toLowerCase().includes(q));
 
     const matches = generations
