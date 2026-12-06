@@ -27,10 +27,16 @@ export async function POST(req: NextRequest) {
 
     if (body?.action === "test") {
       try {
-        const res = await fetch(`${check.url}/api/health`, {
+        let res = await fetch(`${check.url}/api/status`, {
           signal: AbortSignal.timeout(5000),
           cache: "no-store",
         });
+        if (res.status === 404) {
+          res = await fetch(`${check.url}/api/health`, {
+            signal: AbortSignal.timeout(5000),
+            cache: "no-store",
+          });
+        }
         if (!res.ok) {
           return NextResponse.json(
             {
