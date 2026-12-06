@@ -258,3 +258,26 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-3px); }
 }
+
+/* Responsive & Form-Factor Adaptation (WCAG 2.4.11, 2.5.5, 1.4.10) */
+html {
+  scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+}
+body {
+  overflow-wrap: break-word;
+}
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+h1, h2, h3 {
+  text-wrap: balance;
+}
+p, li {
+  text-wrap: pretty;
+}
+@media (pointer: coarse) {
+  :where(button, select, [role="button"], nav a) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}

@@ -50,15 +50,15 @@ export function ReelCameraOverlay({
         </div>
       )}
 
-      <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-[#12131a]/90 px-2.5 py-1 backdrop-blur-md">
-        <Film className="mr-1 h-3.5 w-3.5 text-sky-400" />
+      <div className="absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-full border border-border bg-card/90 px-2.5 py-1 shadow-lg backdrop-blur-md">
+        <Film className="mr-1 h-3.5 w-3.5 text-primary" />
         {(["9:16", "16:9", "1:1", "free"] as CameraAspectMode[]).map((mode) => (
           <button
             key={mode}
             type="button"
             onClick={() => onChangeAspect(mode)}
             className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
-              aspect === mode ? "bg-sky-500 text-slate-950" : "text-zinc-300 hover:bg-white/10"
+              aspect === mode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
             }`}
           >
             {mode === "free" ? "Full World" : mode}

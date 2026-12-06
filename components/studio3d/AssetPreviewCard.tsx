@@ -66,7 +66,7 @@ export function AssetPreviewCard({ item, onSelect }: AssetPreviewCardProps) {
       draggable
       onDragStart={handleDragStart}
       onClick={() => onSelect(item)}
-      className="group flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#18181f] text-left transition hover:border-sky-400/60 hover:bg-[#1f1f29] active:scale-[0.98]"
+      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card text-left transition hover:border-primary/60 hover:bg-accent/50 active:scale-[0.98]"
       title={`Drag onto 3D viewport or click to apply ${item.name}`}
     >
       <div

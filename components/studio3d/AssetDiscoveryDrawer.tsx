@@ -73,7 +73,7 @@ export function AssetDiscoveryDrawer({ onApplyInstructionResult }: AssetDiscover
   };
 
   return (
-    <div className="flex flex-col gap-2 border-t border-white/10 bg-[#101219] p-2.5 text-xs text-zinc-200">
+    <div className="flex flex-col gap-2 border-t border-border bg-card p-2.5 text-xs text-foreground">
       <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400">
         <Film className="h-3.5 w-3.5" />
         AI DIRECTOR &amp; ASSET RESEARCH

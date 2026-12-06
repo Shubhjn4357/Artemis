@@ -77,7 +77,7 @@ export function CameraRigControls({
   };
 
   return (
-    <div className="absolute right-3 top-3 z-20 w-64 rounded-xl border border-white/15 bg-[#12131a]/92 text-xs text-zinc-200 shadow-2xl backdrop-blur-md">
+    <div className="absolute right-3 top-3 z-20 w-60 max-w-[calc(100%-1.5rem)] rounded-xl border border-border bg-card/90 text-xs text-foreground shadow-xl backdrop-blur-md">
       <button
         type="button"
         onClick={() => setCollapsed((c) => !c)}

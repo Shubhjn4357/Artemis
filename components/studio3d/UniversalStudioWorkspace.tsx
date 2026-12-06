@@ -2,8 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Play, Pause, Sparkles, Wand2, Download, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Play, Pause, Sparkles, Wand2, Download, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, X } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { downloadGLTFScene, GeometryType, StudioEngine, Vec3 } from "@/lib/studio3d/engine";
 import { useEditorState } from "@/lib/studio3d/hooks/useEditorStore";
 import { EditorViewport } from "@/components/studio3d/viewport/EditorViewport";
@@ -176,31 +178,32 @@ export function UniversalStudioWorkspace() {
   };
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#0e0f14] text-zinc-100">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
       {/* Top Studio Director Bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#14161f]/95 px-3 py-2 backdrop-blur">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card/95 px-3 py-2 backdrop-blur">
         <Link
           href="/"
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 px-2.5 text-xs font-medium text-zinc-300 hover:bg-white/10 hover:text-white"
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
           title="Back to Studio"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Studio</span>
         </Link>
-        <div className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-sky-400">
+        <div className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-primary">
           <Sparkles className="h-4 w-4" />
           <span className="hidden sm:inline">3D STUDIO</span>
         </div>
-        <input
+        <Input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Describe a 3D scene or video story..."
-          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b0c11] px-3 py-1.5 text-xs text-white outline-none focus:border-sky-400 sm:min-w-[220px]"
+          className="h-8 min-w-0 flex-1 text-xs sm:min-w-[220px]"
         />
         <select
+          aria-label="Preferred 3D engine"
           value={selectedEngine}
           onChange={(e) => setSelectedEngine(e.target.value)}
-          className="rounded-lg border border-white/10 bg-[#0b0c11] px-2.5 py-1.5 text-xs text-zinc-200"
+          className="h-8 rounded-lg border border-input bg-background px-2.5 text-xs text-foreground"
         >
           <option value="auto">Engine: Auto</option>
           {engines.map((e) => (
@@ -209,69 +212,80 @@ export function UniversalStudioWorkspace() {
             </option>
           ))}
         </select>
-        <button
+        <Button
           type="button"
+          size="sm"
           disabled={busy}
           onClick={() => runStudioBackend("plan")}
-          className="flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+          className="h-8 gap-1.5 text-xs"
         >
           <Wand2 className="h-3.5 w-3.5" />
-          Plan World
-        </button>
-        <button
+          Plan
+        </Button>
+        <Button
           type="button"
+          size="sm"
+          variant="secondary"
           disabled={busy}
           onClick={() => runStudioBackend("produce")}
-          className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+          className="h-8 gap-1.5 text-xs"
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          Produce & QA
-        </button>
-        <button
+          Produce
+        </Button>
+        <Button
           type="button"
+          size="sm"
+          variant="outline"
           onClick={() => setIsPlaying(!isPlaying)}
-          className="flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs hover:bg-white/10"
+          className="h-8 gap-1 text-xs"
         >
           {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          {isPlaying ? "Pause" : "Play"}
-        </button>
-        <button
+          <span className="hidden sm:inline">{isPlaying ? "Pause" : "Play"}</span>
+        </Button>
+        <Button
           type="button"
+          size="sm"
+          variant="outline"
           onClick={() => activeEngine && downloadGLTFScene(activeEngine.scene, "studio-world")}
-          className="flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs hover:bg-white/10"
+          className="h-8 gap-1 text-xs"
           title="Export 3D World as GLTF"
         >
           <Download className="h-3.5 w-3.5" />
-          GLTF
-        </button>
-        <button
+          <span className="hidden sm:inline">GLTF</span>
+        </Button>
+        <Button
           type="button"
+          size="icon"
+          variant="outline"
           onClick={() => setLeftOpen((v) => !v)}
-          className="rounded-lg border border-white/15 p-1.5 hover:bg-white/10"
+          className="h-8 w-8"
+          aria-label="Toggle Asset & Material Dock"
           title="Toggle Asset & Material Dock"
         >
           {leftOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          size="icon"
+          variant="outline"
           onClick={() => setRightOpen((v) => !v)}
-          className="rounded-lg border border-white/15 p-1.5 hover:bg-white/10"
+          className="h-8 w-8"
+          aria-label="Toggle 3D Inspector"
           title="Toggle 3D Inspector"
         >
           {rightOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          size="sm"
+          variant={formaOpen ? "default" : "outline"}
           onClick={() => setFormaOpen((v) => !v)}
-          className={`rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
-            formaOpen
-              ? "border-violet-500/60 bg-violet-500/20 text-violet-200"
-              : "border-white/15 text-slate-300 hover:bg-white/10"
-          }`}
+          className="h-8 px-2.5 text-xs"
           title="Toggle Forma 3D B-rep CAD Modeler"
         >
           Forma CAD
-        </button>
+        </Button>
         {qaGates.length > 0 && (
           <div className="flex items-center gap-1">
             {qaScore !== null && (
@@ -293,23 +307,33 @@ export function UniversalStudioWorkspace() {
         )}
       </div>
 
-      {/* Main 3-Column Collapsible Studio Workspace */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      {/* Main 3-Column Collapsible Studio Workspace (overlay sheets on < lg, docked on >= lg) */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {leftOpen && (
-          <aside className="flex w-64 shrink-0 flex-col border-r border-white/10 bg-[#12131a]">
-            <div className="flex flex-wrap gap-1 border-b border-white/10 p-2">
-              {(["all", "character", "prop", "material", "world"] as const).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setAssetFilter(cat)}
-                  className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase ${
-                    assetFilter === cat ? "bg-sky-500 text-slate-950" : "bg-white/5 text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+          <aside className="fixed inset-x-0 bottom-0 z-30 flex max-h-[70dvh] flex-col rounded-t-2xl border-t border-border bg-card shadow-2xl lg:static lg:max-h-none lg:w-64 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:border-r lg:shadow-none">
+            <div className="flex items-center justify-between gap-1 border-b border-border p-2">
+              <div className="flex flex-wrap gap-1">
+                {(["all", "character", "prop", "material", "world"] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setAssetFilter(cat)}
+                    className={`rounded-md px-2 py-1 text-[10px] font-semibold uppercase ${
+                      assetFilter === cat ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-label="Close assets panel"
+                onClick={() => setLeftOpen(false)}
+                className="rounded-md p-1 text-muted-foreground hover:bg-accent lg:hidden"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
             <div className="grid flex-1 grid-cols-2 content-start gap-2 overflow-y-auto p-2">
               {filteredAssets.map((item) => (
@@ -358,7 +382,7 @@ export function UniversalStudioWorkspace() {
               onToggleFrameGuide={() => setShowFrameGuide((v) => !v)}
             />
           </div>
-          <div className={`${timelineOpen ? "h-44" : "h-9"} border-t border-white/10 bg-[#12131a] transition-all`}>
+          <div className={`${timelineOpen ? "h-44" : "h-9"} border-t border-border bg-card transition-all`}>
             <AnimationTimelinePanel
               isOpen={timelineOpen}
               onToggleOpen={() => setTimelineOpen((v) => !v)}
@@ -371,7 +395,18 @@ export function UniversalStudioWorkspace() {
         </div>
 
         {rightOpen && (
-          <div className="w-72 shrink-0 overflow-y-auto border-l border-white/10 bg-[#12131a]">
+          <div className="fixed inset-x-0 bottom-0 z-30 max-h-[70dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-card shadow-2xl lg:static lg:max-h-none lg:w-72 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:border-l lg:shadow-none">
+            <div className="flex items-center justify-between border-b border-border px-3 py-2 lg:hidden">
+              <span className="text-xs font-semibold">Inspector</span>
+              <button
+                type="button"
+                aria-label="Close inspector"
+                onClick={() => setRightOpen(false)}
+                className="rounded-md p-1 text-muted-foreground hover:bg-accent"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           <SplineRightSidebar
             selectedObject={selectedObject}
             selectedId={selectedId}
@@ -405,7 +440,18 @@ export function UniversalStudioWorkspace() {
         )}
 
         {formaOpen && (
-          <div className="w-96 shrink-0 overflow-y-auto border-l border-white/10 bg-[#12131a] p-2">
+          <div className="fixed inset-x-0 bottom-0 z-30 max-h-[72dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-card p-2 shadow-2xl lg:static lg:max-h-none lg:w-96 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:border-l lg:shadow-none">
+            <div className="mb-1 flex items-center justify-between px-1 lg:hidden">
+              <span className="text-xs font-semibold">Forma CAD</span>
+              <button
+                type="button"
+                aria-label="Close Forma CAD"
+                onClick={() => setFormaOpen(false)}
+                className="rounded-md p-1 text-muted-foreground hover:bg-accent"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
             <FormaModelerPanel />
           </div>
         )}
