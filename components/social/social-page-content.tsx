@@ -100,6 +100,11 @@ export function SocialPageContent() {
       subtitle="Connect accounts, schedule posts, and track automatic uploads."
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/social/autodm">
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+              <Zap className="size-3.5" /> AutoDM &amp; Insights
+            </Button>
+          </Link>
           <Link href="/schedule">
             <Button variant="outline" size="sm" className="gap-1.5 text-xs">
               <Clock className="size-3.5" /> Auto-Retry Queue

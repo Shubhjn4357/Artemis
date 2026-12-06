@@ -128,3 +128,39 @@ export const scheduledTasks = sqliteTable("scheduled_tasks", {
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
+
+export const autoDmRules = sqliteTable("auto_dm_rules", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  mediaId: text("media_id").notNull().default("ALL"),
+  mediaTitle: text("media_title").default(""),
+  mediaThumbnail: text("media_thumbnail").default(""),
+  triggerType: text("trigger_type").notNull().default("keyword_comment"),
+  keywordsJson: text("keywords_json").notNull().default("[]"),
+  matchMode: text("match_mode").notNull().default("contains"),
+  requireFollow: integer("require_follow").notNull().default(0),
+  followPromptText: text("follow_prompt_text").default("Hey! Please follow our page first, then tap 'I'm Following' below to unlock your link."),
+  publicReplyEnabled: integer("public_reply_enabled").notNull().default(0),
+  publicReplyVariationsJson: text("public_reply_variations_json").default("[]"),
+  dmText: text("dm_text").notNull(),
+  dmButtonLabel: text("dm_button_label").default(""),
+  dmButtonUrl: text("dm_button_url").default(""),
+  isActive: integer("is_active").notNull().default(1),
+  triggeredCount: integer("triggered_count").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export const autoDmLogs = sqliteTable("auto_dm_logs", {
+  id: text("id").primaryKey(),
+  ruleId: text("rule_id").notNull(),
+  mediaId: text("media_id").default(""),
+  senderId: text("sender_id").default(""),
+  senderUsername: text("sender_username").default(""),
+  triggerText: text("trigger_text").default(""),
+  followChecked: integer("follow_checked").notNull().default(0),
+  isFollower: integer("is_follower").notNull().default(0),
+  status: text("status").notNull().default("sent"),
+  errorMessage: text("error_message").default(""),
+  createdAt: text("created_at").notNull(),
+});

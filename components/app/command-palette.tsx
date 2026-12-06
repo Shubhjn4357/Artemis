@@ -85,6 +85,7 @@ export function CommandPalette({
       { id: "sniper", label: "Stream Sniper", hint: "Watch streams & auto-clip", href: "/sniper", icon: Target },
       { id: "voice", label: "Voice Studio", hint: "AI voiceover & dubbing", href: "/voice", icon: Mic },
       { id: "social-sched", label: "Social & Publishing", hint: "Calendar & connected accounts", href: "/social", icon: Calendar },
+      { id: "autodm", label: "Instagram AutoDM & Insights", hint: "Comment-to-DM, follow gate & reel stats", href: "/social/autodm", icon: Share2 },
       { id: "schedule-queue", label: "Auto-Retry Queue", hint: "Background cron tasks", href: "/schedule", icon: Calendar },
       ...(socialAccess === true
         ? [
