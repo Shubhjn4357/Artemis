@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, BarChart3, CheckCircle2, KeyRound, Link2, RefreshCw, Send, Unplug } from "lucide-react";
+import { AlertCircle, BarChart3, CheckCircle2, Link2, RefreshCw, Send, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,17 +19,6 @@ interface PostizProviderItem {
   postiz_file?: string | null;
 }
 
-const DEFAULT_PROVIDERS: PostizProviderItem[] = [
-  { id: "youtube", name: "YouTube", env_id: "GOOGLE_CLIENT_ID", env_secret: "GOOGLE_CLIENT_SECRET", configured: false, connected: false },
-  { id: "instagram-standalone", name: "Instagram (Standalone)", env_id: "INSTAGRAM_APP_ID", env_secret: "INSTAGRAM_APP_SECRET", configured: false, connected: false },
-  { id: "instagram", name: "Instagram (Meta Business)", env_id: "FACEBOOK_APP_ID", env_secret: "FACEBOOK_APP_SECRET", configured: false, connected: false },
-  { id: "twitch", name: "Twitch", env_id: "TWITCH_CLIENT_ID", env_secret: "TWITCH_CLIENT_SECRET", configured: false, connected: false },
-  { id: "facebook", name: "Facebook Page", env_id: "FACEBOOK_APP_ID", env_secret: "FACEBOOK_APP_SECRET", configured: false, connected: false },
-  { id: "tiktok", name: "TikTok", env_id: "TIKTOK_CLIENT_ID", env_secret: "TIKTOK_CLIENT_SECRET", configured: false, connected: false },
-  { id: "threads", name: "Threads", env_id: "THREADS_APP_ID", env_secret: "THREADS_APP_SECRET", configured: false, connected: false },
-  { id: "x", name: "X (Twitter)", env_id: "X_CLIENT_ID", env_secret: "X_CLIENT_SECRET", configured: false, connected: false },
-];
-
 interface AnalyticsMetric {
   provider: string;
   connected: boolean;
@@ -44,7 +33,8 @@ interface AnalyticsMetric {
 }
 
 export function SocialConnectHub() {
-  const [providers, setProviders] = useState<PostizProviderItem[]>(DEFAULT_PROVIDERS);
+  const [providers, setProviders] = useState<PostizProviderItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [backendOffline, setBackendOffline] = useState(false);
   const [metrics, setMetrics] = useState<AnalyticsMetric[]>([]);
   const [setupTarget, setSetupTarget] = useState<PostizProviderItem | null>(null);
@@ -62,7 +52,7 @@ export function SocialConnectHub() {
       const [pRes, aRes] = await Promise.all([fetch("/api/social-hub/providers"), fetch("/api/social-hub/analytics")]);
       if (pRes.ok) {
         const list = (await pRes.json()).providers;
-        if (Array.isArray(list) && list.length > 0) setProviders(list);
+        setProviders(Array.isArray(list) ? list : []);
         setBackendOffline(false);
       } else {
         setBackendOffline(true);
@@ -70,6 +60,8 @@ export function SocialConnectHub() {
       if (aRes.ok) setMetrics((await aRes.json()).metrics || []);
     } catch {
       setBackendOffline(true);
+    } finally {
+      setLoaded(true);
     }
   };
 
@@ -150,7 +142,8 @@ export function SocialConnectHub() {
     }
   };
 
-  const featured = providers.slice(0, 10);
+  // Only show platforms that have OAuth credentials configured in .env or are already connected
+  const readyProviders = providers.filter((p) => p.configured || p.connected);
 
   return (
     <div id="connected-accounts" className="space-y-4 rounded-2xl border border-border/60 bg-card/70 p-4 sm:p-5">
@@ -205,36 +198,37 @@ export function SocialConnectHub() {
         </div>
       )}
 
-      {/* OAuth Provider Grid */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        {featured.map((p) => (
-          <div key={p.id} className="flex flex-col justify-between rounded-lg border border-border bg-background/60 p-2.5 text-xs">
-            <div className="flex items-center justify-between gap-1">
-              <span className="font-semibold truncate">{p.name}</span>
-              {p.connected ? <CheckCircle2 className="size-3.5 shrink-0 text-emerald-400" /> : null}
-            </div>
-            <p className="mt-1 text-[10px] text-muted-foreground truncate">
-              {p.connected ? (p.account?.username || "Connected") : p.configured ? "OAuth Ready" : `Needs ${p.env_id || "API Key"}`}
-            </p>
-            <div className="mt-2 flex gap-1">
-              {p.connected ? (
-                <Button size="sm" variant="ghost" className="h-7 w-full text-[11px] text-red-400" onClick={async () => { await fetch(`/api/social-hub/connections/${p.id}`, { method: "DELETE" }); loadAll(); }}>
-                  <Unplug className="mr-1 size-3" /> Disconnect
-                </Button>
-              ) : (
-                <>
-                  <Button size="sm" variant="secondary" className="h-7 flex-1 text-[11px]" onClick={() => connectOAuth(p)}>
-                    Connect
+      {/* Ready OAuth Provider Grid */}
+      {readyProviders.length > 0 ? (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {readyProviders.map((p) => (
+            <div key={p.id} className="flex flex-col justify-between rounded-xl border border-border/60 bg-background/60 p-3 text-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold truncate">{p.name}</span>
+                {p.connected ? <CheckCircle2 className="size-3.5 shrink-0 text-emerald-400" /> : null}
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground truncate">
+                {p.connected ? (p.account?.username || "Connected") : "Ready to connect"}
+              </p>
+              <div className="mt-2.5 flex gap-1.5">
+                {p.connected ? (
+                  <Button size="sm" variant="ghost" className="h-8 w-full text-xs text-red-400 hover:text-red-300" onClick={async () => { await fetch(`/api/social-hub/connections/${p.id}`, { method: "DELETE" }); loadAll(); }}>
+                    <Unplug className="mr-1.5 size-3.5" /> Disconnect
                   </Button>
-                  <Button size="sm" variant="outline" className="h-7 px-2" title="Configure App ID / Secret" onClick={() => setSetupTarget(p)}>
-                    <KeyRound className="size-3" />
+                ) : (
+                  <Button size="sm" variant="secondary" className="h-8 w-full text-xs" onClick={() => connectOAuth(p)}>
+                    Connect {p.name.split(" ")[0]}
                   </Button>
-                </>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : loaded && !backendOffline ? (
+        <p className="rounded-xl border border-dashed border-border/60 px-4 py-4 text-center text-xs text-muted-foreground">
+          No social platforms have OAuth keys configured in your backend <code className="rounded bg-muted px-1">.env</code> yet.
+        </p>
+      ) : null}
 
       {/* Inline OAuth App Credentials & Direct Token Drawer */}
       {setupTarget && (
@@ -256,17 +250,18 @@ export function SocialConnectHub() {
       )}
 
       {/* Cross-Platform Publish Box */}
-      <div className="rounded-lg border border-border bg-background/50 p-3 space-y-2">
+      {readyProviders.length > 0 && (
+      <div className="rounded-xl border border-border/60 bg-background/50 p-3 space-y-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold">Publish Targets:</span>
-          {["youtube", "twitch", "instagram-standalone", "facebook"].map((pid) => (
-            <label key={pid} className="flex items-center gap-1 cursor-pointer">
+          {readyProviders.map((p) => (
+            <label key={p.id} className="flex items-center gap-1 cursor-pointer">
               <input
                 type="checkbox"
-                checked={selectedTargets.includes(pid)}
-                onChange={(e) => setSelectedTargets((prev) => (e.target.checked ? [...prev, pid] : prev.filter((x) => x !== pid)))}
+                checked={selectedTargets.includes(p.id)}
+                onChange={(e) => setSelectedTargets((prev) => (e.target.checked ? [...prev, p.id] : prev.filter((x) => x !== p.id)))}
               />
-              <span>{pid}</span>
+              <span>{p.name}</span>
             </label>
           ))}
         </div>
@@ -281,6 +276,7 @@ export function SocialConnectHub() {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
