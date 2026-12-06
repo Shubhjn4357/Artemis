@@ -80,6 +80,7 @@ interface AutoDmLog {
 
 export function InstagramAutoDmStudio() {
   const [connected, setConnected] = useState(false);
+  const [insightsError, setInsightsError] = useState<string | null>(null);
   const [account, setAccount] = useState<{ username: string; followers: number; mediaCount: number } | null>(null);
   const [media, setMedia] = useState<IgMedia[]>([]);
   const [rules, setRules] = useState<AutoDmRule[]>([]);
@@ -115,6 +116,7 @@ export function InstagramAutoDmStudio() {
       if (insRes.ok) {
         const ins = await insRes.json();
         setConnected(Boolean(ins.connected));
+        setInsightsError(ins.error || null);
         setAccount(ins.account || null);
         setMedia(Array.isArray(ins.media) ? ins.media : []);
       }
@@ -270,7 +272,7 @@ export function InstagramAutoDmStudio() {
             <HumanEmptyState
               icon={<Link2 className="size-5" />}
               title="Connect Instagram first"
-              hint="Connect your Instagram Business or Creator account on the Social page to load your uploaded videos and insights."
+              hint={insightsError || "Connect your Instagram Business or Creator account on the Social page to load your uploaded videos and insights."}
               action={
                 <Link href="/social">
                   <Button size="sm">Connect Instagram</Button>
@@ -534,7 +536,9 @@ export function InstagramAutoDmStudio() {
                 </div>
                 <div>
                   <p className="font-medium text-muted-foreground">Verify Token</p>
-                  <code className="mt-1 block rounded bg-muted px-2 py-1">artemis_autodm_verify</code>
+                  <code className="mt-1 block rounded bg-muted px-2 py-1 text-[11px]">
+                    Set via INSTAGRAM_WEBHOOK_VERIFY_TOKEN secret
+                  </code>
                 </div>
                 <p className="text-[11px] text-muted-foreground">
                   Subscribe to <strong>comments</strong> and <strong>messages</strong> in Meta Developer Console → Webhooks.

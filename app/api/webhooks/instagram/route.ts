@@ -35,6 +35,24 @@ async function verifyMetaSignature(rawBody: string, headerSig: string | null): P
   return actualHex === expectedHex;
 }
 
+async function getWebhookVerifyToken(): Promise<string> {
+  const envToken = (process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN || "").trim();
+  if (envToken) return envToken;
+  try {
+    await ensureDatabase();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const database = db as any;
+    const rows = await database
+      .select()
+      .from(activeSchema.systemSettings)
+      .where(eq(activeSchema.systemSettings.key, "instagram_webhook_verify_token"))
+      .limit(1);
+    return String(rows?.[0]?.value || "").trim();
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Meta Webhook Verification Handshake
  */
@@ -42,9 +60,9 @@ export async function GET(req: NextRequest) {
   const mode = req.nextUrl.searchParams.get("hub.mode");
   const token = req.nextUrl.searchParams.get("hub.verify_token");
   const challenge = req.nextUrl.searchParams.get("hub.challenge");
-  const expectedToken = (process.env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN || "artemis_autodm_verify").trim();
+  const expectedToken = await getWebhookVerifyToken();
 
-  if (mode === "subscribe" && token === expectedToken && challenge) {
+  if (mode === "subscribe" && expectedToken && token === expectedToken && challenge) {
     return new NextResponse(challenge, { status: 200, headers: { "Content-Type": "text/plain" } });
   }
   return NextResponse.json({ error: "Verification failed" }, { status: 403 });

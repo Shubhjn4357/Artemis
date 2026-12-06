@@ -1,7 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { db, activeSchema } from "@/lib/db/client";
 import { ensureDatabase } from "@/lib/db/init";
-import { getSocialConnections } from "@/lib/social-hub";
+import { getProviderCredentials, getSocialConnections } from "@/lib/social-hub";
 
 export interface IgMediaInsights {
   views: number;
@@ -35,19 +35,101 @@ export interface IgAccountSession {
   apiBase: string;
 }
 
+async function resolveIgAccountIdOnTheFly(accessToken: string, apiBase: string): Promise<{ accountId: string; username: string; avatarUrl: string } | null> {
+  // 1. Try me/accounts
+  try {
+    const r = await fetch(
+      `https://graph.facebook.com/v22.0/me/accounts?fields=id,name,instagram_business_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(accessToken)}`,
+      { cache: "no-store" }
+    );
+    if (r.ok) {
+      const d = await r.json();
+      for (const page of d?.data || []) {
+        if (page?.instagram_business_account?.id) {
+          return {
+            accountId: String(page.instagram_business_account.id),
+            username: String(page.instagram_business_account.username || page.name || "Instagram"),
+            avatarUrl: String(page.instagram_business_account.profile_picture_url || ""),
+          };
+        }
+      }
+    }
+  } catch {
+    // continue
+  }
+
+  // 2. Fallback: Meta Unified Login stores granted IG IDs in debug_token granular_scopes
+  try {
+    const { clientId, clientSecret } = await getProviderCredentials("instagram-standalone");
+    if (clientId && clientSecret) {
+      const dbg = await fetch(
+        `https://graph.facebook.com/v22.0/debug_token?input_token=${encodeURIComponent(accessToken)}&access_token=${encodeURIComponent(`${clientId}|${clientSecret}`)}`,
+        { cache: "no-store" }
+      );
+      if (dbg.ok) {
+        const dbgJson = await dbg.json();
+        const scopes: Array<{ scope?: string; target_ids?: string[] }> = dbgJson?.data?.granular_scopes || [];
+        for (const sc of scopes) {
+          if (sc.scope?.includes("instagram") && Array.isArray(sc.target_ids) && sc.target_ids.length > 0) {
+            const targetId = String(sc.target_ids[0]);
+            const prof = await fetch(
+              `${apiBase}/${targetId}?fields=id,username,profile_picture_url&access_token=${encodeURIComponent(accessToken)}`,
+              { cache: "no-store" }
+            );
+            const profJson = prof.ok ? await prof.json() : {};
+            return {
+              accountId: targetId,
+              username: String(profJson?.username || "Instagram"),
+              avatarUrl: String(profJson?.profile_picture_url || ""),
+            };
+          }
+        }
+      }
+    }
+  } catch {
+    // continue
+  }
+  return null;
+}
+
 export async function getInstagramSession(): Promise<IgAccountSession | null> {
   const conns = await getSocialConnections();
   const conn = conns["instagram-standalone"];
-  if (!conn || !conn.accessToken || !conn.accountId || conn.accountId === "instagram-standalone") {
+  if (!conn || !conn.accessToken) {
     return null;
   }
   const apiBase = conn.accessToken.startsWith("EAA")
     ? "https://graph.facebook.com/v22.0"
     : "https://graph.instagram.com/v22.0";
+
+  let accountId = conn.accountId || "";
+  let username = conn.username;
+  let avatarUrl = conn.avatarUrl || "";
+
+  if (!accountId || accountId === "instagram-standalone") {
+    const resolved = await resolveIgAccountIdOnTheFly(conn.accessToken, apiBase);
+    if (!resolved) return null;
+    accountId = resolved.accountId;
+    username = resolved.username;
+    avatarUrl = resolved.avatarUrl;
+    // Persist self-healed accountId in D1
+    try {
+      await ensureDatabase();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const database = db as any;
+      await database
+        .update(activeSchema.socialAccounts)
+        .set({ accountId, username, avatarUrl, updatedAt: new Date().toISOString() })
+        .where(eq(activeSchema.socialAccounts.platform, "instagram-standalone"));
+    } catch {
+      // non-fatal
+    }
+  }
+
   return {
-    accountId: conn.accountId,
-    username: conn.username,
-    avatarUrl: conn.avatarUrl || "",
+    accountId,
+    username,
+    avatarUrl,
     accessToken: conn.accessToken,
     apiBase,
   };

@@ -115,7 +115,7 @@ export async function GET(
   } else if (provider === "instagram-standalone" && accessToken) {
     if (tokenUrl.includes("graph.facebook.com") || accessToken.startsWith("EAA")) {
       const r = await fetch(
-        `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,instagram_business_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(accessToken)}`
+        `https://graph.facebook.com/v22.0/me/accounts?fields=id,name,instagram_business_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(accessToken)}`
       );
       if (r.ok) {
         const d = await r.json();
@@ -125,6 +125,29 @@ export async function GET(
             username = page.instagram_business_account.username || page.name || "Instagram";
             avatarUrl = page.instagram_business_account.profile_picture_url || "";
             break;
+          }
+        }
+      }
+      if (accountId === provider && clientId && clientSecret) {
+        const dbg = await fetch(
+          `https://graph.facebook.com/v22.0/debug_token?input_token=${encodeURIComponent(accessToken)}&access_token=${encodeURIComponent(`${clientId}|${clientSecret}`)}`
+        );
+        if (dbg.ok) {
+          const dbgJson = await dbg.json();
+          const scopes: Array<{ scope?: string; target_ids?: string[] }> = dbgJson?.data?.granular_scopes || [];
+          for (const sc of scopes) {
+            if (sc.scope?.includes("instagram") && Array.isArray(sc.target_ids) && sc.target_ids.length > 0) {
+              accountId = String(sc.target_ids[0]);
+              const prof = await fetch(
+                `https://graph.facebook.com/v22.0/${accountId}?fields=id,username,profile_picture_url&access_token=${encodeURIComponent(accessToken)}`
+              );
+              if (prof.ok) {
+                const p = await prof.json();
+                username = p?.username || "Instagram";
+                avatarUrl = p?.profile_picture_url || "";
+              }
+              break;
+            }
           }
         }
       }
