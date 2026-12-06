@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart3, CheckCircle2, KeyRound, Link2, RefreshCw, Send, Unplug } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, BarChart3, CheckCircle2, KeyRound, Link2, RefreshCw, Send, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,17 @@ interface PostizProviderItem {
   postiz_file?: string | null;
 }
 
+const DEFAULT_PROVIDERS: PostizProviderItem[] = [
+  { id: "youtube", name: "YouTube", env_id: "GOOGLE_CLIENT_ID", env_secret: "GOOGLE_CLIENT_SECRET", configured: false, connected: false },
+  { id: "instagram-standalone", name: "Instagram (Standalone)", env_id: "INSTAGRAM_APP_ID", env_secret: "INSTAGRAM_APP_SECRET", configured: false, connected: false },
+  { id: "instagram", name: "Instagram (Meta Business)", env_id: "FACEBOOK_APP_ID", env_secret: "FACEBOOK_APP_SECRET", configured: false, connected: false },
+  { id: "twitch", name: "Twitch", env_id: "TWITCH_CLIENT_ID", env_secret: "TWITCH_CLIENT_SECRET", configured: false, connected: false },
+  { id: "facebook", name: "Facebook Page", env_id: "FACEBOOK_APP_ID", env_secret: "FACEBOOK_APP_SECRET", configured: false, connected: false },
+  { id: "tiktok", name: "TikTok", env_id: "TIKTOK_CLIENT_ID", env_secret: "TIKTOK_CLIENT_SECRET", configured: false, connected: false },
+  { id: "threads", name: "Threads", env_id: "THREADS_APP_ID", env_secret: "THREADS_APP_SECRET", configured: false, connected: false },
+  { id: "x", name: "X (Twitter)", env_id: "X_CLIENT_ID", env_secret: "X_CLIENT_SECRET", configured: false, connected: false },
+];
+
 interface AnalyticsMetric {
   provider: string;
   connected: boolean;
@@ -32,7 +44,8 @@ interface AnalyticsMetric {
 }
 
 export function SocialConnectHub() {
-  const [providers, setProviders] = useState<PostizProviderItem[]>([]);
+  const [providers, setProviders] = useState<PostizProviderItem[]>(DEFAULT_PROVIDERS);
+  const [backendOffline, setBackendOffline] = useState(false);
   const [metrics, setMetrics] = useState<AnalyticsMetric[]>([]);
   const [setupTarget, setSetupTarget] = useState<PostizProviderItem | null>(null);
   const [clientId, setClientId] = useState("");
@@ -47,9 +60,17 @@ export function SocialConnectHub() {
   const loadAll = async () => {
     try {
       const [pRes, aRes] = await Promise.all([fetch("/api/social-hub/providers"), fetch("/api/social-hub/analytics")]);
-      if (pRes.ok) setProviders((await pRes.json()).providers || []);
+      if (pRes.ok) {
+        const list = (await pRes.json()).providers;
+        if (Array.isArray(list) && list.length > 0) setProviders(list);
+        setBackendOffline(false);
+      } else {
+        setBackendOffline(true);
+      }
       if (aRes.ok) setMetrics((await aRes.json()).metrics || []);
-    } catch {}
+    } catch {
+      setBackendOffline(true);
+    }
   };
 
   useEffect(() => {
@@ -132,20 +153,32 @@ export function SocialConnectHub() {
   const featured = providers.slice(0, 10);
 
   return (
-    <div className="space-y-4 rounded-xl border border-border bg-card p-4">
+    <div id="connected-accounts" className="space-y-4 rounded-2xl border border-border/60 bg-card/70 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold flex items-center gap-2">
-            <Link2 className="size-4 text-amber-400" /> ArtemisStudio Multi-Platform Connections, Publishing & Analytics
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <Link2 className="size-4 text-amber-400" /> Connected Social Accounts
           </h2>
           <p className="text-xs text-muted-foreground">
-            {providers.length} ArtemisStudio social providers • Twitch, Instagram, Facebook, YouTube, TikTok, Threads, X
+            Connect YouTube, Instagram, Twitch, and more to publish directly from Artemis Studio.
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={loadAll}>
-          <RefreshCw className="mr-1.5 size-3.5" /> Refresh Live Analytics
+          <RefreshCw className="mr-1.5 size-3.5" /> Refresh
         </Button>
       </div>
+
+      {backendOffline && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+          <span className="flex items-center gap-1.5">
+            <AlertCircle className="size-4 shrink-0 text-amber-400" />
+            Local studio backend is offline. Start <code className="rounded bg-black/30 px-1">npm run server</code> and paste your tunnel URL in Settings to connect accounts.
+          </span>
+          <Link href="/settings" className="font-semibold text-amber-300 underline underline-offset-2">
+            Open Settings
+          </Link>
+        </div>
+      )}
 
       {/* Live Cross-Platform Analytics */}
       {metrics.length > 0 && (

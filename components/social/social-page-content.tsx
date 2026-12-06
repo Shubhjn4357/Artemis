@@ -127,6 +127,7 @@ export function SocialPageContent() {
       }
     >
       <div className="flex flex-col gap-6">
+        <SocialConnectHub />
 
       {/* Control bar: Views & Platform filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
@@ -205,8 +206,6 @@ export function SocialPageContent() {
         onOpenChange={setAutomationOpen}
         onSettingsUpdated={loadPosts}
       />
-
-      <SocialConnectHub />
       </div>
     </StudioPageFrame>
   );
