@@ -216,9 +216,14 @@ export function SocialConnectHub() {
                     <Unplug className="mr-1.5 size-3.5" /> Disconnect
                   </Button>
                 ) : (
-                  <Button size="sm" variant="secondary" className="h-8 w-full text-xs" onClick={() => connectOAuth(p)}>
-                    Connect {p.name.split(" ")[0]}
-                  </Button>
+                  <>
+                    <Button size="sm" variant="secondary" className="h-8 flex-1 text-xs" onClick={() => connectOAuth(p)}>
+                      Connect {p.name.split(" ")[0]}
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" title="Connect with Access Token" onClick={() => setSetupTarget(p)}>
+                      Token
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
