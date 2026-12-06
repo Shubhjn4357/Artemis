@@ -31,6 +31,7 @@ async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ pa
         method,
         headers,
         body,
+        redirect: "manual",
         // @ts-expect-error Node fetch duplex support for streaming requests
         duplex: isBodyAllowed ? "half" : undefined,
         cache: "no-store",
