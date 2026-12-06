@@ -81,6 +81,8 @@ interface AutoDmLog {
 export function InstagramAutoDmStudio() {
   const [connected, setConnected] = useState(false);
   const [insightsError, setInsightsError] = useState<string | null>(null);
+  const [tokenInput, setTokenInput] = useState("");
+  const [connectingToken, setConnectingToken] = useState(false);
   const [account, setAccount] = useState<{ username: string; followers: number; mediaCount: number } | null>(null);
   const [media, setMedia] = useState<IgMedia[]>([]);
   const [rules, setRules] = useState<AutoDmRule[]>([]);
@@ -203,6 +205,28 @@ export function InstagramAutoDmStudio() {
     await loadAll();
   };
 
+  const handleConnectToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tokenInput.trim()) return;
+    setConnectingToken(true);
+    try {
+      const r = await fetch("/api/social-hub/connections/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider: "instagram-standalone", access_token: tokenInput.trim() }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || "Failed to connect token");
+      toast.success(`Connected @${d.account?.username || "Instagram"}`);
+      setTokenInput("");
+      await loadAll();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Invalid token");
+    } finally {
+      setConnectingToken(false);
+    }
+  };
+
   const totalViews = media.reduce((sum, m) => sum + (m.insights?.views || 0), 0);
   const totalReach = media.reduce((sum, m) => sum + (m.insights?.reach || 0), 0);
   const totalInteractions = media.reduce((sum, m) => sum + (m.insights?.total_interactions || 0), 0);
@@ -271,12 +295,26 @@ export function InstagramAutoDmStudio() {
           {!connected ? (
             <HumanEmptyState
               icon={<Link2 className="size-5" />}
-              title="Connect Instagram first"
-              hint={insightsError || "Connect your Instagram Business or Creator account on the Social page to load your uploaded videos and insights."}
+              title="Instagram account asset not linked to token"
+              hint={insightsError || "Your current token has no Instagram account assigned. Click 'Generate token' next to your account in Meta Dashboard → Instagram → API setup with Unified login, and paste it below."}
               action={
-                <Link href="/social">
-                  <Button size="sm">Connect Instagram</Button>
-                </Link>
+                <div className="flex w-full max-w-md flex-col gap-2">
+                  <form onSubmit={handleConnectToken} className="flex gap-2">
+                    <Input
+                      type="password"
+                      value={tokenInput}
+                      onChange={(e) => setTokenInput(e.target.value)}
+                      placeholder="Paste Meta Generated Access Token..."
+                      className="h-9 text-xs"
+                    />
+                    <Button type="submit" size="sm" disabled={connectingToken}>
+                      {connectingToken ? "Connecting..." : "Connect"}
+                    </Button>
+                  </form>
+                  <Link href="/social" className="text-xs text-muted-foreground underline underline-offset-2">
+                    Or reconnect via OAuth on Social page
+                  </Link>
+                </div>
               }
             />
           ) : media.length === 0 ? (
