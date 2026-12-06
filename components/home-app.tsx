@@ -11,7 +11,7 @@ import { UpgradeDialog, getUpgradeState } from "@/components/billing/upgrade-pro
 import { FeatureTourHost } from "@/components/feature-tour";
 import { WorkflowPicker } from "@/components/workflow-picker";
 import { VideoDownloadStatus } from "@/components/app/video-download-status";
-import { Youtube } from "@/components/icons";
+import { LivePreviewCard, StudioPageFrame } from "@/components/app/studio-primitives";
 import { ReadyClipsVault } from "@/components/sniper/ready-clips-vault";
 import { StudioUploadDialog } from "@/components/sniper/studio-upload-dialog";
 import { useSniperState } from "@/components/sniper/use-sniper-state";
@@ -87,74 +87,146 @@ export default function HomeApp() {
 
   const settingsSummary = `${state.reelCount} Reels · ${state.clipLength} · ${state.outputFormat}`;
 
+  const previewAspect = state.outputFormat === "original" ? "16:9" : "9:16";
+
+  const uploadedPreviewUrl = React.useMemo(
+    () => (state.file ? URL.createObjectURL(state.file) : null),
+    [state.file]
+  );
+
+  React.useEffect(() => {
+    return () => {
+      if (uploadedPreviewUrl) URL.revokeObjectURL(uploadedPreviewUrl);
+    };
+  }, [uploadedPreviewUrl]);
+
   return (
     <AppShell>
-      <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-8 sm:px-8 md:pt-12 space-y-8">
+      <StudioPageFrame
+        title="Create Clips"
+        subtitle="Paste a link or drop a video to generate ready-to-post shorts."
+        maxWidth="6xl"
+        actions={
+          <div className="flex items-center gap-2">
+            <Link href="/sniper">
+              <Badge
+                variant="outline"
+                className="cursor-pointer border-border/70 bg-muted/40 px-2.5 py-1 text-xs font-medium hover:bg-accent"
+              >
+                <Radio className="mr-1.5 size-3 text-red-500" />
+                Live Sniper ({sniper.targets.length})
+              </Badge>
+            </Link>
+            <Link href="/voice">
+              <Badge
+                variant="outline"
+                className="cursor-pointer border-border/70 bg-muted/40 px-2.5 py-1 text-xs font-medium hover:bg-accent"
+              >
+                <Sparkles className="mr-1.5 size-3 text-brand" />
+                Voice Studio
+              </Badge>
+            </Link>
+          </div>
+        }
+      >
         {state.billingSummary?.cancel_at && state.billingSummary.subscription_provider === "stripe" && (
           <SubscriptionCancelBanner
             cancelAt={state.billingSummary.cancel_at}
             onRestarted={() => state.updateBillingSummary({ cancel_at: null })}
-            className="mb-6"
+            className="mb-4"
           />
         )}
-        {upgradeState?.needsPayment && <PaymentFailedBanner className="mb-6" />}
+        {upgradeState?.needsPayment && <PaymentFailedBanner className="mb-4" />}
+        {upgradeState && <PlanStatusNudge state={upgradeState} onUpgrade={state.openUpgrade} />}
+        <VideoDownloadStatus />
 
-        {/* Hero Section with Quick Status Badges */}
-        <div className="mx-auto max-w-3xl text-center space-y-3.5">
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Link href="/sniper">
-              <Badge
-                variant="outline"
-                className="cursor-pointer border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 text-xs py-0.5 px-2.5 transition-colors"
-              >
-                <Radio className="size-3 mr-1 animate-pulse" />
-                Stream Sniper ({sniper.targets.length} targets)
-              </Badge>
-            </Link>
-            <Badge variant="outline" className="border-indigo-500/30 bg-indigo-500/10 text-indigo-400 text-xs py-0.5 px-2.5">
-              <Activity className="size-3 mr-1" />
-              1080x1920 Reframer
-            </Badge>
-            <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs py-0.5 px-2.5">
-              <Youtube className="size-3 mr-1" />
-              @unoptimiseai
-            </Badge>
+        {state.workflowsEnabled && (
+          <div className="mb-5">
+            <WorkflowPicker
+              value={state.activeWorkflow}
+              onChange={state.setWorkflow}
+              disabled={state.isLoading}
+              available={state.offeredWorkflows}
+              labelId="workflow-picker"
+            />
           </div>
+        )}
 
-          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl md:text-5xl">
-            Welcome back,{" "}
-            <span className="text-gradient bg-clip-text text-transparent bg-gradient-to-r from-brand to-amber-500">
-              {state.session?.user?.name?.split(" ")[0] || "Creator"}
-            </span>
-          </h1>
-          <p className="text-sm text-muted-foreground">{state.t(`subtitleByWorkflow.${state.activeWorkflow}`)}</p>
-          {upgradeState && <PlanStatusNudge state={upgradeState} onUpgrade={state.openUpgrade} />}
-          <VideoDownloadStatus />
-          {state.workflowsEnabled && (
-            <div className="pt-1">
-              <WorkflowPicker
-                value={state.activeWorkflow}
-                onChange={state.setWorkflow}
-                disabled={state.isLoading}
-                available={state.offeredWorkflows}
-                labelId="workflow-picker"
-              />
-            </div>
-          )}
+        {/* Responsive Split Stage: Composer on left, Live Output Preview on right */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_270px] lg:items-start">
+          <CardComposer
+            state={state}
+            sections={sections}
+            settingsSummary={settingsSummary}
+            youtubeThumbnailUrl={youtubeThumbnailUrl}
+            urlSource={urlSource}
+            canSubmit={canSubmit}
+          />
+
+          <div className="mx-auto w-full max-w-[270px] lg:sticky lg:top-6">
+            <LivePreviewCard
+              aspect={previewAspect}
+              label={`${state.outputFormat || "9:16"} · ${state.clipLength}`}
+              badge={
+                <span className="rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium text-emerald-300 backdrop-blur-sm">
+                  {state.addSubtitles ? state.captionTemplate : "No captions"}
+                </span>
+              }
+              media={
+                uploadedPreviewUrl ? (
+                  <video
+                    src={uploadedPreviewUrl}
+                    muted
+                    loop
+                    autoPlay
+                    playsInline
+                    className="h-full w-full object-cover"
+                  />
+                ) : youtubeThumbnailUrl ? (
+                  <img
+                    src={youtubeThumbnailUrl}
+                    alt="Source preview"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-zinc-900 to-zinc-950 p-4 text-center">
+                    <Activity className="mb-2 size-6 text-zinc-500" />
+                    <p className="text-xs font-medium text-zinc-300">Live Frame Preview</p>
+                    <p className="mt-1 text-[11px] text-zinc-500">
+                      Paste a link or upload a video to preview
+                    </p>
+                  </div>
+                )
+              }
+              footer={
+                state.addSubtitles ? (
+                  <div className="text-center">
+                    <p
+                      className="truncate font-bold tracking-tight"
+                      style={{
+                        fontFamily: state.fontFamily || "inherit",
+                        color: state.fontColor || "#ffffff",
+                        fontSize: `${Math.min(Math.max((state.fontSize ?? 24) * 0.45, 12), 18)}px`,
+                      }}
+                    >
+                      THIS IS YOUR LIVE CAPTION
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {state.reelCount} clips · {state.fontFamily}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-center text-[11px] text-muted-foreground">
+                    {state.reelCount} clips · Clean video (no captions)
+                  </p>
+                )
+              }
+            />
+          </div>
         </div>
 
-        {/* Classic Card Composer with Collapsible Options Panel */}
-        <CardComposer
-          state={state}
-          sections={sections}
-          settingsSummary={settingsSummary}
-          youtubeThumbnailUrl={youtubeThumbnailUrl}
-          urlSource={urlSource}
-          canSubmit={canSubmit}
-        />
-
-        {/* Integrated Production Vault & Zero-Quota YouTube Studio Upload */}
-        <div className="mx-auto max-w-4xl pt-2">
+        {/* Ready Clips Vault */}
+        <div className="mt-8">
           <ReadyClipsVault
             clips={sniper.readyClips}
             onOpenUploadDialog={(clip) => {
@@ -167,11 +239,10 @@ export default function HomeApp() {
         </div>
 
         {/* Recent Generations */}
-        <div className="mx-auto max-w-4xl">
+        <div className="mt-6">
           <RecentGenerations recent={state.recent} onDeleted={state.handleDeleteRecent} />
         </div>
 
-        {/* Studio Upload Assistant Dialog */}
         <StudioUploadDialog
           open={sniper.isUploadDialogOpen}
           onOpenChange={sniper.setIsUploadDialogOpen}
@@ -188,7 +259,7 @@ export default function HomeApp() {
           billing={state.billingSummary}
           source="home"
         />
-      </main>
+      </StudioPageFrame>
     </AppShell>
   );
 }

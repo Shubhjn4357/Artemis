@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar as CalendarIcon, Clock, Filter, List, Plus, Sparkles, Zap } from "lucide-react";
+import Link from "next/link";
+import { Calendar as CalendarIcon, Clock, List, Plus, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,12 +14,12 @@ import {
   publishPostNow,
   updateScheduledPost,
 } from "@/lib/api-social";
+import { StudioPageFrame } from "@/components/app/studio-primitives";
 import { CalendarView } from "./calendar-view";
 import { PostCard } from "./post-card";
 import { MetadataDialog } from "./metadata-dialog";
 import { AutomationDialog } from "./automation-drawer";
 import { SocialConnectHub } from "./social-connect-hub";
-import { SocialHandlesPanel } from "./social-handles-panel";
 
 export function SocialPageContent() {
   const [posts, setPosts] = useState<ScheduledPostItem[]>([]);
@@ -94,26 +95,24 @@ export function SocialPageContent() {
   });
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      {/* Top Banner / Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-bold text-2xl tracking-tight text-foreground">Social Automation & Scheduler</h1>
-          <p className="text-sm text-muted-foreground">
-            Schedule viral shorts, optimize multi-platform metadata, and automate publishing queues.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
+    <StudioPageFrame
+      title="Social & Publishing"
+      subtitle="Connect accounts, schedule posts, and track automatic uploads."
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/schedule">
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+              <Clock className="size-3.5" /> Auto-Retry Queue
+            </Button>
+          </Link>
           <Button
             variant="outline"
             size="sm"
             onClick={() => setAutomationOpen(true)}
-            className="gap-1.5 text-xs text-amber-500 border-amber-500/30 hover:bg-amber-500/10"
+            className="gap-1.5 text-xs"
           >
-            <Zap className="size-3.5" /> Automation Rules
+            <Zap className="size-3.5" /> Rules
           </Button>
-
           <Button
             size="sm"
             onClick={() => {
@@ -125,10 +124,9 @@ export function SocialPageContent() {
             <Plus className="size-3.5" /> Schedule Post
           </Button>
         </div>
-      </div>
-
-      {/* Connected Social Accounts & Per-Platform Customization */}
-      <SocialHandlesPanel />
+      }
+    >
+      <div className="flex flex-col gap-6">
 
       {/* Control bar: Views & Platform filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
@@ -209,6 +207,7 @@ export function SocialPageContent() {
       />
 
       <SocialConnectHub />
-    </div>
+      </div>
+    </StudioPageFrame>
   );
 }

@@ -135,29 +135,29 @@ export default function SettingsPage() {
           <BrandingSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
         </SettingsCard>
 
-        {/* Section 2: Upload Destination Pipeline */}
+        {/* Section 2: Upload Destination */}
         <SettingsCard
           icon={<Share2 className="size-4 text-sky-400" />}
-          title="Upload Destination Pipeline"
-          description="Choose whether the background sniper pipeline publishes directly via YouTube API or stages to Google Drive."
+          title="Save & Upload Destination"
+          description="Choose whether finished clips save to Google Drive or upload straight to YouTube."
         >
           <UploadPipelineSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
         </SettingsCard>
 
-        {/* Section 3: AI Engines & Models */}
+        {/* Section 3: AI & Keys */}
         <SettingsCard
           icon={<Bot className="size-4 text-purple-500" />}
-          title="AI Engines & Models"
-          description="Manage Antigravity AI runtime, Gemini multimodal reasoning keys, and smart keyframe detection."
+          title="AI Model & Keys"
+          description="Pick your Gemini model, add your API key, and manage YouTube cookies."
         >
           <AISettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
         </SettingsCard>
 
-        {/* Section 4: Custom Start & End Frames (Intro & Outro) */}
+        {/* Section 4: Intro & Outro Clips */}
         <SettingsCard
           icon={<Clapperboard className="size-4 text-amber-500" />}
-          title="Custom Intro & Outro Stingers"
-          description="Attach branded video bumpers or end-screen call-to-actions to every generated short."
+          title="Intro & Outro Clips"
+          description="Add a short opening or closing clip to every video you create."
         >
           <IntroOutroSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
         </SettingsCard>

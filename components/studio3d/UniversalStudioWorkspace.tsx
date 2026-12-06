@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Play, Pause, Sparkles, Wand2, Download, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, CheckCircle2, Play, Pause, Sparkles, Wand2, Download, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { toast } from "sonner";
 import { downloadGLTFScene, GeometryType, StudioEngine, Vec3 } from "@/lib/studio3d/engine";
 import { useEditorState } from "@/lib/studio3d/hooks/useEditorStore";
@@ -175,18 +176,26 @@ export function UniversalStudioWorkspace() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-1rem)] w-full flex-col overflow-hidden bg-[#0e0f14] text-zinc-100">
-      {/* Top UAVS-001 Agentic Director Bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#14161f] px-3 py-2">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#0e0f14] text-zinc-100">
+      {/* Top Studio Director Bar */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#14161f]/95 px-3 py-2 backdrop-blur">
+        <Link
+          href="/"
+          className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 px-2.5 text-xs font-medium text-zinc-300 hover:bg-white/10 hover:text-white"
+          title="Back to Studio"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Studio</span>
+        </Link>
         <div className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-sky-400">
           <Sparkles className="h-4 w-4" />
-          UNIVERSAL 3D STUDIO
+          <span className="hidden sm:inline">3D STUDIO</span>
         </div>
         <input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Describe any video story, style, or world..."
-          className="min-w-[260px] flex-1 rounded-lg border border-white/10 bg-[#0b0c11] px-3 py-1.5 text-xs text-white outline-none focus:border-sky-400"
+          placeholder="Describe a 3D scene or video story..."
+          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b0c11] px-3 py-1.5 text-xs text-white outline-none focus:border-sky-400 sm:min-w-[220px]"
         />
         <select
           value={selectedEngine}

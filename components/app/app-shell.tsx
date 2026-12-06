@@ -1,24 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import {
   Calendar,
-  ChartColumn,
+  Clapperboard,
   Film,
-  Mic,
   Search,
   Settings,
   Shield,
   SlidersHorizontal,
   Sparkles,
-  Bot,
-  Radio,
-  Wand2,
-  Clapperboard,
 } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { useSocialAccess } from "@/hooks/use-social-access";
@@ -41,16 +35,12 @@ type NavConfig = {
 };
 
 const NAV: NavConfig[] = [
-  { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" },
-  { href: "/ai-creator", labelKey: "creator", icon: Wand2, match: (p) => p.startsWith("/ai-creator") },
+  { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" || p.startsWith("/ai-creator") },
   { href: "/animation-studio", labelKey: "animation", icon: Clapperboard, match: (p) => p.startsWith("/animation-studio") },
-  { href: "/sniper", labelKey: "sniper", icon: Radio, match: (p) => p.startsWith("/sniper") },
-  { href: "/voice", labelKey: "voice", icon: Mic, match: (p) => p.startsWith("/voice") },
-  { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || p.startsWith("/tasks") },
-  { href: "/schedule", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/schedule") || p.startsWith("/social") },
-  { href: "/analytics", labelKey: "analytics", icon: ChartColumn, match: (p) => p.startsWith("/analytics"), social: true },
-  { href: "/settings/api-keys", labelKey: "agents", icon: Bot, match: (p) => p.startsWith("/settings/api-keys"), mobile: false },
-  { href: "/settings", labelKey: "settings", icon: Settings, match: (p) => p === "/settings" },
+  { href: "/editor", labelKey: "editor", icon: SlidersHorizontal, match: (p) => p.startsWith("/editor") || /^\/tasks\/[^/]+\/edit/.test(p) },
+  { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || (p.startsWith("/tasks") && !p.endsWith("/edit")) },
+  { href: "/social", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/social") || p.startsWith("/schedule") },
+  { href: "/settings", labelKey: "settings", icon: Settings, match: (p) => p.startsWith("/settings") },
 ];
 
 /**
@@ -64,7 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const immersive = /^\/tasks\/[^/]+\/edit/.test(pathname);
+  const immersive = /^\/(tasks\/[^/]+\/edit|editor\/[^/]+|animation-studio)/.test(pathname);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -98,12 +88,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const items: NavItemDef[] = NAV
     .filter((item) => !item.social || socialAccess === true)
     .map((item) => {
-      let label = item.labelKey === "animation" ? "Animation Studio" : t(`nav.${item.labelKey}`);
-      if (item.labelKey === "creator") label = "AI Creator";
-      else if (item.labelKey === "sniper") label = "Stream Sniper";
-      else if (item.labelKey === "voice") label = "Voice Studio";
-      else if (item.labelKey === "create") label = "Create";
-      else if (item.labelKey === "social") label = "Schedule & Social";
+      const labelMap: Record<string, string> = {
+        create: "Create",
+        animation: "Studio 3D",
+        editor: "Editor",
+        library: "Library",
+        social: "Social",
+        settings: "Settings",
+      };
+      const label = labelMap[item.labelKey] || t(`nav.${item.labelKey}`);
       return {
         href: item.href,
         label,
@@ -166,18 +159,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           {mobileNav.map((item) => {
             const active = item.match(pathname);
+            const mobileLabels: Record<string, string> = {
+              create: "Create",
+              animation: "3D",
+              editor: "Editor",
+              library: "Library",
+              social: "Social",
+              settings: "Settings",
+            };
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+                  "flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
                   active ? "text-foreground font-semibold" : "text-muted-foreground"
                 )}
               >
                 <item.icon className={cn("size-5", active && "text-brand")} />
-                {t(`nav.${item.labelKey}`)}
+                {mobileLabels[item.labelKey] || t(`nav.${item.labelKey}`)}
               </Link>
             );
           })}

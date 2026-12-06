@@ -15,6 +15,8 @@ import {
   Plus,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AppShell } from "@/components/app/app-shell";
+import { StudioPageFrame } from "@/components/app/studio-primitives";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -146,25 +148,25 @@ export default function SchedulePage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Schedule & Tasks</h1>
-          <p className="text-sm text-muted-foreground">
-            Automatic background tasks. If a task fails, it waits a bit and tries again automatically.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={loadData}>
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Refresh
-          </Button>
-          <Button size="sm" onClick={handleRunDueNow} disabled={runningCron}>
-            <Play className="mr-2 h-4 w-4" />
-            {runningCron ? "Running..." : "Run Waiting Tasks"}
-          </Button>
-        </div>
-      </div>
+    <AppShell>
+      <StudioPageFrame
+        title="Schedule & Auto-Retry Queue"
+        subtitle="Background tasks run every 5 minutes. Failed tasks wait and retry automatically."
+        maxWidth="5xl"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={loadData}>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Refresh
+            </Button>
+            <Button size="sm" onClick={handleRunDueNow} disabled={runningCron}>
+              <Play className="mr-2 h-4 w-4" />
+              {runningCron ? "Running..." : "Run Waiting Tasks"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-6">
 
       {/* System Connection Status */}
       <div className="grid gap-3 sm:grid-cols-3">
@@ -347,6 +349,8 @@ export default function SchedulePage() {
           )}
         </CardContent>
       </Card>
-    </div>
+        </div>
+      </StudioPageFrame>
+    </AppShell>
   );
 }
