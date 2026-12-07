@@ -37,6 +37,7 @@ from src.web_studio.routes_auth import auth_router
 from src.web_studio.routes_chatcut import chatcut_router
 from src.web_studio.routes_clips import clips_router
 from src.web_studio.routes_director import director_router
+from src.web_studio.routes_pro_editor import pro_editor_router
 from src.web_studio.routes_drive import drive_router
 from src.web_studio.routes_exports import exports_router
 from src.web_studio.routes_library import library_router
@@ -109,6 +110,7 @@ app.include_router(models_router)
 app.include_router(drive_router)
 app.include_router(gpu_router)
 app.include_router(director_router)
+app.include_router(pro_editor_router)
 
 @app.get("/")
 async def index_page():
