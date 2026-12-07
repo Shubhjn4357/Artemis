@@ -152,14 +152,24 @@ class ProRenderRequest(BaseModel):
 
 def build_ffmpeg_color_filter(grade: ColorGradeSpec) -> str:
     """Builds a DaVinci Resolve-mapped FFmpeg video filtergraph string."""
+    temp_shift = max(-0.35, min(0.35, grade.temperature / 100.0))
+    tint_shift = max(-0.35, min(0.35, grade.tint / 100.0))
+
+    rs = max(-1.0, min(1.0, grade.lift.r + temp_shift * 0.35))
+    gs = max(-1.0, min(1.0, grade.lift.g - tint_shift * 0.25))
+    bs = max(-1.0, min(1.0, grade.lift.b - temp_shift * 0.35))
+
+    rm = max(-1.0, min(1.0, grade.gamma.r + temp_shift * 0.45))
+    gm = max(-1.0, min(1.0, grade.gamma.g - tint_shift * 0.35))
+    bm = max(-1.0, min(1.0, grade.gamma.b - temp_shift * 0.45))
+
+    rh = max(-1.0, min(1.0, grade.gain.r + temp_shift * 0.35))
+    gh = max(-1.0, min(1.0, grade.gain.g - tint_shift * 0.25))
+    bh = max(-1.0, min(1.0, grade.gain.b - temp_shift * 0.35))
+
     filters: List[str] = [
         f"eq=brightness={grade.exposure:.3f}:contrast={grade.contrast:.3f}:saturation={grade.saturation:.3f}",
-        (
-            f"colorbalance="
-            f"rs={grade.lift.r:.3f}:gs={grade.lift.g:.3f}:bs={grade.lift.b:.3f}:"
-            f"rm={grade.gamma.r:.3f}:gm={grade.gamma.g:.3f}:bm={grade.gamma.b:.3f}:"
-            f"rh={grade.gain.r:.3f}:gh={grade.gain.g:.3f}:bh={grade.gain.b:.3f}"
-        ),
+        f"colorbalance=rs={rs:.3f}:gs={gs:.3f}:bs={bs:.3f}:rm={rm:.3f}:gm={gm:.3f}:bm={bm:.3f}:rh={rh:.3f}:gh={gh:.3f}:bh={bh:.3f}",
     ]
     if grade.blur > 0.1:
         filters.append(f"gblur=sigma={min(10.0, grade.blur):.2f}")
@@ -170,6 +180,30 @@ def build_ffmpeg_color_filter(grade: ColorGradeSpec) -> str:
         angle = 3.14159 / max(2.2, 6.0 - grade.vignette * 3.5)
         filters.append(f"vignette=angle={angle:.3f}")
     return ",".join(filters)
+
+
+def build_ffmpeg_full_filter(req: ProRenderRequest) -> str:
+    """Combines aspect crop/scale, speed, color grading, and optional text overlay."""
+    parts: List[str] = []
+    if req.aspect_ratio == "9:16":
+        parts.append("scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280")
+    elif req.aspect_ratio == "1:1":
+        parts.append("scale=720:720:force_original_aspect_ratio=increase,crop=720:720")
+    elif req.aspect_ratio == "16:9":
+        parts.append("scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720")
+
+    if abs(req.speed - 1.0) > 0.02:
+        pts_factor = 1.0 / max(0.25, min(4.0, req.speed))
+        parts.append(f"setpts={pts_factor:.3f}*PTS")
+
+    parts.append(build_ffmpeg_color_filter(req.color_grade))
+
+    if req.overlay_text.strip():
+        safe_text = req.overlay_text.strip().replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+        parts.append(
+            f"drawtext=text='{safe_text}':fontcolor=white:fontsize=32:box=1:boxcolor=black@0.65:boxborderw=10:x=(w-text_w)/2:y=h*0.82"
+        )
+    return ",".join(parts)
 
 
 @pro_editor_router.get("/presets")
@@ -231,7 +265,7 @@ async def run_automated_viral_pipeline(req: AutoViralRequest):
 @pro_editor_router.post("/render")
 async def render_pro_editor(req: ProRenderRequest):
     """Builds and executes the FFmpeg color-graded & keyframed render on Python backend."""
-    vf_chain = build_ffmpeg_color_filter(req.color_grade)
+    vf_chain = build_ffmpeg_full_filter(req)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     render_id = uuid.uuid4().hex[:8]
     out_file = OUTPUT_DIR / f"pro_render_{render_id}.mp4"
