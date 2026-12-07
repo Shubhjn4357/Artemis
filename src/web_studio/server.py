@@ -30,10 +30,8 @@ from src.web_studio.projects_manager import (
 from src.web_studio.queue_manager import task_queue
 from src.web_studio.routes_assets import assets_router
 from src.web_studio.routes_animation import animation_router
-from src.web_studio.routes_blocktoon import blocktoon_router
 from src.web_studio.routes_social_hub import social_hub_router
 from src.web_studio.routes_universal_studio import universal_studio_router
-from src.web_studio.routes_forma import router as forma_router
 from src.web_studio.routes_agentic import agentic_router
 from src.web_studio.routes_auth import auth_router
 from src.web_studio.routes_chatcut import chatcut_router
@@ -105,12 +103,10 @@ app.include_router(chatcut_router)
 app.include_router(sniper_router)
 app.include_router(library_router)
 app.include_router(animation_router)
-app.include_router(blocktoon_router)
 app.include_router(social_hub_router)
 app.include_router(universal_studio_router)
 app.include_router(models_router)
 app.include_router(drive_router)
-app.include_router(forma_router)
 app.include_router(gpu_router)
 app.include_router(director_router)
 
