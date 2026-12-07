@@ -4,7 +4,15 @@ Mounts the FastAPI Artemis Studio backend on port 7860 with a minimal Gradio sta
 """
 import os
 import sys
+from pathlib import Path
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+if Path("/data").is_dir():
+    os.environ.setdefault("HF_HOME", "/data/hf_cache")
+    os.environ.setdefault("TORCH_HOME", "/data/torch_cache")
+    os.environ.setdefault("WORKSPACE_DIR", "/data/workspace")
+    os.environ.setdefault("OUTPUT_DIR", "/data/output")
 
 import gradio as gr
 import uvicorn

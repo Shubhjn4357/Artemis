@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/
 import { Slider } from "@/components/ui/slider";
 import { AISettings, type AIPreferences } from "@/components/settings/ai-settings";
 import { BackendConnectionSettings } from "@/components/settings/backend-connection-settings";
+import { CloudGpuModelsSettings } from "@/components/settings/cloud-gpu-models";
 import { BrandingSettings, type BrandingPreferences } from "@/components/settings/branding-settings";
 import { IntroOutroSettings, type IntroOutroPreferences } from "@/components/settings/intro-outro-settings";
 import {
@@ -151,6 +152,15 @@ export default function SettingsPage() {
           description="Pick your Gemini model, add your API key, and manage YouTube cookies."
         >
           <AISettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
+        </SettingsCard>
+
+        {/* Section 3B: Cloud GPU & Runtime Models */}
+        <SettingsCard
+          icon={<Sparkles className="size-4 text-emerald-500" />}
+          title="Cloud GPU & Local Models (/data Bucket)"
+          description="Download open video-editing & video-generation models at runtime to your Hugging Face storage bucket."
+        >
+          <CloudGpuModelsSettings />
         </SettingsCard>
 
         {/* Section 4: Intro & Outro Clips */}

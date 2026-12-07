@@ -23,9 +23,10 @@ if str(_ROOT) not in sys.path:
 import psutil
 from src.config import WORKSPACE_DIR
 
-# Win32 API handles for EmptyWorkingSet
-_KERNEL32 = getattr(ctypes.windll, "kernel32", None)
-_PSAPI = getattr(ctypes.windll, "psapi", None)
+# Win32 API handles for EmptyWorkingSet (None on Linux/macOS)
+_WINDLL = getattr(ctypes, "windll", None)
+_KERNEL32 = getattr(_WINDLL, "kernel32", None) if _WINDLL else None
+_PSAPI = getattr(_WINDLL, "psapi", None) if _WINDLL else None
 
 if _KERNEL32 and _PSAPI:
     _KERNEL32.GetCurrentProcess.restype = wintypes.HANDLE

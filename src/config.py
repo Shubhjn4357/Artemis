@@ -11,10 +11,15 @@ from pathlib import Path
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-WORKSPACE_DIR = BASE_DIR / "workspace"
+_HF_BUCKET = Path("/data") if Path("/data").is_dir() else None
+if _HF_BUCKET is not None:
+    os.environ.setdefault("HF_HOME", str(_HF_BUCKET / "hf_cache"))
+    os.environ.setdefault("TORCH_HOME", str(_HF_BUCKET / "torch_cache"))
+
+WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", str(_HF_BUCKET / "workspace" if _HF_BUCKET else BASE_DIR / "workspace")))
 RAW_DIR = WORKSPACE_DIR / "raw"
 BROLL_CACHE_DIR = WORKSPACE_DIR / "broll_cache"
-OUTPUT_DIR = BASE_DIR / "output"
+OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", str(_HF_BUCKET / "output" if _HF_BUCKET else BASE_DIR / "output")))
 TEMPLATES_DIR = BASE_DIR / "templates"
 TEMPLATE_CONFIG_FILE = TEMPLATES_DIR / "subtitle_templates.json"
 ASSETS_DIR = BASE_DIR / "assets"

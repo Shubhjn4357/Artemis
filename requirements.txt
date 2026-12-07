@@ -33,3 +33,12 @@ yt-dlp>=2024.08.0
 
 # Testing
 pytest>=8.0.0
+
+# ZeroGPU & Runtime Model Inference (Linux / Hugging Face Spaces)
+spaces; sys_platform == 'linux'
+huggingface_hub>=0.26.0
+transformers>=4.46.0
+accelerate>=1.0.0
+diffusers>=0.32.0
+safetensors>=0.4.5
+torch>=2.4.0; sys_platform == 'linux'

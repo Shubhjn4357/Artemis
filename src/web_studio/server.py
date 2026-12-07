@@ -43,6 +43,7 @@ from src.web_studio.routes_media import media_router
 from src.web_studio.routes_models import models_router
 from src.web_studio.routes_memes import memes_router
 from src.web_studio.routes_queue import queue_router
+from src.web_studio.routes_gpu import gpu_router
 from src.web_studio.routes_share import share_router
 from src.web_studio.routes_sniper import sniper_router
 from src.web_studio.routes_social import social_router
@@ -104,6 +105,7 @@ app.include_router(universal_studio_router)
 app.include_router(models_router)
 app.include_router(drive_router)
 app.include_router(forma_router)
+app.include_router(gpu_router)
 
 @app.get("/")
 async def index_page():
