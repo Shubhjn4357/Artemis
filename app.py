@@ -3,6 +3,8 @@ Hugging Face Spaces (Gradio SDK) entrypoint.
 Mounts the FastAPI Artemis Studio backend on port 7860 with a minimal Gradio status landing page.
 """
 import os
+import socket
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,6 +15,11 @@ if Path("/data").is_dir():
     os.environ.setdefault("TORCH_HOME", "/data/torch_cache")
     os.environ.setdefault("WORKSPACE_DIR", "/data/workspace")
     os.environ.setdefault("OUTPUT_DIR", "/data/output")
+
+try:
+    import spaces  # noqa: F401 - ZeroGPU requires early import
+except ImportError:
+    pass
 
 import gradio as gr
 import uvicorn
@@ -26,5 +33,13 @@ mounted_app = gr.mount_gradio_app(app, status_ui, path="/hf-ui")
 if __name__ == "__main__":
     raw_port = os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or "7860"
     port = int(raw_port)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            print(f"[Artemis HF] WARNING: Port {port} is already in use before uvicorn start!")
+            subprocess.run(
+                ["sh", "-c", "ps aux; ss -tulpn 2>/dev/null || netstat -tulpn 2>/dev/null || cat /proc/net/tcp"],
+                check=False,
+            )
+            port = 7861
     print(f"[Artemis HF] Starting uvicorn on 0.0.0.0:{port} (GRADIO_SERVER_PORT={os.environ.get('GRADIO_SERVER_PORT')}, PORT={os.environ.get('PORT')})")
     uvicorn.run(mounted_app, host="0.0.0.0", port=port)
