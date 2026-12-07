@@ -8,7 +8,7 @@ Derives high-CTR titles and visual top-banner hooks from:
 """
 
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 HINDI_HOOK_TEMPLATES = [
     "WAIT FOR THE END 😭",
