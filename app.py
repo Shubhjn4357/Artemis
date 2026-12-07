@@ -24,5 +24,7 @@ with gr.Blocks(title="Artemis Studio Backend") as status_ui:
 mounted_app = gr.mount_gradio_app(app, status_ui, path="/hf-ui")
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "7860"))
+    raw_port = os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or "7860"
+    port = int(raw_port)
+    print(f"[Artemis HF] Starting uvicorn on 0.0.0.0:{port} (GRADIO_SERVER_PORT={os.environ.get('GRADIO_SERVER_PORT')}, PORT={os.environ.get('PORT')})")
     uvicorn.run(mounted_app, host="0.0.0.0", port=port)
