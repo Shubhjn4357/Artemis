@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Nalanda 2.5D + Articulated 3D Blender-Style Stage</title>
+  <style>* { margin: 0; padding: 0; box-sizing: border-box; } body { background: #05070d; overflow: hidden; }</style>
+  <script src="/src/animation_studio/hybrid_renderer/three.min.js"></script>
+  <script src="/src/animation_studio/hybrid_renderer/anim_core.js"></script>
+  <script src="/src/animation_studio/hybrid_renderer/face_and_fx.js"></script>
+  <script src="/src/animation_studio/hybrid_renderer/char_rig.js"></script>
+  <script src="/src/animation_studio/hybrid_renderer/char_animator.js"></script>
+</head>
+<body>
+  <canvas id="gl" width="1280" height="720"></canvas>
+  <canvas id="ov" width="1280" height="720" style="display:none;"></canvas>
+<script>
+const gl = document.getElementById('gl');
+const ov = document.getElementById('ov');
+const ctx = ov.getContext('2d');
+const comp = document.createElement('canvas');
+const cctx = comp.getContext('2d');
+
+const renderer = new THREE.WebGLRenderer({ canvas: gl, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1280, 720, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1280 / 720, 0.1, 100);
+
+scene.add(new THREE.AmbientLight(0xffe8cc, 0.55));
+const keyLight = new THREE.DirectionalLight(0xffcf87, 1.05);
+keyLight.position.set(2.8, 5.2, 3.6);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+scene.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.55);
+rimLight.position.set(-3.2, 2.6, -2.5);
+scene.add(rimLight);
+
+// Ground shadow catcher
+const shadowPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(18, 12),
+  new THREE.ShadowMaterial({ opacity: 0.48 })
+);
+shadowPlane.rotation.x = -Math.PI / 2;
+shadowPlane.receiveShadow = true;
+scene.add(shadowPlane);
+
+// Build 2 Articulated 3D Characters using HybridChars
+const narratorRig = window.HybridChars.buildCharacterRig('narrator', {
+  palette: { skin: '#E6A97B', hoodie: '#7C2D12', pants: '#1E293B', hair: '#111827', shoes: '#451A03', blush: '#E58B73' },
+  height: 1.74, long_coat: true, glasses: false
+}, false);
+const historianRig = window.HybridChars.buildCharacterRig('historian', {
+  palette: { skin: '#EAC096', hoodie: '#B45309', pants: '#292524', hair: '#1F2937', shoes: '#451A03', blush: '#E58B73' },
+  height: 1.68, long_coat: true, glasses: true
+}, false);
+scene.add(narratorRig.root);
+scene.add(historianRig.root);
+
+const bgCache = {};
+function loadBG(url) {
+  if (bgCache[url]) return Promise.resolve(bgCache[url]);
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => { bgCache[url] = img; res(img); };
+    img.onerror = () => res(null);
+    img.src = url;
+  });
+}
+
+function setCamPath(preset, p, focusTarget) {
+  const ease = 1 - Math.pow(1 - p, 3);
+  const lx = focusTarget[0], ly = focusTarget[1], lz = focusTarget[2];
+  let cx = 0, cy = 1.35, cz = 3.9, tx = lx, ty = ly, tz = lz;
+  if (preset === 'low_crane') {
+    cx = -0.3 + 0.3 * ease; cy = 0.72 + 0.58 * ease; cz = 4.6 - 1.55 * ease;
+  } else if (preset === 'dolly_pan') {
+    cx = -1.25 + 1.45 * ease; cy = 1.32; cz = 3.55;
+  } else if (preset === 'over_shoulder') {
+    cx = -0.95; cy = 1.56; cz = 2.25; tx = lx + 0.35; ty = 1.35;
+  } else if (preset === 'map_swoop') {
+    cx = 0.6 * (1 - ease); cy = 2.55 - 1.05 * ease; cz = 4.5 - 1.45 * ease;
+  } else if (preset === 'kneel_track') {
+    cx = -0.4 + 0.55 * ease; cy = 0.85; cz = 2.95; ty = 0.95;
+  } else if (preset === 'slow_mo_dolly') {
+    cx = -0.5 + 0.7 * ease; cy = 1.28; cz = 3.85 - 0.65 * ease;
+  } else if (preset === 'crane_pullback') {
+    cx = 0; cy = 1.35 + 0.95 * ease; cz = 3.1 + 1.9 * ease;
+  } else { // speaker_closeup
+    cx = lx * 0.6; cy = 1.44; cz = 2.35 - 0.25 * ease; ty = 1.38;
+  }
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(tx, ty, tz);
+}
+
+function drawKineticCaptions(words, activeIdx, W, H, t) {
+  if (!words || !words.length) return;
+  const start = Math.max(0, Math.min(words.length - 5, activeIdx - 2));
+  const slice = words.slice(start, start + 5);
+  const y = H - 56;
+  ctx.save();
+  ctx.font = '800 32px Segoe UI, sans-serif';
+  ctx.textBaseline = 'middle';
+  const widths = slice.map(w => ctx.measureText(w + ' ').width);
+  let cx = W / 2 - widths.reduce((a, b) => a + b, 0) / 2;
+  slice.forEach((w, i) => {
+    const isAct = (start + i) === activeIdx;
+    const pop = isAct ? 1.14 : 0.96;
+    const dy = isAct ? -5 : 0;
+    ctx.save();
+    ctx.translate(cx + widths[i] / 2, y + dy);
+    ctx.scale(pop, pop);
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(5, 7, 13, 0.92)';
+    ctx.strokeText(w, 0, 0);
+    ctx.fillStyle = isAct ? '#FACC15' : '#F8FAFC';
+    ctx.fillText(w, 0, 0);
+    ctx.restore();
+    cx += widths[i];
+  });
+  ctx.restore();
+}
+
+window.renderNalandaBeat = async function(beat, t, p, W = 1280, H = 720) {
+  if (gl.width !== W || gl.height !== H || comp.width !== W || comp.height !== H) {
+    renderer.setSize(W, H, false);
+    ov.width = W; ov.height = H;
+    comp.width = W; comp.height = H;
+    camera.aspect = W / H; camera.updateProjectionMatrix();
+  }
+
+  const bgImg = await loadBG(beat.bg_url);
+  const nSpec = beat.narrator || { pos: [-0.55, 0, 0], to_pos: [-0.35, 0, 0], action: 'explain', face: 'neutral', rot_y: 0.25 };
+  const hSpec = beat.historian || { pos: [0.65, 0, -0.2], to_pos: [0.55, 0, -0.1], action: 'idle', face: 'neutral', rot_y: -0.3 };
+
+  const activeRig = beat.speaker === 'historian' ? hSpec : nSpec;
+  const focusPos = activeRig.to_pos || activeRig.pos || [0, 1.25, 0];
+  setCamPath(beat.cam_preset || 'low_crane', p, [focusPos[0], 1.28, focusPos[2]]);
+
+  const speechE = 0.55 + 0.45 * Math.abs(Math.sin(t * 11.0));
+  const blinkVal = (Math.floor(t * 10) % 27 === 0) ? 0.95 : 0.0;
+  window.CharAnimator.animateActor(narratorRig, nSpec, p, t, beat.speaker === 'narrator', speechE);
+  window.CharAnimator.animateActor(historianRig, hSpec, p, t, beat.speaker === 'historian', speechE);
+
+  [ [narratorRig, nSpec, beat.speaker === 'narrator'], [historianRig, hSpec, beat.speaker === 'historian'] ].forEach(([rig, sp, isSpk]) => {
+    if (rig.faceCtx && rig.faceTex) {
+      window.HybridFX.drawFaceCanvas(rig.faceCtx, { blush: '#E58B73' }, {
+        face: sp.face || 'neutral',
+        blink: blinkVal,
+        lookX: sp.lookX ?? (isSpk ? 0 : 0.35),
+        lookY: sp.lookY ?? 0,
+        mouthOpen: isSpk ? speechE : 0.08,
+      });
+      rig.faceTex.needsUpdate = true;
+    }
+  });
+
+  // 1. 2.5D Background with subtle parallax zoom & atmospheric depth
+  ctx.clearRect(0, 0, W, H);
+  if (bgImg) {
+    const scale = 1.04 + p * 0.05;
+    const bw = W * scale, bh = H * scale;
+    const bx = (W - bw) / 2 - (camera.position.x * 18);
+    const by = (H - bh) / 2;
+    ctx.drawImage(bgImg, bx, by, bw, bh);
+  } else {
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, W, H);
+  }
+  // Subtle atmospheric vignette + embers/dust depth
+  const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.72);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(5,7,13,0.48)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+
+  renderer.render(scene, camera);
+
+  cctx.clearRect(0, 0, W, H);
+  cctx.drawImage(ov, 0, 0, W, H);
+  cctx.drawImage(gl, 0, 0, W, H);
+
+  // Minimal beat/camera tag + background-free kinetic Devanagari captions
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.fillStyle = 'rgba(5, 7, 13, 0.55)';
+  ctx.beginPath(); ctx.roundRect(22, 20, 260, 32, 16); ctx.fill();
+  ctx.fillStyle = '#FACC15'; ctx.font = '700 13px Consolas, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(`${beat.id} • ${beat.cam_preset.toUpperCase()}`, 38, 36);
+  ctx.restore();
+  drawKineticCaptions(beat.words || [], beat.active_word_idx || 0, W, H, t);
+  cctx.drawImage(ov, 0, 0, W, H);
+
+  return comp.toDataURL('image/jpeg', 0.92);
+};
+</script>
+</body>
+</html>

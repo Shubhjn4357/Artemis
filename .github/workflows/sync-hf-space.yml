@@ -1,0 +1,41 @@
+name: Sync Backend to Hugging Face Space
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app.py"
+      - "packages.txt"
+      - "requirements.txt"
+      - "src/**"
+      - "assets/**"
+      - "scripts/**"
+      - ".github/workflows/sync-hf-space.yml"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Hugging Face CLI
+        run: |
+          curl -LsSf https://hf.co/cli/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Upload backend to Hugging Face Space via OIDC
+        env:
+          HF_OIDC_RESOURCE: spaces/shubhjn/artemis-backend
+        run: |
+          mkdir -p hf_bundle
+          cp app.py packages.txt requirements.txt hf_bundle/
+          cp -r src assets scripts hf_bundle/
+          hf upload shubhjn/artemis-backend ./hf_bundle . \
+            --repo-type=space \
+            --commit-message "Sync backend from GitHub Actions [skip ci]"

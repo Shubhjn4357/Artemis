@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Nirma Business Story — KtHkoRVMz8w Style Clone</title>
+  <style>* { margin: 0; padding: 0; box-sizing: border-box; } body { background: #0b0e17; }</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+
+function drawBG(kind, W, H, t) {
+  ctx.save();
+  if (kind === 'gujarat') {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#f5d092'); g.addColorStop(0.55, '#d99b52'); g.addColorStop(1, '#7c4d25');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // Warm 1969 brick houses & courtyard horizon
+    ctx.fillStyle = '#8b4513'; ctx.fillRect(0, H * 0.42, W * 0.34, H * 0.28);
+    ctx.fillStyle = '#a0522d'; ctx.fillRect(W * 0.64, H * 0.38, W * 0.36, H * 0.32);
+    ctx.fillStyle = '#5c3317'; ctx.fillRect(0, H * 0.68, W, H * 0.32);
+    // Sunbeams
+    ctx.fillStyle = 'rgba(255, 245, 200, 0.16)';
+    ctx.beginPath(); ctx.moveTo(W * 0.2, 0); ctx.lineTo(W * 0.65, 0); ctx.lineTo(W * 0.95, H * 0.72); ctx.lineTo(0, H * 0.72); ctx.closePath(); ctx.fill();
+  } else {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#2c1e16'); g.addColorStop(0.6, '#4a3222'); g.addColorStop(1, '#1e140e');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // Vintage mahogany bookshelves & warm sun window
+    ctx.fillStyle = '#3b2416';
+    for (let x = 40; x < W; x += 260) { ctx.fillRect(x, 180, 210, H * 0.50); }
+    ctx.fillStyle = 'rgba(253, 224, 150, 0.14)';
+    ctx.beginPath(); ctx.moveTo(W * 0.7, 120); ctx.lineTo(W, 240); ctx.lineTo(W * 0.4, H * 0.75); ctx.lineTo(W * 0.1, H * 0.75); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5c3a21'; ctx.fillRect(0, H * 0.68, W, H * 0.32);
+  }
+  ctx.restore();
+}
+
+function drawChibiChar(role, x, y, scale, t, shock = false) {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(t * 4.5) * 8);
+  ctx.scale(scale, scale);
+  ctx.lineWidth = 7; ctx.strokeStyle = '#111827'; ctx.lineJoin = 'round';
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath(); ctx.ellipse(0, 195, 85, 20, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Body (OverSimplified / KtHkoRVMz8w rounded chibi torso)
+  const bodyCol = role === 'chemist' ? '#f8fafc' : role === 'exec' ? '#1e293b' : '#b45309';
+  ctx.fillStyle = bodyCol;
+  ctx.beginPath(); ctx.roundRect(-72, 10, 144, 175, 48); ctx.fill(); ctx.stroke();
+
+  if (role === 'exec') {
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.moveTo(-12, 22); ctx.lineTo(12, 22); ctx.lineTo(0, 120); ctx.closePath(); ctx.fill();
+  } else if (role === 'chemist') {
+    // Yellow Nirma packet held in hand
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.roundRect(58, 45, 76, 95, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#dc2626'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('NIRMA', 96, 98);
+  }
+
+  // Pointer stick (like KtHkoRVMz8w)
+  ctx.strokeStyle = '#111827'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(-70, 85); ctx.lineTo(-145, 10); ctx.stroke();
+
+  // Round Chibi Head
+  ctx.fillStyle = '#e6b18a';
+  ctx.beginPath(); ctx.arc(0, -68, 86, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  // Hair
+  ctx.fillStyle = '#18181b';
+  ctx.beginPath(); ctx.arc(0, -84, 86, Math.PI * 1.02, Math.PI * 1.98); ctx.fill(); ctx.stroke();
+
+  // Eyes + Glasses
+  [-30, 30].forEach(ex => {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, -64, shock ? 18 : 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(ex, -64, 7, 0, Math.PI * 2); ctx.fill();
+  });
+  if (role !== 'exec') {
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(-30, -64, 24, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(30, -64, 24, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6, -64); ctx.lineTo(6, -64); ctx.stroke();
+  }
+  // Mouth
+  ctx.fillStyle = '#111827';
+  if (shock) {
+    ctx.beginPath(); ctx.ellipse(0, -24, 14, 18, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.arc(0, -28, 16, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawEvidenceCard(beat, W, H, t) {
+  ctx.save();
+  const cw = 740, ch = 440, cx = W / 2 - cw / 2, cy = 355;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+  ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 26); ctx.fill();
+  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4; ctx.stroke();
+
+  ctx.fillStyle = '#facc15'; ctx.font = 'bold 28px Consolas, monospace'; ctx.textAlign = 'center';
+  ctx.fillText(beat.card, W / 2, cy + 52);
+
+  if (beat.id === 'N01' || beat.id === 'N03') {
+    // Price comparison bars (₹13 vs ₹3.50)
+    ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(cx + 75, cy + 125, 590, 58, 12); ctx.fill();
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.roundRect(cx + 75, cy + 125, 540, 58, 12); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 26px Segoe UI'; ctx.textAlign = 'left';
+    ctx.fillText('SURF (HLL): ₹13.00 / KG', cx + 95, cy + 163);
+    ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(cx + 75, cy + 215, 590, 58, 12); ctx.fill();
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.roundRect(cx + 75, cy + 215, 175, 58, 12); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillText('NIRMA (1969): ₹3.50 / KG', cx + 268, cy + 253);
+  } else if (beat.id === 'N02') {
+    // Rewind Gujarat Map + Route Pin
+    ctx.fillStyle = '#d6c39b'; ctx.beginPath(); ctx.roundRect(cx + 75, cy + 95, 590, 270, 16); ctx.fill();
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(cx + 150, cy + 290); ctx.quadraticCurveTo(cx + 350, cy + 150, cx + 560, cy + 210); ctx.stroke();
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cx + 150, cy + 290, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(cx + 560, cy + 210, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 24px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('AHMEDABAD, GUJARAT (1969)', W / 2, cy + 335);
+  } else if (beat.id === 'N04') {
+    // Bicycle Wheels + Doorstep Delivery
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(cx + 250, cy + 260, 62, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + 490, cy + 260, 62, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + 250, cy + 260); ctx.lineTo(cx + 360, cy + 185); ctx.lineTo(cx + 490, cy + 260); ctx.lineTo(cx + 350, cy + 260); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 24px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('ZERO TV ADS • 100% DOOR-TO-DOOR TRUST', W / 2, cy + 368);
+  } else if (beat.id === 'N05') {
+    // Market Share Donut / Surge
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 28;
+    ctx.beginPath(); ctx.arc(W / 2, cy + 230, 95, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 28;
+    ctx.beginPath(); ctx.arc(W / 2, cy + 230, 95, -Math.PI / 2, Math.PI * 0.9); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 42px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('#1 IN INDIA', W / 2, cy + 242);
+  } else {
+    // Binary 1 vs 2 Poll Card
+    ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.roundRect(cx + 75, cy + 120, 275, 190, 18); ctx.fill();
+    ctx.fillStyle = '#3b82f6'; ctx.beginPath(); ctx.roundRect(cx + 390, cy + 120, 275, 190, 18); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 34px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('1: ₹3.50 PRICE', cx + 212, cy + 225);
+    ctx.fillText('2: TV JINGLE', cx + 527, cy + 225);
+  }
+  ctx.restore();
+}
+
+window.renderNirmaFrame = function(beat, t, W = 1080, H = 1920) {
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  drawBG(beat.bg || 'gujarat', W, H, t);
+  drawEvidenceCard(beat, W, H, t);
+  drawChibiChar(beat.char || 'chemist', W / 2, H * 0.62, 1.48, t, beat.char === 'exec');
+
+  // Top dark pill header (KtHkoRVMz8w exact style)
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+  ctx.beginPath(); ctx.roundRect(W / 2 - 330, 170, 660, 74, 37); ctx.fill();
+  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = '#fde047'; ctx.font = '800 32px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(beat.pill, W / 2, 207);
+  ctx.restore();
+
+  // Bottom bold outlined Devanagari captions (no box, KtHkoRVMz8w style)
+  const words = beat.words || [];
+  const ai = beat.active_word_idx || 0;
+  const s = Math.max(0, Math.min(words.length - 4, ai - 1));
+  const sl = words.slice(s, s + 4);
+  ctx.save();
+  ctx.font = '800 46px "Nirmala UI", "Segoe UI", sans-serif'; ctx.textBaseline = 'middle';
+  const ws = sl.map(w => ctx.measureText(w + ' ').width);
+  let cx = W / 2 - ws.reduce((a, b) => a + b, 0) / 2;
+  sl.forEach((w, i) => {
+    const act = (s + i) === ai;
+    ctx.save(); ctx.translate(cx + ws[i] / 2, H - 250 + (act ? -6 : 0));
+    ctx.scale(act ? 1.12 : 0.96, act ? 1.12 : 0.96);
+    ctx.textAlign = 'center'; ctx.lineWidth = 8; ctx.strokeStyle = '#090d16'; ctx.strokeText(w, 0, 0);
+    ctx.fillStyle = act ? '#facc15' : '#ffffff'; ctx.fillText(w, 0, 0); ctx.restore();
+    cx += ws[i];
+  });
+  ctx.restore();
+  return c.toDataURL('image/jpeg', 0.92);
+};
+</script>
+</body>
+</html>

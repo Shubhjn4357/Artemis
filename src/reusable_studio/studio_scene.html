@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Universal 2D+3D Reusable Studio (Forma + 15 Creator Templates)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #07090f; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+    .app { display: grid; grid-template-columns: 310px 1fr; grid-template-rows: 58px 1fr; height: 100vh; }
+    .topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #0f172a; border-bottom: 1px solid #1e293b; }
+    .brand { font-weight: 800; font-size: 15px; color: #facc15; letter-spacing: 0.4px; margin-right: 8px; }
+    select, input, button { background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+    button.active { background: #2563eb; border-color: #60a5fa; }
+    .sidebar { background: #0b1120; border-right: 1px solid #1e293b; display: flex; flex-direction: column; overflow: hidden; }
+    .side-hdr { padding: 10px 12px; border-bottom: 1px solid #1e293b; display: flex; flex-direction: column; gap: 6px; }
+    .asset-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+    .asset-item { padding: 7px 9px; border-radius: 7px; background: #111827; border: 1px solid #1f2937; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+    .asset-item:hover { border-color: #38bdf8; }
+    .badge { font-size: 10px; padding: 2px 6px; border-radius: 99px; background: #1e293b; color: #38bdf8; font-weight: 700; }
+    .stage-wrap { position: relative; display: flex; align-items: center; justify-content: center; background: #030712; overflow: hidden; }
+    #stage { position: relative; width: 1280px; height: 720px; max-width: 100%; max-height: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.7); }
+    #glCanvas, #ovCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #ovCanvas { pointer-events: none; }
+    body.render-only .topbar, body.render-only .sidebar { display: none; }
+    body.render-only .app { display: block; }
+    body.render-only .stage-wrap { width: 100vw; height: 100vh; }
+  </style>
+  <script src="/src/animation_studio/hybrid_renderer/three.min.js"></script>
+  <script src="/src/animation_studio/hybrid_renderer/GLTFLoader.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <span class="brand">FORMA 2D+3D STUDIO</span>
+    <select id="tplSel"></select>
+    <select id="styleSel">
+      <option value="style1_stickman">3D Style 1: Stickman</option>
+      <option value="style2_editorial">3D Style 2: Editorial</option>
+    </select>
+    <select id="propSel">
+      <option value="smartphone_3d">Prop: Smartphone 3D</option>
+      <option value="chai_cup_3d">Prop: Chai Cup 3D</option>
+      <option value="briefcase_3d">Prop: Briefcase 3D</option>
+      <option value="trophy_3d">Prop: Trophy 3D</option>
+      <option value="mic_3d">Prop: Mic 3D</option>
+    </select>
+    <label style="font-size:12px;">Slow-Mo: <input id="slowSlider" type="range" min="0.25" max="1.0" step="0.05" value="0.40" /></label>
+    <span id="slowLbl" style="font-size:12px;color:#38bdf8;">0.40x</span>
+    <button id="playBtn" class="active">Live Preview</button>
+  </header>
+  <aside class="sidebar">
+    <div class="side-hdr">
+      <div style="font-size:12px;font-weight:700;color:#94a3b8;">REUSABLE ASSETS (<span id="assetCount">0</span>)</div>
+      <input id="searchBox" placeholder="Search 220+ 2D/3D/FX/SFX..." />
+      <select id="catSel"><option value="all">All Categories</option></select>
+    </div>
+    <div id="assetList" class="asset-list"></div>
+  </aside>
+  <main class="stage-wrap">
+    <div id="stage">
+      <canvas id="glCanvas" width="1280" height="720"></canvas>
+      <canvas id="ovCanvas" width="1280" height="720"></canvas>
+    </div>
+  </main>
+</div>
+
+<script>
+const glCanvas = document.getElementById('glCanvas');
+const ovCanvas = document.getElementById('ovCanvas');
+const ctx = ovCanvas.getContext('2d');
+const compCanvas = document.createElement('canvas');
+const compCtx = compCanvas.getContext('2d');
+
+const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1280, 720, false);
+const scene3D = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1280 / 720, 0.1, 100);
+camera.position.set(0, 1.35, 4.0);
+
+scene3D.add(new THREE.AmbientLight(0xffffff, 0.85));
+const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+keyLight.position.set(2.5, 4.5, 3.5);
+scene3D.add(keyLight);
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.9);
+rimLight.position.set(-3.0, 2.5, -2.5);
+scene3D.add(rimLight);
+
+const loader = new THREE.GLTFLoader();
+const modelCache = {};
+const modelPromises = {};
+const activeGroup = { left: null, right: null, prop: null, env: null, furn: null, plant: null };
+let TEMPLATES = {};
+let ASSETS = [];
+let ensuringLock = null;
+
+function loadGLB(name) {
+  if (modelCache[name]) return Promise.resolve(modelCache[name].clone());
+  if (!modelPromises[name]) {
+    modelPromises[name] = new Promise((resolve) => {
+      loader.load(`/export/forma/studio_assets/${name}.glb`, (gltf) => {
+        const root = gltf.scene;
+        modelCache[name] = root;
+        resolve(root);
+      }, undefined, () => resolve(new THREE.Group()));
+    });
+  }
+  return modelPromises[name].then(r => r.clone());
+}
+
+async function ensureModels(leftStyle, rightStyle, propName, envName, furnName) {
+  if (ensuringLock) await ensuringLock;
+  ensuringLock = (async () => {
+    const lKey = leftStyle === 'style2_editorial' ? 'char_style2_editorial' : 'char_style1_stickman';
+    const rKey = rightStyle === 'style1_stickman' ? 'char_style1_stickman' : 'char_style2_editorial';
+    if (!activeGroup.left || activeGroup.left.userData.k !== lKey) {
+      if (activeGroup.left) scene3D.remove(activeGroup.left);
+      activeGroup.left = await loadGLB(lKey);
+      activeGroup.left.userData.k = lKey;
+      scene3D.add(activeGroup.left);
+    }
+    if (!activeGroup.right || activeGroup.right.userData.k !== rKey) {
+      if (activeGroup.right) scene3D.remove(activeGroup.right);
+      activeGroup.right = await loadGLB(rKey);
+      activeGroup.right.userData.k = rKey;
+      scene3D.add(activeGroup.right);
+    }
+    if (!activeGroup.prop || activeGroup.prop.userData.k !== propName) {
+      if (activeGroup.prop) scene3D.remove(activeGroup.prop);
+      activeGroup.prop = await loadGLB(propName || 'smartphone_3d');
+      activeGroup.prop.userData.k = propName || 'smartphone_3d';
+      scene3D.add(activeGroup.prop);
+    }
+    const eKey = envName || 'env_mountain_3d';
+    if (!activeGroup.env || activeGroup.env.userData.k !== eKey) {
+      if (activeGroup.env) scene3D.remove(activeGroup.env);
+      activeGroup.env = await loadGLB(eKey);
+      activeGroup.env.userData.k = eKey;
+      activeGroup.env.position.set(0, -0.05, -2.4);
+      scene3D.add(activeGroup.env);
+    }
+    const fKey = furnName || 'furniture_sofa_3d';
+    if (!activeGroup.furn || activeGroup.furn.userData.k !== fKey) {
+      if (activeGroup.furn) scene3D.remove(activeGroup.furn);
+      activeGroup.furn = await loadGLB(fKey);
+      activeGroup.furn.userData.k = fKey;
+      activeGroup.furn.position.set(0, 0, -1.05);
+      scene3D.add(activeGroup.furn);
+    }
+    if (!activeGroup.plant) {
+      activeGroup.plant = await loadGLB('prop_plant_3d');
+      activeGroup.plant.position.set(-1.85, 0, -0.75);
+      scene3D.add(activeGroup.plant);
+    }
+  })();
+  await ensuringLock;
+}
+
+function drawTemplateBG(tpl, t, W, H, slowMo, brollTitle) {
+  const p = tpl.palette || { bg: '#09090b', surface: '#18181b', accent: '#facc15', text: '#ffffff' };
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, p.bg); g.addColorStop(1, p.surface);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // 2.5D Parallax Mountain Silhouettes + Bloom Horizon Glow
+  ctx.save();
+  const bloom = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.45, W * 0.52);
+  bloom.addColorStop(0, p.accent + '44');
+  bloom.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = bloom; ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = p.accent;
+  ctx.globalAlpha = 0.14;
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.72);
+  ctx.lineTo(W * 0.18 - (t * 14) % 40, H * 0.36);
+  ctx.lineTo(W * 0.38, H * 0.58);
+  ctx.lineTo(W * 0.58 - (t * 10) % 30, H * 0.28);
+  ctx.lineTo(W * 0.80, H * 0.56);
+  ctx.lineTo(W, H * 0.38);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+  // Subtle template-specific 2D geometric grid
+  ctx.strokeStyle = p.accent;
+  ctx.globalAlpha = 0.12;
+  ctx.lineWidth = 1.5;
+  const step = tpl.id === 'lemmino' ? 90 : 64;
+  for (let x = (t * 18) % step; x < W; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  for (let y = 0; y < H; y += step) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Minimal environment-adapted top-left pill + slow-mo pill
+  const isLight = (p.bg === '#F8F5EE' || p.bg === '#FFFBEB');
+  const cardBg = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,23,42,0.78)';
+  const cardBorder = isLight ? 'rgba(15,23,42,0.10)' : 'rgba(255,255,255,0.12)';
+  const cardText = isLight ? '#0f172a' : '#f8fafc';
+
+  ctx.save();
+  ctx.shadowColor = isLight ? 'rgba(15,23,42,0.10)' : 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = cardBg;
+  ctx.beginPath(); ctx.roundRect(24, 22, 240, 38, 19); ctx.fill();
+  ctx.strokeStyle = cardBorder; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = p.accent; ctx.beginPath(); ctx.arc(44, 41, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = cardText; ctx.font = '600 14px Segoe UI, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(tpl.name, 58, 41);
+
+  if (slowMo) {
+    ctx.fillStyle = cardBg;
+    ctx.beginPath(); ctx.roundRect(W - 210, 22, 186, 38, 19); ctx.fill();
+    ctx.strokeStyle = p.accent; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = p.accent; ctx.font = '700 13px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillText(`SLOW-MO ${tpl.slow_mo?.min_speed || 0.35}x`, W - 117, 41);
+  }
+
+  // Minimal Filmstrip B-Roll Card (inspired by reference images 1-3, adapted to light/dark env)
+  const bx = W - 296, by = 76, bw = 272, bh = 112;
+  ctx.save();
+  ctx.strokeStyle = p.accent; ctx.globalAlpha = 0.25; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(bx + bw / 2, by + bh / 2, 118, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.shadowColor = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = cardBg;
+  ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.fill();
+  ctx.strokeStyle = cardBorder; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Filmstrip perforations + 3 miniature B-roll thumbnails (Mountain, Wave, Skyline)
+  for (let px = bx + 16; px < bx + bw - 12; px += 18) {
+    ctx.fillStyle = isLight ? '#e2e8f0' : '#1e293b';
+    ctx.beginPath(); ctx.roundRect(px, by + 8, 9, 5, 2); ctx.roundRect(px, by + bh - 13, 9, 5, 2); ctx.fill();
+  }
+  const thumbW = 74, thumbH = 58, ty = by + 24;
+  for (let ti = 0; ti < 3; ti++) {
+    const tx = bx + 16 + ti * 83;
+    ctx.fillStyle = isLight ? '#fef3c7' : '#1e293b';
+    ctx.beginPath(); ctx.roundRect(tx, ty, thumbW, thumbH, 8); ctx.fill();
+    ctx.fillStyle = ti === 1 ? p.accent : (isLight ? '#cbd5e1' : '#334155');
+    ctx.beginPath();
+    ctx.moveTo(tx + 6, ty + thumbH - 8);
+    ctx.lineTo(tx + 24, ty + 20 + (ti * 5));
+    ctx.lineTo(tx + 46, ty + 38);
+    ctx.lineTo(tx + 68, ty + 24);
+    ctx.lineTo(tx + thumbW - 6, ty + thumbH - 8);
+    ctx.closePath(); ctx.fill();
+  }
+  // Floating circular action badge + B-roll label
+  ctx.fillStyle = cardBg;
+  ctx.beginPath(); ctx.arc(bx + bw / 2, by + bh - 10, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = p.accent; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = p.accent; ctx.font = 'bold 13px Segoe UI'; ctx.textAlign = 'center';
+  ctx.fillText('▶', bx + bw / 2 + 1, by + bh - 10);
+
+  // Minimal floating timeline pill (top-left under badge)
+  ctx.fillStyle = cardBg;
+  ctx.beginPath(); ctx.roundRect(24, 72, 232, 42, 14); ctx.fill();
+  ctx.strokeStyle = cardBorder; ctx.lineWidth = 1.2; ctx.stroke();
+  for (let ci = 0; ci < 4; ci++) {
+    ctx.fillStyle = ci === 1 ? p.accent : (isLight ? '#e2e8f0' : '#1e293b');
+    ctx.beginPath(); ctx.roundRect(36 + ci * 54, 82, 46, 22, 6); ctx.fill();
+  }
+  ctx.fillStyle = cardText; ctx.font = '600 11px Consolas, monospace'; ctx.textAlign = 'left';
+  ctx.fillText(brollTitle ? `B-ROLL • ${brollTitle}` : 'B-ROLL • IN MOTION', 32, 128);
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawCaptions(tpl, words, activeIdx, W, H, t) {
+  if (!words || !words.length) return;
+  const p = tpl.palette || { bg: '#09090b', accent: '#facc15', text: '#ffffff' };
+  const isLight = (p.bg === '#F8F5EE' || p.bg === '#FFFBEB');
+  const chunkStart = Math.max(0, Math.min(words.length - 4, activeIdx - 1));
+  const slice = words.slice(chunkStart, chunkStart + 4);
+  const baseY = H - 62;
+
+  // Kinetic animated typography WITHOUT any background box!
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  const baseFont = `800 34px ${tpl.font || 'Segoe UI'}`;
+  ctx.font = baseFont;
+  const widths = slice.map(w => ctx.measureText(w + ' ').width);
+  const totalW = widths.reduce((a, b) => a + b, 0);
+  let cx = W / 2 - totalW / 2;
+
+  slice.forEach((w, idx) => {
+    const isAct = (chunkStart + idx) === activeIdx;
+    const pop = isAct ? (1.0 + 0.16 * Math.abs(Math.sin(t * 7.0))) : 0.96;
+    const dy = isAct ? -Math.abs(Math.sin(t * 7.0)) * 7 : 0;
+    const wordW = widths[idx];
+    ctx.save();
+    ctx.translate(cx + wordW / 2, baseY + dy);
+    ctx.scale(pop, pop);
+    ctx.font = baseFont;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = isLight ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.85)';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(5,8,16,0.92)';
+    ctx.strokeText(w, 0, 0);
+    ctx.fillStyle = isAct ? p.accent : (isLight ? '#0f172a' : '#f8fafc');
+    ctx.fillText(w, 0, 0);
+    ctx.restore();
+    cx += wordW;
+  });
+  ctx.restore();
+}
+
+window.renderStudioFrame = async function(state, t, W = 1280, H = 720) {
+  if (glCanvas.width !== W || glCanvas.height !== H || compCanvas.width !== W || compCanvas.height !== H) {
+    renderer.setSize(W, H, false);
+    ovCanvas.width = W; ovCanvas.height = H;
+    compCanvas.width = W; compCanvas.height = H;
+    camera.aspect = W / H; camera.updateProjectionMatrix();
+  }
+  const tpl = TEMPLATES[state.template || 'vox'] || Object.values(TEMPLATES)[0] || { id: 'vox', name: 'Vox', palette: { bg: '#111827', surface: '#1e293b', accent: '#facc15', text: '#fff' }, widgets: [] };
+  const slowMo = Boolean(state.slow_mo);
+  const effT = slowMo ? t * (tpl.slow_mo?.min_speed || 0.35) : t;
+
+  await ensureModels(state.left_style || 'style1_stickman', state.right_style || 'style2_editorial', state.prop_3d || 'smartphone_3d', state.env_3d || 'env_mountain_3d', state.furn_3d || 'furniture_sofa_3d');
+
+  // Animate 3D characters with physics floor-collision squash & stretch + camera zoom
+  const focus = state.camera_focus || 'wide';
+  const targetX = focus === 'left_char' ? -0.75 : focus === 'right_char' ? 0.75 : 0.0;
+  const targetZ = focus === 'wide' ? 3.9 : 2.85;
+  camera.position.x += (targetX - camera.position.x) * 0.45;
+  camera.position.z += (targetZ - camera.position.z) * 0.45;
+  camera.position.y = 1.25 + Math.sin(effT * 2.2) * 0.04;
+  camera.lookAt(targetX, 1.05, 0);
+
+  const lBounce = Math.abs(Math.sin(effT * 4.5)) * 0.16;
+  const rBounce = Math.abs(Math.cos(effT * 4.5)) * 0.16;
+  if (activeGroup.left) {
+    activeGroup.left.position.set(-0.78, lBounce, 0.18);
+    activeGroup.left.scale.set(1, lBounce < 0.02 ? 0.92 : 1.0, 1);
+    activeGroup.left.rotation.y = 0.28 + Math.sin(effT * 3) * 0.14;
+  }
+  if (activeGroup.right) {
+    activeGroup.right.position.set(0.78, rBounce, 0.18);
+    activeGroup.right.scale.set(1, rBounce < 0.02 ? 0.92 : 1.0, 1);
+    activeGroup.right.rotation.y = -0.28 + Math.cos(effT * 3) * 0.14;
+  }
+  if (activeGroup.prop) {
+    activeGroup.prop.position.set(0, 1.15 + Math.abs(Math.sin(effT * 3.5)) * 0.18, 0.42);
+    activeGroup.prop.rotation.y = effT * 1.8;
+  }
+
+  ctx.clearRect(0, 0, W, H);
+  drawTemplateBG(tpl, effT, W, H, slowMo, state.broll_title);
+  renderer.render(scene3D, camera);
+
+  compCtx.clearRect(0, 0, W, H);
+  compCtx.drawImage(ovCanvas, 0, 0, W, H);
+  compCtx.drawImage(glCanvas, 0, 0, W, H);
+
+  // Draw crisp animated kinetic captions WITHOUT background above 3D characters
+  ctx.clearRect(0, 0, W, H);
+  drawCaptions(tpl, state.words || [], state.active_word_idx || 0, W, H, t);
+  compCtx.drawImage(ovCanvas, 0, 0, W, H);
+  return compCanvas.toDataURL('image/jpeg', 0.92);
+};
+
+async function initUI() {
+  const [tRes, aRes] = await Promise.all([
+    fetch('/src/reusable_studio/templates_index.json').then(r => r.json()).catch(() => ({})),
+    fetch('/src/reusable_studio/assets_index.json').then(r => r.json()).catch(() => []),
+  ]);
+  TEMPLATES = tRes; ASSETS = aRes;
+  const tplSel = document.getElementById('tplSel');
+  Object.values(TEMPLATES).forEach(t => {
+    const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; tplSel.appendChild(o);
+  });
+  document.getElementById('assetCount').textContent = ASSETS.length;
+  const cats = [...new Set(ASSETS.map(a => a.category))];
+  const catSel = document.getElementById('catSel');
+  cats.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; catSel.appendChild(o); });
+
+  function renderList() {
+    const q = document.getElementById('searchBox').value.toLowerCase();
+    const cat = catSel.value;
+    const list = document.getElementById('assetList');
+    list.innerHTML = '';
+    ASSETS.filter(a => (cat === 'all' || a.category === cat) && a.label.toLowerCase().includes(q)).slice(0, 120).forEach(a => {
+      const d = document.createElement('div'); d.className = 'asset-item';
+      d.innerHTML = `<span>${a.label}</span><span class="badge">${a.kind}</span>`;
+      list.appendChild(d);
+    });
+  }
+  renderList();
+  document.getElementById('searchBox').oninput = renderList;
+  catSel.onchange = renderList;
+
+  if (!new URLSearchParams(location.search).has('render')) {
+    let t = 0;
+    setInterval(() => {
+      t += 0.04;
+      window.renderStudioFrame({
+        template: tplSel.value || 'vox',
+        left_style: document.getElementById('styleSel').value,
+        right_style: document.getElementById('styleSel').value === 'style1_stickman' ? 'style2_editorial' : 'style1_stickman',
+        prop_3d: document.getElementById('propSel').value,
+        slow_mo: parseFloat(document.getElementById('slowSlider').value) < 0.85,
+        words: ['शादी', 'में', 'रिश्तेदार', 'और', 'बफ़े', 'जंग!'],
+        active_word_idx: Math.floor(t * 2) % 6,
+      }, t, 1280, 720);
+    }, 42);
+  } else {
+    document.body.classList.add('render-only');
+  }
+}
+initUI();
+</script>
+</body>
+</html>

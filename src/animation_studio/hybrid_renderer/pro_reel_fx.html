@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0b0f17; overflow: hidden; }
+  canvas { display: block; width: 1080px; height: 1920px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+function spring(t) {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return 1 - Math.pow(2, -10 * t) * Math.cos((t * 10 - 0.75) * (2 * Math.PI / 3));
+}
+function easeOut(t) { t = clamp01(t); return 1 - Math.pow(1 - t, 3); }
+function roundRect(x, y, w, h, r, fill, stroke, lw = 2) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+
+function drawDarkStageBg() {
+  ctx.fillStyle = '#0b0f17';
+  ctx.fillRect(0, 0, 1080, 1920);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < 1080; x += 90) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1920); ctx.stroke(); }
+  for (let y = 0; y < 1920; y += 90) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1080, y); ctx.stroke(); }
+}
+
+// Beat 2: Multi-frame shrink backdrop + separate floating 3D perspective spec cards + Motion Graph
+function drawMotionGraphBg(t) {
+  drawDarkStageBg();
+  // Separate floating perspective spec cards on the right of the shrunk 9:16 video (x=575..1025)
+  const specs = [
+    { k: 'VRAM', v: '8GB', col: '#38bdf8', y: 310, d: 0.15 },
+    { k: 'COST', v: '$0.00', col: '#facc15', y: 530, d: 0.30 },
+    { k: 'PRIVACY', v: '100%', col: '#4ade80', y: 750, d: 0.45 },
+  ];
+  specs.forEach((s, i) => {
+    const sp = spring((t - s.d) / 0.5);
+    if (sp <= 0.01) return;
+    const bob = Math.sin(t * 2.8 + i * 1.3) * 8;
+    ctx.save();
+    ctx.translate(800, s.y + bob);
+    ctx.transform(sp, -0.04 * sp, 0.02, sp, 0, 0);
+    roundRect(-210, -82, 420, 164, 26, '#111827', s.col, 2.5);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#94a3b8'; ctx.font = '700 22px Inter, Arial, sans-serif';
+    ctx.fillText(s.k, -170, -24);
+    ctx.fillStyle = s.col; ctx.font = '900 54px Inter, Arial, sans-serif';
+    ctx.fillText(s.v, -170, 42);
+    ctx.restore();
+  });
+
+  const cardP = spring(t / 0.55);
+  ctx.save();
+  ctx.translate(540, 1420 + Math.sin(t * 2.0) * 5);
+  ctx.scale(0.92 + 0.08 * cardP, 0.92 + 0.08 * cardP);
+  roundRect(-470, -320, 940, 640, 32, '#111827', 'rgba(255,255,255,0.12)', 2);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 24px Inter, Arial, sans-serif';
+  ctx.fillText('LOCAL GPU • 8GB VRAM', -420, -252);
+
+  const countP = easeOut(t / 1.4);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#facc15';
+  ctx.font = '800 50px Inter, Arial, sans-serif';
+  ctx.fillText(`${Math.round(100 * countP)}% LOCAL`, 420, -245);
+
+  const gx0 = -410, gx1 = 410, gy0 = -160, gy1 = 180;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i <= 4; i++) {
+    const yy = gy0 + (gy1 - gy0) * (i / 4);
+    ctx.beginPath(); ctx.moveTo(gx0, yy); ctx.lineTo(gx1, yy); ctx.stroke();
+  }
+
+  const bars = [
+    { label: '0s', h: 0.22 }, { label: '5s', h: 0.42 }, { label: '10s', h: 0.61 },
+    { label: '15s', h: 0.79 }, { label: '20s', h: 0.95 },
+  ];
+  const barW = 92;
+  bars.forEach((b, idx) => {
+    const bp = easeOut((t - 0.15 - idx * 0.10) / 0.45);
+    const x = gx0 + 40 + idx * 165;
+    const bh = (gy1 - gy0) * b.h * bp;
+    roundRect(x, gy1 - bh, barW, bh, 12, idx === bars.length - 1 ? '#38bdf8' : 'rgba(56, 189, 248, 0.28)', null);
+    ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'center';
+    ctx.font = '600 24px Inter, Arial, sans-serif';
+    ctx.fillText(b.label, x + barW / 2, gy1 + 38);
+  });
+
+  const lineP = easeOut((t - 0.25) / 1.1);
+  const pts = bars.map((b, idx) => [gx0 + 40 + idx * 165 + barW / 2, gy1 - (gy1 - gy0) * b.h - 14]);
+  if (lineP > 0.02) {
+    const maxSeg = lineP * (pts.length - 1);
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      if (i <= maxSeg) ctx.lineTo(pts[i][0], pts[i][1]);
+      else if (i - 1 < maxSeg) {
+        const f = maxSeg - (i - 1);
+        ctx.lineTo(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f);
+      }
+    }
+    ctx.stroke();
+    const ti = Math.min(pts.length - 2, Math.floor(maxSeg));
+    const tf = maxSeg - ti;
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(pts[ti][0] + (pts[ti + 1][0] - pts[ti][0]) * tf, pts[ti][1] + (pts[ti + 1][1] - pts[ti][1]) * tf, 11, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.textAlign = 'center'; ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 26px Inter, Arial, sans-serif';
+  ctx.fillText('Zero Cloud Cost • Runs Offline on 8GB GPU', 0, 275);
+  ctx.restore();
+}
+
+// Beat 3: Popup Component Drawing Animation (Top frame)
+function drawPopupDrawTop(t) {
+  drawDarkStageBg();
+  roundRect(60, 80, 960, 830, 34, '#111827', 'rgba(255,255,255,0.14)', 2.5);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#38bdf8';
+  ctx.font = '700 26px Inter, Arial, sans-serif';
+  ctx.fillText('HOW FREEVIDEO WORKS', 110, 150);
+  ctx.fillStyle = '#ffffff'; ctx.font = '800 48px Inter, Arial, sans-serif';
+  ctx.fillText('3-Step Local Pipeline', 110, 212);
+
+  const cards = [
+    { title: 'Prompt', sub: 'Text or Image', col: '#38bdf8', delay: 0.1 },
+    { title: '8GB GPU', sub: 'Local Inference', col: '#facc15', delay: 0.55 },
+    { title: 'Export', sub: 'Zero Watermark', col: '#4ade80', delay: 1.0 },
+  ];
+  cards.forEach((c, i) => {
+    const lt = Math.max(0, t - c.delay);
+    const drawP = easeOut(lt / 0.4);
+    const popP = spring((lt - 0.15) / 0.45);
+    const cx = 110 + i * 295, cy = 285, cw = 265, ch = 320;
+    if (drawP > 0.01) {
+      const perim = 2 * (cw + ch);
+      ctx.save(); ctx.strokeStyle = c.col; ctx.lineWidth = 4;
+      ctx.setLineDash([perim * drawP, perim]);
+      ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 24); ctx.stroke(); ctx.restore();
+    }
+    if (popP > 0.01) {
+      ctx.save();
+      ctx.translate(cx + cw / 2, cy + ch / 2);
+      ctx.scale(0.88 + 0.12 * popP, 0.88 + 0.12 * popP);
+      roundRect(-cw / 2, -ch / 2, cw, ch, 24, 'rgba(30, 41, 59, 0.92)', null);
+      ctx.fillStyle = c.col; ctx.beginPath(); ctx.arc(0, -65, 36, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.font = '800 32px Inter, Arial, sans-serif';
+      ctx.fillText(String(i + 1), 0, -53);
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 32px Inter, Arial, sans-serif';
+      ctx.fillText(c.title, 0, 22);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '500 22px Inter, Arial, sans-serif';
+      ctx.fillText(c.sub, 0, 68);
+      ctx.restore();
+    }
+  });
+  const barP = easeOut((t - 0.3) / 1.8);
+  roundRect(110, 680, 860, 18, 9, '#1e293b', null);
+  if (barP > 0.01) roundRect(110, 680, 860 * barP, 18, 9, '#4ade80', null);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 26px Inter, Arial, sans-serif';
+  ctx.fillText('Apache-2.0 Open Source • Live Demo Below ↓', 540, 770);
+}
+
+// Beat 4: Swiss Grid Kinetic Callout (Top frame)
+function drawSwissCalloutTop(t) {
+  drawDarkStageBg();
+  roundRect(60, 80, 960, 830, 34, '#f5f2ea', null);
+  const p1 = easeOut(t / 0.4);
+  const p2 = easeOut((t - 0.15) / 0.45);
+  ctx.strokeStyle = 'rgba(17,17,17,0.10)'; ctx.lineWidth = 1.5;
+  for (let i = 1; i < 6; i++) {
+    const x = 60 + i * 160;
+    ctx.beginPath(); ctx.moveTo(x, 80); ctx.lineTo(x, 910); ctx.stroke();
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(110, 170, 860 * p1, 80); ctx.clip();
+  ctx.textAlign = 'left'; ctx.fillStyle = '#e63323';
+  ctx.font = '800 34px Inter, Arial, sans-serif';
+  ctx.fillText('01 / ZERO CLOUD COST', 110, 230);
+  ctx.restore();
+
+  ctx.save(); ctx.beginPath(); ctx.rect(110, 280, 860 * p2, 300); ctx.clip();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#111111'; ctx.font = '900 72px Inter, Arial, sans-serif';
+  ctx.fillText('NO SUBSCRIPTIONS.', 110, 380);
+  ctx.fillText('NO WATERMARKS.', 110, 490);
+  ctx.restore();
+
+  ctx.textAlign = 'left';
+  ctx.strokeStyle = '#111111'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(110, 560); ctx.lineTo(110 + 860 * easeOut((t - 0.3) / 0.5), 560); ctx.stroke();
+  ctx.fillStyle = '#475569'; ctx.font = '600 32px Inter, Arial, sans-serif';
+  ctx.fillText('Runs 100% locally on your own hardware.', 110, 640);
+}
+
+// Beat 5: Dark Tech Keynote Giant Metric (Top frame)
+function drawKeynoteMetricTop(t) {
+  drawDarkStageBg();
+  roundRect(60, 80, 960, 830, 34, '#0a0a0a', 'rgba(255,255,255,0.14)', 2.5);
+  const p = easeOut(t / 0.85);
+  const vram = Math.max(1, Math.round(8 * p));
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ff5a1f';
+  ctx.font = '900 220px Inter, Arial, sans-serif';
+  ctx.fillText(`${vram}GB`, 540, 450);
+  ctx.fillStyle = '#f5f5f5';
+  ctx.font = '700 50px Inter, Arial, sans-serif';
+  ctx.fillText('MINIMUM VRAM REQUIRED', 540, 560);
+  ctx.fillStyle = '#8b8b8b';
+  ctx.font = '500 30px Inter, Arial, sans-serif';
+  ctx.fillText('RTX 3060 / 4060 / 5060 Laptops Supported', 540, 635);
+}
+
+// Beat 7: Living Screencast / Terminal Lock-On (Top frame)
+function drawTerminalToggleTop(t) {
+  drawDarkStageBg();
+  roundRect(60, 80, 960, 830, 34, '#050b0f', 'rgba(56,232,255,0.28)', 2.5);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#38e8ff';
+  ctx.font = '700 34px Consolas, monospace';
+  ctx.fillText('LOCAL ENGINE STATUS', 540, 220);
+
+  const locked = t > 0.65;
+  ctx.fillStyle = locked ? '#4ade80' : '#ffb000';
+  ctx.font = '800 72px Consolas, monospace';
+  const pct = locked ? 100 : Math.floor((t * 137) % 99);
+  ctx.fillText(`[ ${pct}% PRIVATE ]`, 540, 380);
+
+  // Animated toggle switch
+  roundRect(390, 470, 300, 120, 60, locked ? '#16a34a' : '#1d3540', '#38e8ff', 3);
+  const kx = locked ? 630 : 450;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(kx, 530, 44, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 28px Consolas, monospace';
+  ctx.fillText(locked ? 'OFFLINE MODE: ACTIVE' : 'VERIFYING WEIGHTS...', 540, 690);
+}
+
+// Beat 8: Data Story Comparison Bars (Top frame)
+function drawDataBarsTop(t) {
+  drawDarkStageBg();
+  roundRect(60, 80, 960, 830, 34, '#fffdf7', null);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#222222';
+  ctx.font = '800 46px Inter, Arial, sans-serif';
+  ctx.fillText('Monthly Cost Comparison', 110, 180);
+
+  const p1 = easeOut(t / 0.6);
+  const p2 = easeOut((t - 0.2) / 0.6);
+  // Cloud API bar
+  ctx.fillStyle = '#64748b'; ctx.font = '700 30px Inter, Arial, sans-serif';
+  ctx.fillText('Cloud AI Video APIs', 110, 300);
+  roundRect(110, 325, 760 * p1, 80, 16, '#457b9d', null);
+  ctx.fillStyle = '#ffffff'; ctx.fillText('$50–$200/mo', 140, 376);
+
+  // FreeVideo bar
+  ctx.fillStyle = '#d62828'; ctx.font = '800 32px Inter, Arial, sans-serif';
+  ctx.fillText('FreeVideo Local Studio', 110, 500);
+  roundRect(110, 525, Math.max(220, 260 * p2), 80, 16, '#d62828', null);
+  ctx.fillStyle = '#ffffff'; ctx.fillText('$0 FOREVER', 140, 576);
+}
+
+// Beat 8: Animated Comment-to-DM Outro CTA Component (replaces plain static box)
+function drawOutroCtaBottom(t) {
+  drawDarkStageBg();
+  // Bottom card container (x=90..990, y=1180..1790)
+  const cardP = spring(t / 0.55);
+  ctx.save();
+  ctx.translate(540, 1485);
+  ctx.scale(0.92 + 0.08 * cardP, 0.92 + 0.08 * cardP);
+  roundRect(-450, -290, 900, 580, 36, '#111827', 'rgba(56, 189, 248, 0.35)', 2.5);
+
+  // Repo header pill + rolling star count
+  roundRect(-390, -240, 780, 76, 20, '#0b0f17', 'rgba(255,255,255,0.10)', 1.5);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '700 28px Consolas, monospace';
+  ctx.fillText('github.com/FlashML-org/FreeVideo', -355, -193);
+
+  // Main title
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 54px Inter, Arial, sans-serif';
+  ctx.fillText('FreeVideo Local AI', 0, -90);
+
+  // Interactive Comment Input Bar typing "LINK"
+  roundRect(-360, -20, 720, 96, 24, '#0f172a', 'rgba(250, 204, 21, 0.65)', 2.5);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 28px Inter, Arial, sans-serif';
+  ctx.fillText('Comment:', -325, 38);
+
+  const typed = 'LINK'.slice(0, Math.min(4, Math.floor(Math.max(0, t - 0.35) * 8)));
+  ctx.fillStyle = '#facc15';
+  ctx.font = '800 36px Inter, Arial, sans-serif';
+  ctx.fillText(typed, -165, 40);
+
+  // Animated Send Button + Click Ripple
+  const sent = t > 1.15;
+  const btnScale = sent ? 1.0 : (t > 0.95 ? 0.92 : 1.0);
+  ctx.save();
+  ctx.translate(250, 28);
+  ctx.scale(btnScale, btnScale);
+  roundRect(-90, -32, 180, 64, 18, sent ? '#4ade80' : '#facc15', null);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#0b0f17';
+  ctx.font = '800 26px Inter, Arial, sans-serif';
+  ctx.fillText(sent ? 'SENT ✓' : 'SEND', 0, 9);
+  ctx.restore();
+
+  // Animated DM Toast Pop-up after click
+  const toastP = spring((t - 1.2) / 0.5);
+  if (toastP > 0.02) {
+    ctx.save();
+    ctx.translate(0, 175 + (1 - toastP) * 30);
+    ctx.scale(0.9 + 0.1 * toastP, 0.9 + 0.1 * toastP);
+    roundRect(-320, -48, 640, 96, 22, 'rgba(22, 163, 74, 0.22)', '#4ade80', 2);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#4ade80';
+    ctx.font = '700 30px Inter, Arial, sans-serif';
+    ctx.fillText('✓ Instant Repo Link Sent to Your DM!', 0, 10);
+    ctx.restore();
+  } else {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 26px Inter, Arial, sans-serif';
+    ctx.fillText('Type "LINK" below to get the 8GB VRAM setup', 0, 175);
+  }
+  ctx.restore();
+}
+
+window.renderProMotionFrame = function(name, t, dur) {
+  if (name === 'motion_graph_bg') drawMotionGraphBg(t);
+  else if (name === 'popup_draw_top') drawPopupDrawTop(t);
+  else if (name === 'swiss_callout_top') drawSwissCalloutTop(t);
+  else if (name === 'keynote_metric_top') drawKeynoteMetricTop(t);
+  else if (name === 'terminal_toggle_top') drawTerminalToggleTop(t);
+  else if (name === 'data_bars_top') drawDataBarsTop(t);
+  else if (name === 'outro_cta_bottom') drawOutroCtaBottom(t);
+  return canvas.toDataURL('image/png');
+};
+</script>
+</body>
+</html>

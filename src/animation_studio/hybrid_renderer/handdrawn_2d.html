@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ArtemisStudio 2D Hand-Drawn Explainer Renderer</title>
+  <style>* { margin: 0; padding: 0; box-sizing: border-box; } body { background: #0A0D12; }</style>
+</head>
+<body>
+  <canvas id="c" width="1080" height="1920"></canvas>
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    function seededRand(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    }
+
+    function sketchLine(x1, y1, x2, y2, col = "#F8FAFC", lw = 4, seed = 1) {
+      const r = seededRand(seed);
+      ctx.save();
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = "round";
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.beginPath();
+        const mx = (x1 + x2) / 2 + (r() - 0.5) * 6;
+        const my = (y1 + y2) / 2 + (r() - 0.5) * 6;
+        ctx.moveTo(x1 + (r() - 0.5) * 3, y1 + (r() - 0.5) * 3);
+        ctx.quadraticCurveTo(mx, my, x2 + (r() - 0.5) * 3, y2 + (r() - 0.5) * 3);
+        ctx.stroke();
+        ctx.globalAlpha = 0.55;
+      }
+      ctx.restore();
+    }
+
+    function sketchRect(x, y, w, h, fill = null, stroke = "#F8FAFC", lw = 4, seed = 10) {
+      if (fill) { ctx.save(); ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); ctx.restore(); }
+      sketchLine(x, y, x + w, y, stroke, lw, seed);
+      sketchLine(x + w, y, x + w, y + h, stroke, lw, seed + 1);
+      sketchLine(x + w, y + h, x, y + h, stroke, lw, seed + 2);
+      sketchLine(x, y + h, x, y, stroke, lw, seed + 3);
+    }
+
+    function sketchCircle(cx, cy, rad, fill = null, stroke = "#F8FAFC", lw = 4, seed = 20) {
+      const r = seededRand(seed);
+      ctx.save();
+      if (fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = stroke; ctx.lineWidth = lw;
+      for (let p = 0; p < 2; p++) {
+        ctx.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          const jr = rad + (r() - 0.5) * 4;
+          const px = cx + Math.cos(a) * jr, py = cy + Math.sin(a) * jr;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.stroke(); ctx.globalAlpha = 0.5;
+      }
+      ctx.restore();
+    }
+
+    function sketchArrow(x1, y1, x2, y2, col = "#A3E635", lw = 5, seed = 40) {
+      sketchLine(x1, y1, x2, y2, col, lw, seed);
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      sketchLine(x2, y2, x2 - Math.cos(ang - 0.45) * 22, y2 - Math.sin(ang - 0.45) * 22, col, lw, seed + 5);
+      sketchLine(x2, y2, x2 - Math.cos(ang + 0.45) * 22, y2 - Math.sin(ang + 0.45) * 22, col, lw, seed + 6);
+    }
+
+    function drawSketchCharacter(cx, cy, scale, pose, t, speechEnergy) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      const bob = Math.sin(t * 4.5) * 6;
+      ctx.translate(0, bob);
+
+      // Hoodie Torso (hand-drawn warm charcoal + lime drawstrings)
+      sketchRect(-80, 30, 160, 190, "#1E293B", "#F8FAFC", 5, 101);
+      sketchLine(-26, 40, -26, 115, "#A3E635", 5, 105);
+      sketchLine(26, 40, 26, 115, "#A3E635", 5, 106);
+
+      // Arms (animated hand-drawn gestures)
+      const waveY = pose === "wave" ? -70 + Math.sin(t * 10) * 25 : pose === "point" ? -35 : 95;
+      sketchLine(-80, 55, -135, 130, "#F8FAFC", 8, 108);
+      sketchLine(80, 55, 145, waveY, "#F8FAFC", 8, 109);
+      sketchCircle(145, waveY, 16, "#F2C19E", "#F8FAFC", 4, 110);
+
+      // Head + Hair
+      sketchCircle(0, -65, 86, "#F2C19E", "#F8FAFC", 5, 120);
+      ctx.fillStyle = "#18181B";
+      ctx.beginPath(); ctx.arc(0, -82, 86, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+      sketchLine(-75, -90, 75, -90, "#F8FAFC", 5, 122);
+
+      // Expressive Blinking Eyes + Eyebrows
+      const blink = (t % 3.1) > 2.95;
+      [-30, 30].forEach((ex, i) => {
+        if (blink) {
+          sketchLine(ex - 14, -65, ex + 14, -65, "#0F172A", 5, 130 + i);
+        } else {
+          sketchCircle(ex, -65, 16, "#FFFFFF", "#0F172A", 4, 132 + i);
+          sketchCircle(ex + 3, -65, 8, "#0F172A", "#0F172A", 2, 134 + i);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.beginPath(); ctx.arc(ex - 2, -70, 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+        const browOff = pose === "confused" && i === 0 ? -10 : 0;
+        sketchLine(ex - 16, -92 + browOff, ex + 16, -94, "#0F172A", 5, 138 + i);
+      });
+
+      // Lip-synced Mouth
+      const mh = Math.max(4, Math.min(22, speechEnergy * 24));
+      ctx.fillStyle = "#3B1318";
+      ctx.beginPath(); ctx.ellipse(0, -24, 18, mh, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawDiagram(diagramType, w, h, t) {
+      const cy = h * 0.56;
+      if (diagramType === "rooftop_solar") {
+        // Sun + Animated Sunbeams
+        sketchCircle(w * 0.78, h * 0.34, 58, "#FACC15", "#FEF08A", 5, 200);
+        for (let i = 0; i < 3; i++) {
+          const p = (t * 0.8 + i * 0.33) % 1.0;
+          sketchArrow(w * 0.72 - p * 180, h * 0.37 + p * 110, w * 0.65 - p * 180, h * 0.41 + p * 110, "#FACC15", 4, 210 + i);
+        }
+        // Hand-drawn Solar Panel + Inverter + Cut
+        sketchRect(w * 0.14, cy - 80, 220, 120, "#1E3A8A", "#38BDF8", 5, 220);
+        sketchLine(w * 0.14, cy - 20, w * 0.14 + 220, cy - 20, "#38BDF8", 3, 225);
+        sketchLine(w * 0.14 + 110, cy - 80, w * 0.14 + 110, cy + 40, "#38BDF8", 3, 226);
+        sketchArrow(w * 0.38, cy - 20, w * 0.54, cy - 20, "#A3E635", 6, 230);
+        sketchRect(w * 0.56, cy - 80, 220, 120, "#111827", "#A3E635", 5, 240);
+        ctx.fillStyle = "#A3E635"; ctx.font = "800 32px monospace"; ctx.textAlign = "center";
+        ctx.fillText("DC -> AC", w * 0.56 + 110, cy - 28);
+        ctx.fillStyle = "#EF4444"; ctx.font = "900 28px monospace";
+        ctx.fillText("GRID OFF!", w * 0.56 + 110, cy + 16);
+      } else if (diagramType === "sos_112") {
+        // Hand-drawn Phone + Pulsing Lime Signal Rings + Tower
+        sketchRect(w * 0.16, cy - 110, 150, 240, "#111827", "#F8FAFC", 5, 300);
+        ctx.fillStyle = "#EF4444"; ctx.font = "900 42px monospace"; ctx.textAlign = "center";
+        ctx.fillText("112", w * 0.16 + 75, cy + 10);
+        for (let i = 0; i < 3; i++) {
+          const rp = (t * 1.1 + i * 0.33) % 1.0;
+          ctx.save(); ctx.strokeStyle = "#A3E635"; ctx.lineWidth = 4; ctx.globalAlpha = 1 - rp;
+          ctx.beginPath(); ctx.arc(w * 0.24, cy - 90, 40 + rp * 220, -0.7, 0.7); ctx.stroke();
+          ctx.restore();
+        }
+        // Cell Tower
+        sketchLine(w * 0.76, cy + 120, w * 0.80, cy - 120, "#38BDF8", 5, 310);
+        sketchLine(w * 0.84, cy + 120, w * 0.80, cy - 120, "#38BDF8", 5, 311);
+        sketchCircle(w * 0.80, cy - 130, 18, "#A3E635", "#F8FAFC", 4, 312);
+      } else {
+        // Generic Hand-Drawn Tech Flow
+        sketchRect(w * 0.12, cy - 70, 200, 130, "#1E293B", "#38BDF8", 5, 400);
+        sketchArrow(w * 0.34, cy - 5, w * 0.62, cy - 5, "#A3E635", 6, 405);
+        sketchRect(w * 0.64, cy - 70, 220, 130, "#111827", "#A3E635", 5, 410);
+        ctx.fillStyle = "#F8FAFC"; ctx.font = "800 30px monospace"; ctx.textAlign = "center";
+        ctx.fillText("INPUT", w * 0.12 + 100, cy + 5);
+        ctx.fillStyle = "#A3E635";
+        ctx.fillText("ENGINE", w * 0.64 + 110, cy + 5);
+      }
+    }
+
+    window.renderHandDrawnFrame = function (shot, localTime, dialogueLine, speechEnergy) {
+      const w = canvas.width, h = canvas.height;
+      // 1. Hand-drawn dark blueprint grid background
+      ctx.fillStyle = shot.bg || "#0A0D12";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 2;
+      const step = Math.round(w / 12);
+      for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      // 2. Micro-HUD (top-left location + top-right tag)
+      if (shot.tech_loc) {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.beginPath(); ctx.roundRect(w * 0.06, h * 0.05, w * 0.45, h * 0.032, 10); ctx.fill();
+        ctx.fillStyle = "#A3E635"; ctx.beginPath(); ctx.arc(w * 0.085, h * 0.066, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#E2E8F0"; ctx.font = `700 ${Math.round(h * 0.015)}px monospace`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(shot.tech_loc.toUpperCase(), w * 0.108, h * 0.066);
+      }
+      if (shot.tech_tag) {
+        ctx.fillStyle = "rgba(163, 230, 53, 0.16)";
+        ctx.beginPath(); ctx.roundRect(w * 0.64, h * 0.05, w * 0.30, h * 0.032, 10); ctx.fill();
+        ctx.strokeStyle = "#A3E635"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = "#A3E635"; ctx.font = `800 ${Math.round(h * 0.014)}px monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(shot.tech_tag.toUpperCase(), w * 0.79, h * 0.066);
+      }
+
+      // 3. Hand-drawn Character OR Hand-drawn Schematic Diagram
+      if (shot.diagram) {
+        drawDiagram(shot.diagram, w, h, localTime);
+      }
+      if (shot.show_char !== false) {
+        const cx = shot.diagram ? w * 0.24 : w * 0.5;
+        const cy = shot.diagram ? h * 0.78 : h * 0.60;
+        const sc = (w / 1080) * (shot.diagram ? 0.95 : 1.55);
+        drawSketchCharacter(cx, cy, sc, shot.pose || "idle", localTime, speechEnergy);
+      }
+
+      // 4. Upper-Third Kinetic Captions (white + lime-green active word, auto-fit)
+      if (dialogueLine && dialogueLine.text) {
+        const words = dialogueLine.text.trim().split(/\s+/);
+        const prog = Math.max(0, Math.min(1, localTime / Math.max(0.2, shot.dur || 2.2)));
+        const activeIdx = Math.min(words.length - 1, Math.floor(prog * words.length));
+        const chunkIdx = Math.floor(activeIdx / 3);
+        const lineWords = words.slice(chunkIdx * 3, (chunkIdx + 1) * 3);
+        const localActive = activeIdx - chunkIdx * 3;
+
+        let fontSize = Math.round(h * 0.028);
+        ctx.font = `900 ${fontSize}px system-ui, sans-serif`;
+        let gap = Math.round(fontSize * 0.42);
+        let widths = lineWords.map((wd) => ctx.measureText(wd.toUpperCase()).width);
+        let totalW = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, lineWords.length - 1);
+        if (totalW > w * 0.84) {
+          fontSize = Math.max(18, Math.floor(fontSize * ((w * 0.84) / (totalW * 1.12))));
+          ctx.font = `900 ${fontSize}px system-ui, sans-serif`;
+          gap = Math.round(fontSize * 0.42);
+          widths = lineWords.map((wd) => ctx.measureText(wd.toUpperCase()).width);
+          totalW = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, lineWords.length - 1);
+        }
+
+        let x = (w - totalW) / 2;
+        const y = Math.round(h * 0.22);
+        lineWords.forEach((wd, i) => {
+          const up = wd.toUpperCase();
+          const isAct = i === localActive;
+          ctx.save();
+          ctx.translate(x + widths[i] / 2, y);
+          if (isAct) ctx.scale(1.1, 1.1);
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.lineWidth = Math.max(5, Math.round(fontSize * 0.20));
+          ctx.strokeStyle = "#050709"; ctx.strokeText(up, 0, 0);
+          ctx.fillStyle = isAct ? "#A3E635" : "#FFFFFF";
+          ctx.fillText(up, 0, 0);
+          ctx.restore();
+          x += widths[i] + gap;
+        });
+      }
+
+      // 5. Subtle Bottom Watermark
+      ctx.fillStyle = "rgba(226, 232, 240, 0.35)";
+      ctx.font = `700 ${Math.round(h * 0.013)}px monospace`;
+      ctx.textAlign = "center";
+      ctx.fillText("@UNOPTIMISEAI", w / 2, h * 0.93);
+
+      return canvas.toDataURL("image/jpeg", 0.90);
+    };
+
+    window.setCanvasSize = (w, h) => { canvas.width = w; canvas.height = h; };
+  </script>
+</body>
+</html>

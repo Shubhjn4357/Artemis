@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>KtHkoRVMz8w Clone — 2.5D Assets + Chibi Style</title>
+  <style>* { margin: 0; padding: 0; box-sizing: border-box; } body { background: #0b0e17; }</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+
+function draw25DLab(W, H) {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#3a2414'); g.addColorStop(0.65, '#59371f'); g.addColorStop(1, '#26170c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // 2.5D Perspective Wooden Bookshelves + Books + Glass Flasks
+  for (let row = 0; row < 4; row++) {
+    const sy = 220 + row * 260;
+    ctx.fillStyle = '#2a180c'; ctx.fillRect(30, sy, W - 60, 22);
+    for (let bx = 50; bx < W - 80; bx += 48) {
+      if ((bx + row * 17) % 5 === 0) {
+        // 2.5D Glass Flask
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.35)';
+        ctx.beginPath(); ctx.arc(bx + 18, sy - 24, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(bx + 12, sy - 60, 12, 22);
+      } else {
+        const bh = 95 + ((bx * 7 + row * 13) % 45);
+        ctx.fillStyle = ['#7f1d1d','#1e3a8a','#14532d','#78350f','#92400e'][(bx + row) % 5];
+        ctx.fillRect(bx, sy - bh, 38, bh);
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2; ctx.strokeRect(bx, sy - bh, 38, bh);
+      }
+    }
+  }
+  // Golden window light shafts + wooden desk foreground
+  ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
+  ctx.beginPath(); ctx.moveTo(W * 0.72, 0); ctx.lineTo(W, 0); ctx.lineTo(W * 0.45, H * 0.75); ctx.lineTo(W * 0.05, H * 0.75); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#4a2c16'; ctx.fillRect(0, H * 0.69, W, H * 0.31);
+  ctx.strokeStyle = '#1e1007'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, H * 0.69); ctx.lineTo(W, H * 0.69); ctx.stroke();
+}
+
+function draw25DMap(W, H, dark = false) {
+  ctx.fillStyle = dark ? '#111c24' : '#c9b38c';
+  ctx.fillRect(0, 0, W, H);
+  // Textured mountain range top + rivers
+  ctx.fillStyle = dark ? '#1e2e38' : '#a89068';
+  for (let mx = 0; mx < W; mx += 110) {
+    ctx.beginPath(); ctx.moveTo(mx, 280); ctx.lineTo(mx + 55, 130 + (mx % 60)); ctx.lineTo(mx + 120, 280); ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = dark ? '#38bdf8' : '#5c7c72'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(W * 0.15, 290); ctx.bezierCurveTo(W * 0.45, 580, W * 0.30, 980, W * 0.78, 1520); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W * 0.85, 340); ctx.bezierCurveTo(W * 0.55, 650, W * 0.65, 1100, W * 0.22, 1600); ctx.stroke();
+  // Map labels
+  ctx.fillStyle = dark ? '#94a3b8' : '#3f2e18'; ctx.font = 'bold 28px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('GUJARAT • AHMEDABAD (1969)', W * 0.5, 310);
+  ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(W * 0.44, 620, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(W * 0.66, 780, 12, 0, Math.PI * 2); ctx.fill();
+}
+
+function draw25DProp(prop, x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.lineWidth = 5; ctx.strokeStyle = '#111827';
+  if (prop === 'crate') {
+    // 2.5D Wooden Crate overflowing with Yellow Nirma Packets (like skeleton crate in ref!)
+    ctx.fillStyle = '#784723'; ctx.fillRect(-110, -40, 220, 130); ctx.strokeRect(-110, -40, 220, 130);
+    ctx.fillStyle = '#965d32'; ctx.fillRect(-120, -58, 240, 28); ctx.strokeRect(-120, -58, 240, 28);
+    for (let i = -75; i <= 55; i += 44) {
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.roundRect(i, -92, 42, 48, 6); ctx.fill(); ctx.stroke();
+    }
+  } else if (prop === 'easel') {
+    ctx.strokeStyle = '#5c3a21'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(-75, 130); ctx.lineTo(0, -130); ctx.lineTo(75, 130); ctx.stroke();
+    ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#111827'; ctx.lineWidth = 5;
+    ctx.fillRect(-95, -105, 190, 145); ctx.strokeRect(-95, -105, 190, 145);
+    ctx.fillStyle = '#dc2626'; ctx.font = 'bold 26px Consolas'; ctx.textAlign = 'center'; ctx.fillText('SURF ₹13', 0, -48);
+    ctx.fillStyle = '#16a34a'; ctx.fillText('NIRMA ₹3.5', 0, 2);
+  } else if (prop === 'packet') {
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.roundRect(-65, -110, 130, 180, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#dc2626'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('NIRMA', 0, -15);
+    ctx.fillStyle = '#111827'; ctx.font = 'bold 22px Consolas'; ctx.fillText('₹3.50/KG', 0, 28);
+  }
+  ctx.restore();
+}
+
+function drawChibi(role, x, y, s, t) {
+  ctx.save(); ctx.translate(x, y + Math.sin(t * 4.5) * 6); ctx.scale(s, s);
+  ctx.lineWidth = 6; ctx.strokeStyle = '#111827'; ctx.lineJoin = 'round';
+  ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.beginPath(); ctx.ellipse(0, 185, 76, 18, 0, 0, Math.PI * 2); ctx.fill();
+  const col = role === 'chemist' ? '#f8fafc' : role === 'exec' ? '#1e293b' : '#b45309';
+  ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(-64, 8, 128, 165, 42); ctx.fill(); ctx.stroke();
+  if (role === 'exec') { ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.moveTo(-10, 18); ctx.lineTo(10, 18); ctx.lineTo(0, 110); ctx.closePath(); ctx.fill(); }
+  // Pointer stick
+  ctx.beginPath(); ctx.moveTo(62, 80); ctx.lineTo(140, 12); ctx.stroke();
+  // Head
+  ctx.fillStyle = '#e5ae86'; ctx.beginPath(); ctx.arc(0, -64, 80, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#18181b'; ctx.beginPath(); ctx.arc(0, -80, 80, Math.PI * 1.03, Math.PI * 1.97); ctx.fill(); ctx.stroke();
+  [-28, 28].forEach(ex => {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, -60, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(ex, -60, 6, 0, Math.PI * 2); ctx.fill();
+    if (role !== 'exec') { ctx.beginPath(); ctx.arc(ex, -60, 22, 0, Math.PI * 2); ctx.stroke(); }
+  });
+  if (role !== 'exec') { ctx.beginPath(); ctx.moveTo(-6, -60); ctx.lineTo(6, -60); ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(0, -26, 14, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+  ctx.restore();
+}
+
+function drawArchivalPhotoCard(beat, W) {
+  ctx.save();
+  const cw = 640, ch = 360, cx = W / 2 - cw / 2, cy = 370;
+  // Soft 2.5D card shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.roundRect(cx + 10, cy + 12, cw, ch, 16); ctx.fill();
+
+  // Cream archival mount
+  ctx.fillStyle = '#ede6d3'; ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, 16); ctx.fill();
+  ctx.strokeStyle = '#111827'; ctx.lineWidth = 5; ctx.stroke();
+
+  // Vintage photo inner frame with subtle sepia gradient
+  const ix = cx + 26, iy = cy + 24, iw = cw - 52, ih = ch - 92;
+  const grad = ctx.createLinearGradient(ix, iy, ix, iy + ih);
+  grad.addColorStop(0, '#d6ccb2');
+  grad.addColorStop(1, '#b5a888');
+  ctx.fillStyle = grad;
+  ctx.fillRect(ix, iy, iw, ih);
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(ix, iy, iw, ih); ctx.clip();
+
+  // Subtle archival scanlines
+  ctx.strokeStyle = 'rgba(92, 75, 55, 0.08)'; ctx.lineWidth = 1;
+  for (let y = iy; y < iy + ih; y += 8) {
+    ctx.beginPath(); ctx.moveTo(ix, y); ctx.lineTo(ix + iw, y); ctx.stroke();
+  }
+
+  const midX = ix + iw / 2, midY = iy + ih / 2;
+  const id = beat.id || 'K01';
+
+  if (id === 'K01') {
+    // 1969 Backyard Lab: Wooden shelf, Erlenmeyer flask, yellow powder mound, Rs 3.50 stamp
+    ctx.fillStyle = '#7c5338'; ctx.fillRect(ix, iy + ih - 44, iw, 44);
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.strokeRect(ix, iy + ih - 44, iw, 44);
+    // Flask
+    ctx.fillStyle = '#bae6fd';
+    ctx.beginPath(); ctx.moveTo(midX - 110, iy + 55); ctx.lineTo(midX - 86, iy + 55);
+    ctx.lineTo(midX - 60, iy + ih - 44); ctx.lineTo(midX - 136, iy + ih - 44); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.moveTo(midX - 122, iy + 148); ctx.lineTo(midX - 74, iy + 148);
+    ctx.lineTo(midX - 62, iy + ih - 44); ctx.lineTo(midX - 134, iy + ih - 44); ctx.closePath(); ctx.fill();
+    // Yellow powder bowl
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(midX + 55, iy + ih - 44, 62, Math.PI, 0); ctx.fill(); ctx.stroke();
+    // Red archival stamp
+    ctx.save(); ctx.translate(midX + 165, iy + 88); ctx.rotate(-0.18);
+    ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 4;
+    ctx.strokeRect(-72, -26, 144, 52);
+    ctx.fillStyle = '#b91c1c'; ctx.font = 'bold 26px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('₹3.50 / KG', 0, 9);
+    ctx.restore();
+  } else if (id === 'K02') {
+    // Vintage Gujarat -> India route map
+    ctx.fillStyle = '#e7d7b4';
+    ctx.beginPath();
+    ctx.moveTo(ix + 110, iy + 40); ctx.lineTo(ix + 250, iy + 30); ctx.lineTo(ix + 390, iy + 95);
+    ctx.lineTo(ix + 470, iy + 175); ctx.lineTo(ix + 320, iy + 245); ctx.lineTo(ix + 190, iy + 210);
+    ctx.lineTo(ix + 95, iy + 125); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3; ctx.stroke();
+    // Dashed red expansion route
+    ctx.setLineDash([10, 8]); ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(ix + 155, iy + 135);
+    ctx.quadraticCurveTo(ix + 275, iy + 80, ix + 395, iy + 150); ctx.stroke();
+    ctx.setLineDash([]);
+    // City pins
+    for (const [px, py, lbl] of [[ix + 155, iy + 135, 'AHMEDABAD'], [ix + 300, iy + 108, 'DELHI'], [ix + 395, iy + 150, 'BOMBAY']]) {
+      ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#111827'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = '#111827'; ctx.font = 'bold 16px Consolas, monospace'; ctx.textAlign = 'center';
+      ctx.fillText(lbl, px, py - 16);
+    }
+  } else if (id === 'K03') {
+    // 1969 Surf Monopoly: Tall Rs 13 bar vs tiny Rs 3.50 bar
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(ix + 80, iy + ih - 36); ctx.lineTo(ix + iw - 80, iy + ih - 36); ctx.stroke();
+    // Surf bar
+    ctx.fillStyle = '#1d4ed8'; ctx.fillRect(midX - 150, iy + 46, 110, ih - 82);
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.strokeRect(midX - 150, iy + 46, 110, ih - 82);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 24px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('SURF', midX - 95, iy + 88);
+    ctx.fillStyle = '#fde047'; ctx.fillText('₹13', midX - 95, iy + 124);
+    // Nirma bar
+    ctx.fillStyle = '#facc15'; ctx.fillRect(midX + 40, iy + ih - 86, 110, 50);
+    ctx.strokeRect(midX + 40, iy + ih - 86, 110, 50);
+    ctx.fillStyle = '#111827'; ctx.font = 'bold 22px Consolas, monospace';
+    ctx.fillText('₹3.50', midX + 95, iy + ih - 54);
+    ctx.fillStyle = '#b91c1c'; ctx.font = 'bold 20px Georgia, serif';
+    ctx.fillText('MONOPOLY', midX - 95, iy + 32);
+  } else if (id === 'K04') {
+    // Vintage bicycle + yellow sacks + neighborhood houses
+    ctx.fillStyle = '#9ca3af'; ctx.fillRect(ix, iy + ih - 34, iw, 34);
+    // Houses silhouette
+    ctx.fillStyle = '#92400e';
+    for (const hx of [ix + 55, ix + 430]) {
+      ctx.fillRect(hx, iy + 80, 90, ih - 114);
+      ctx.beginPath(); ctx.moveTo(hx - 10, iy + 80); ctx.lineTo(hx + 45, iy + 40); ctx.lineTo(hx + 100, iy + 80); ctx.closePath(); ctx.fill();
+    }
+    // Bicycle wheels + frame
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(midX - 58, iy + ih - 64, 32, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(midX + 62, iy + ih - 64, 32, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(midX - 58, iy + ih - 64); ctx.lineTo(midX - 10, iy + ih - 106);
+    ctx.lineTo(midX + 48, iy + ih - 106); ctx.lineTo(midX + 62, iy + ih - 64);
+    ctx.moveTo(midX - 10, iy + ih - 106); ctx.lineTo(midX + 4, iy + ih - 64);
+    ctx.stroke();
+    // Yellow powder sack on carrier
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.roundRect(midX - 90, iy + ih - 134, 52, 34, 8); ctx.fill(); ctx.stroke();
+  } else if (id === 'K05') {
+    // Iconic Nirma yellow packet + dancing girl silhouette
+    const px = midX - 95, py = iy + 26, pw = 190, ph = ih - 52;
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 10); ctx.fill();
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 4; ctx.stroke();
+    // Red banner
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(px + 12, py + 18, pw - 24, 48);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 30px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('NIRMA', midX, py + 52);
+    // White frock dancer silhouette
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(midX, py + 98, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(midX, py + 113); ctx.lineTo(midX - 42, py + 178); ctx.lineTo(midX + 42, py + 178); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#111827'; ctx.font = 'bold 16px Consolas, monospace';
+    ctx.fillText('WASHING POWDER', midX, py + ph - 14);
+  } else if (id === 'K06') {
+    // 1987 Market takeover graph: Nirma overtaking Surf + #1 badge
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(ix + 70, iy + 30); ctx.lineTo(ix + 70, iy + ih - 36); ctx.lineTo(ix + iw - 60, iy + ih - 36); ctx.stroke();
+    // Surf flat line
+    ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(ix + 80, iy + 110); ctx.lineTo(ix + iw - 80, iy + 135); ctx.stroke();
+    // Nirma soaring curve
+    ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(ix + 80, iy + ih - 50);
+    ctx.quadraticCurveTo(midX - 10, iy + ih - 65, ix + iw - 85, iy + 46); ctx.stroke();
+    // #1 Stamp
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(ix + iw - 96, iy + 62, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#111827'; ctx.font = 'bold 26px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('#1', ix + iw - 96, iy + 71);
+    ctx.fillStyle = '#b91c1c'; ctx.font = 'bold 20px Consolas, monospace';
+    ctx.fillText('1987: WHEEL COUNTER-LAUNCH', midX, iy + 32);
+  } else {
+    // K07: Split binary debate 1 (PRICE) vs 2 (JINGLE)
+    ctx.fillStyle = '#fef08a'; ctx.fillRect(ix + 24, iy + 24, iw / 2 - 36, ih - 48);
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.strokeRect(ix + 24, iy + 24, iw / 2 - 36, ih - 48);
+    ctx.fillStyle = '#dbeafe'; ctx.fillRect(midX + 12, iy + 24, iw / 2 - 36, ih - 48);
+    ctx.strokeRect(midX + 12, iy + 24, iw / 2 - 36, ih - 48);
+    ctx.fillStyle = '#111827'; ctx.textAlign = 'center';
+    ctx.font = 'bold 44px Consolas, monospace';
+    ctx.fillText('1', ix + 24 + (iw / 2 - 36) / 2, iy + 95);
+    ctx.fillText('2', midX + 12 + (iw / 2 - 36) / 2, iy + 95);
+    ctx.font = 'bold 22px Consolas, monospace';
+    ctx.fillText('₹3.50 PRICE', ix + 24 + (iw / 2 - 36) / 2, iy + 150);
+    ctx.fillText('TV JINGLE', midX + 12 + (iw / 2 - 36) / 2, iy + 150);
+  }
+  ctx.restore();
+
+  // Inner frame border
+  ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3; ctx.strokeRect(ix, iy, iw, ih);
+
+  // Bottom archival label
+  ctx.fillStyle = '#111827'; ctx.font = 'bold 22px Consolas, monospace'; ctx.textAlign = 'center';
+  ctx.fillText(beat.card, W / 2, cy + ch - 28);
+  ctx.restore();
+}
+
+window.renderKTClone = function(beat, t, W = 1080, H = 1920) {
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  if (beat.bg === 'lab' || beat.bg === 'study') draw25DLab(W, H);
+  else draw25DMap(W, H, beat.bg === 'darkmap');
+
+  drawArchivalPhotoCard(beat, W);
+  if (beat.char === 'both') {
+    drawChibi('chemist', W * 0.34, H * 0.64, 1.32, t);
+    drawChibi('exec', W * 0.68, H * 0.64, 1.32, t + 0.4);
+  } else {
+    drawChibi(beat.char, W * 0.36, H * 0.63, 1.42, t);
+    if (beat.prop && beat.prop !== 'none') draw25DProp(beat.prop, W * 0.72, H * 0.67, 1.25);
+  }
+
+  // Top dark pill header (KtHkoRVMz8w exact style)
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.90)';
+  ctx.beginPath(); ctx.roundRect(W / 2 - 330, 230, 660, 74, 37); ctx.fill();
+  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = '#fde047'; ctx.font = '800 32px Consolas, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(beat.pill, W / 2, 267);
+
+  // Bottom dark pill caption (exact KtHkoRVMz8w style)
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.beginPath(); ctx.roundRect(W / 2 - 390, H - 290, 780, 76, 18); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.font = '700 38px "Nirmala UI", "Segoe UI", sans-serif';
+  ctx.fillText(beat.cap, W / 2, H - 252);
+  ctx.restore();
+  return c.toDataURL('image/jpeg', 0.92);
+};
+</script>
+</body>
+</html>

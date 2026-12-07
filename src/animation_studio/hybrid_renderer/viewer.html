@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Artemis 3D/2D Hybrid Animation Renderer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #030509; overflow: hidden; display: flex; align-items: center; justify-content: center; height: 100vh; }
+    canvas { display: none; }
+    #composite { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <canvas id="webgl" width="1920" height="1080"></canvas>
+  <canvas id="hud" width="1920" height="1080"></canvas>
+  <canvas id="composite" width="1920" height="1080"></canvas>
+
+  <script src="three.min.js"></script>
+  <script src="GLTFLoader.js"></script>
+  <script src="anim_core.js"></script>
+  <script src="lighting_color.js"></script>
+  <script src="face_and_fx.js"></script>
+  <script src="char_rig.js"></script>
+  <script src="char_animator.js"></script>
+  <script src="environments.js"></script>
+  <script src="blocktoon_rig.js"></script>
+  <script src="blocktoon_envs.js"></script>
+  <script src="blocktoon_clips.js"></script>
+  <script src="world_vehicles_fx.js"></script>
+  <script src="stage_director.js"></script>
+  <script>
+    window.bootstrapRenderer = function (bibleOrCast, width, height, animaticMode, preset) {
+      ["webgl", "hud", "composite"].forEach((id) => {
+        const c = document.getElementById(id);
+        c.width = width;
+        c.height = height;
+      });
+      window.HybridDirector.init(bibleOrCast, width, height, animaticMode, preset || "hybrid");
+      return true;
+    };
+    window.stepShotFrame = function (shot, localTime, dialogueLine, speechEnergy, viseme) {
+      return window.HybridDirector.renderFrame(shot, localTime, dialogueLine, speechEnergy, viseme);
+    };
+
+    // Live 3D Studio Interactive Bridge via postMessage (Preview = Export Parity)
+    window.addEventListener("message", (ev) => {
+      const msg = ev.data || {};
+      if (msg.type === "blocktoon_init") {
+        window.bootstrapRenderer(msg.cast || [], msg.width || 540, msg.height || 960, false, "blocktoon");
+      } else if (msg.type === "blocktoon_frame") {
+        window.stepShotFrame(msg.shot, msg.localTime || 0, msg.dialogueLine || null, msg.speechEnergy || 0, msg.viseme || "Neutral");
+      }
+    });
+  </script>
+</body>
+</html>

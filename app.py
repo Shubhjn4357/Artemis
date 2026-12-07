@@ -1,0 +1,17 @@
+"""
+Hugging Face Spaces (Gradio SDK) entrypoint.
+Mounts the FastAPI Artemis Studio backend on port 7860 with a minimal Gradio status landing page.
+"""
+import os
+import gradio as gr
+import uvicorn
+from src.web_studio.server import app
+
+with gr.Blocks(title="Artemis Studio Backend") as status_ui:
+    gr.Markdown("# Artemis Studio Backend\nFastAPI backend is running. Use `/api/status` or connect this Space URL in your frontend Settings.")
+
+mounted_app = gr.mount_gradio_app(app, status_ui, path="/hf-ui")
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "7860"))
+    uvicorn.run(mounted_app, host="0.0.0.0", port=port)

@@ -1,0 +1,174 @@
+"""
+Local Model Hub routes for ArtemisStudio.
+Discovers real local AI capabilities: Ollama LLMs, Faster-Whisper / Whisper,
+FFmpeg, and local vision/segmentation runtimes. Never fakes availability.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+models_router = APIRouter(prefix="/api/models/local", tags=["local-models"])
+
+_CONFIG_PATH = Path("workspace") / "local_models_config.json"
+
+
+def _load_config() -> Dict[str, Any]:
+    if _CONFIG_PATH.exists():
+        try:
+            return json.loads(_CONFIG_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {
+        "active_llm": None,
+        "ollama_url": "http://localhost:11434",
+        "whisper_model": "base",
+        "whisper_device": "auto",
+    }
+
+
+def _save_config(cfg: Dict[str, Any]) -> None:
+    _CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _CONFIG_PATH.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+
+def _probe_ollama(base_url: str) -> Dict[str, Any]:
+    url = f"{base_url.rstrip('/')}/api/tags"
+    try:
+        req = urllib.request.Request(url, method="GET")
+        with urllib.request.urlopen(req, timeout=2.0) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            models = [
+                {
+                    "name": m.get("name", ""),
+                    "size_gb": round((m.get("size", 0) or 0) / (1024**3), 2),
+                    "modified_at": m.get("modified_at"),
+                }
+                for m in data.get("models", [])
+                if m.get("name")
+            ]
+            return {"available": True, "url": base_url, "models": models, "error": None}
+    except Exception as exc:
+        return {"available": False, "url": base_url, "models": [], "error": str(exc)}
+
+
+def _has_module(name: str) -> bool:
+    return importlib.util.find_spec(name) is not None
+
+
+@models_router.get("/status")
+async def get_local_models_status() -> Dict[str, Any]:
+    """Return real availability of local AI models and media engines."""
+    cfg = _load_config()
+    ollama = _probe_ollama(cfg.get("ollama_url", "http://localhost:11434"))
+    ffmpeg_path = shutil.which("ffmpeg")
+    ffprobe_path = shutil.which("ffprobe")
+
+    has_faster_whisper = _has_module("faster_whisper")
+    has_whisper = _has_module("whisper")
+    has_torch = _has_module("torch")
+    cuda_available = False
+    if has_torch:
+        try:
+            import torch  # type: ignore
+            cuda_available = bool(torch.cuda.is_available())
+        except Exception:
+            cuda_available = False
+
+    return {
+        "config": cfg,
+        "ollama": ollama,
+        "whisper": {
+            "available": has_faster_whisper or has_whisper,
+            "backend": "faster-whisper" if has_faster_whisper else ("openai-whisper" if has_whisper else None),
+            "cuda_available": cuda_available,
+            "supported_sizes": ["tiny", "base", "small", "medium", "large-v3"],
+        },
+        "vision": {
+            "mediapipe": _has_module("mediapipe"),
+            "rembg": _has_module("rembg"),
+            "opencv": _has_module("cv2"),
+        },
+        "media_engine": {
+            "ffmpeg": bool(ffmpeg_path),
+            "ffmpeg_path": ffmpeg_path,
+            "ffprobe": bool(ffprobe_path),
+        },
+    }
+
+
+class UpdateLocalModelConfig(BaseModel):
+    active_llm: Optional[str] = None
+    ollama_url: Optional[str] = None
+    whisper_model: Optional[str] = None
+    whisper_device: Optional[str] = None
+
+
+@models_router.post("/config")
+async def update_local_models_config(payload: UpdateLocalModelConfig) -> Dict[str, Any]:
+    """Persist active local model preferences."""
+    cfg = _load_config()
+    if payload.active_llm is not None:
+        cfg["active_llm"] = payload.active_llm
+    if payload.ollama_url is not None:
+        cfg["ollama_url"] = payload.ollama_url
+    if payload.whisper_model is not None:
+        if payload.whisper_model not in {"tiny", "base", "small", "medium", "large-v3"}:
+            raise HTTPException(status_code=400, detail="Unsupported Whisper model size")
+        cfg["whisper_model"] = payload.whisper_model
+    if payload.whisper_device is not None:
+        if payload.whisper_device not in {"auto", "cpu", "cuda"}:
+            raise HTTPException(status_code=400, detail="Unsupported Whisper device")
+        cfg["whisper_device"] = payload.whisper_device
+    _save_config(cfg)
+    return {"ok": True, "config": cfg}
+
+
+class LocalChatRequest(BaseModel):
+    prompt: str
+    model: Optional[str] = None
+    system: Optional[str] = None
+
+
+@models_router.post("/chat")
+async def run_local_llm_chat(payload: LocalChatRequest) -> Dict[str, Any]:
+    """Run a real completion against the local Ollama instance."""
+    cfg = _load_config()
+    model = payload.model or cfg.get("active_llm")
+    if not model:
+        raise HTTPException(status_code=400, detail="No active local LLM selected")
+
+    base_url = cfg.get("ollama_url", "http://localhost:11434").rstrip("/")
+    body: Dict[str, Any] = {
+        "model": model,
+        "prompt": payload.prompt,
+        "stream": False,
+    }
+    if payload.system:
+        body["system"] = payload.system
+
+    req = urllib.request.Request(
+        f"{base_url}/api/generate",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30.0) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return {
+                "model": model,
+                "response": data.get("response", ""),
+                "done": bool(data.get("done", True)),
+            }
+    except urllib.error.URLError as exc:
+        raise HTTPException(status_code=503, detail=f"Ollama unreachable: {exc}") from exc

@@ -1,0 +1,168 @@
+"""
+Quality Control Gates A-E for Universal Agentic Video Studio (UAVS-001 Section 12).
+Validates Story, Art, Animation, Audio, and Final Render (FFprobe when MP4 exists).
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List
+
+from src.universal_studio.schemas import (
+    CreativeBrief,
+    EngineRenderResult,
+    QualityGateItem,
+    QualityGateReport,
+    UniversalStoryboard,
+    VisualIdentity,
+)
+
+
+def _probe_video(mp4_path: Path) -> Dict[str, Any]:
+    """Inspect rendered MP4 streams with ffprobe."""
+    if not mp4_path.exists() or shutil.which("ffprobe") is None:
+        return {}
+    cmd = [
+        "ffprobe",
+        "-v",
+        "quiet",
+        "-print_format",
+        "json",
+        "-show_format",
+        "-show_streams",
+        str(mp4_path),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if res.returncode != 0:
+        return {}
+    try:
+        return json.loads(res.stdout)
+    except Exception:
+        return {}
+
+
+def run_quality_gates(
+    brief: CreativeBrief,
+    visual_identity: VisualIdentity,
+    storyboard: UniversalStoryboard,
+    render_result: EngineRenderResult,
+) -> QualityGateReport:
+    """Evaluate Quality Control Gates A-E and return structured PASS/FAIL/NEEDS_REVIEW report."""
+    gates: List[QualityGateItem] = []
+
+    # Gate A: Story approval
+    has_scenes = len(storyboard.scenes) >= 3
+    has_hook = bool(storyboard.scenes and storyboard.scenes[0].narration.strip())
+    story_status = "PASS" if (has_scenes and has_hook) else "FAIL"
+    gates.append(QualityGateItem(
+        gate="A",
+        name="Story Approval",
+        status=story_status,
+        details=[
+            f"Narrative structure: {brief.narrative_structure}",
+            f"Scene count: {len(storyboard.scenes)}",
+        ],
+    ))
+
+    # Gate B: Art approval
+    required_tokens = {"background", "surface", "primary", "text_primary"}
+    has_tokens = required_tokens.issubset(set(visual_identity.color_tokens.keys()))
+    has_typo = bool(visual_identity.typography.get("headline") and visual_identity.typography.get("body"))
+    art_status = "PASS" if (has_tokens and has_typo) else "FAIL"
+    gates.append(QualityGateItem(
+        gate="B",
+        name="Art Approval",
+        status=art_status,
+        details=[
+            f"Art direction: {visual_identity.art_direction}",
+            f"Animation category: {visual_identity.animation_category}",
+        ],
+    ))
+
+    # Gate C: Animation approval (frame-exact monotonic bounds + contiguous timing + anti-slop)
+    monotonic = all(
+        s.end > s.start and s.end_frame(brief.fps) > s.start_frame(brief.fps)
+        for s in storyboard.scenes
+    )
+    contiguous = all(
+        abs(storyboard.scenes[i].start - storyboard.scenes[i - 1].end) <= 0.05
+        for i in range(1, len(storyboard.scenes))
+    )
+    slop_terms = {"blink_indicator", "rec_blink", "fake_pulse_dot"}
+    no_blink_slop = not any(
+        slop_terms & {str(t.get("style", "")).lower() for t in s.text}
+        for s in storyboard.scenes
+    )
+    anim_status = "PASS" if (monotonic and contiguous and no_blink_slop) else "FAIL"
+    gates.append(QualityGateItem(
+        gate="C",
+        name="Animation Approval",
+        status=anim_status,
+        details=[
+            f"FPS timebase: {brief.fps}",
+            f"Frame-exact contiguous scenes: {monotonic and contiguous}",
+            f"Zero blink-indicator AI slop: {no_blink_slop}",
+        ],
+    ))
+
+    # Gate D: Audio approval
+    has_audio_plan = all(bool(s.narration.strip()) for s in storyboard.scenes)
+    audio_status = "PASS" if has_audio_plan else "NEEDS_REVIEW"
+    gates.append(QualityGateItem(
+        gate="D",
+        name="Audio Approval",
+        status=audio_status,
+        details=[f"Language: {brief.language}", f"Narration beats present: {has_audio_plan}"],
+    ))
+
+    # Gate E: Final rendering approval (codecs + CFR frame uniformity)
+    if render_result.output_path and Path(render_result.output_path).exists():
+        probe = _probe_video(Path(render_result.output_path))
+        streams = probe.get("streams", [])
+        v_streams = [s for s in streams if s.get("codec_type") == "video"]
+        a_streams = [s for s in streams if s.get("codec_type") == "audio"]
+        cfr_ok = True
+        if v_streams:
+            avg_fr = v_streams[0].get("avg_frame_rate")
+            r_fr = v_streams[0].get("r_frame_rate")
+            cfr_ok = bool(avg_fr and r_fr and avg_fr == r_fr)
+        ok_render = bool(v_streams and a_streams and cfr_ok)
+        e_status = "PASS" if ok_render else "FAIL"
+        e_details = [
+            f"Output: {render_result.output_path}",
+            f"Video streams: {len(v_streams)}, Audio streams: {len(a_streams)}, CFR uniform: {cfr_ok}",
+        ]
+    elif render_result.status == "prepared":
+        e_status = "NEEDS_REVIEW"
+        e_details = [f"Engine '{render_result.engine_name}' prepared project artifacts; final MP4 render not yet executed."]
+    else:
+        e_status = "FAIL"
+        e_details = [render_result.error or render_result.missing_dependency or f"Status: {render_result.status}"]
+
+    gates.append(QualityGateItem(gate="E", name="Final Rendering Approval", status=e_status, details=e_details))
+
+    score_map = {"PASS": 2.0, "NEEDS_REVIEW": 1.2, "FAIL": 0.0}
+    total_score = round(sum(score_map.get(g.status, 0.0) for g in gates), 2)
+
+    if any(g.status == "FAIL" for g in gates):
+        overall = "FAIL"
+    elif any(g.status == "NEEDS_REVIEW" for g in gates):
+        overall = "NEEDS_REVIEW"
+    else:
+        overall = "PASS"
+
+    return QualityGateReport(overall_status=overall, gates=gates, score=total_score)
+
+
+def render_quality_markdown(report: QualityGateReport) -> str:
+    """Format QualityGateReport as `quality_report.md`."""
+    lines = [f"# Quality Assurance Report ({report.overall_status} — Score {report.score}/10.0)", ""]
+    for g in report.gates:
+        lines.append(f"## Gate {g.gate}: {g.name} — **{g.status}**")
+        for d in g.details:
+            lines.append(f"- {d}")
+        lines.append("")
+    return "\n".join(lines)

@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  canvas { display: block; width: 1280px; height: 720px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script>
+const W = 1280, H = 720;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
+function springOut(x) {
+  const t = clamp01(x);
+  if (t === 0 || t === 1) return t;
+  return 1 - Math.exp(-7.5 * t) * Math.cos(10.5 * t);
+}
+
+function drawOutlinedText(txt, x, y, font, fill, stroke = '#111827', lw = 5, align = 'center') {
+  ctx.save();
+  ctx.font = font;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = lw;
+  ctx.strokeStyle = stroke;
+  ctx.strokeText(txt, x, y);
+  ctx.fillStyle = fill;
+  ctx.fillText(txt, x, y);
+  ctx.restore();
+}
+
+function drawKineticText(txt, x, y, font, fill, t, delay = 0.0, dur = 0.55, align = 'center', underlineColor = null) {
+  const p = clamp01((t - delay) / dur);
+  if (p <= 0.01) return;
+  const s = springOut(p);
+  const chars = Math.max(1, Math.floor(txt.length * easeOutCubic(Math.min(1, p * 1.35))));
+  const shown = txt.slice(0, chars);
+  ctx.save();
+  ctx.translate(x, y + (1 - s) * 14);
+  ctx.scale(0.92 + 0.08 * s, 0.92 + 0.08 * s);
+  ctx.globalAlpha = clamp01(p * 1.8);
+  drawOutlinedText(shown, 0, 0, font, fill, '#0f172a', 5, align);
+  if (underlineColor && p > 0.35) {
+    ctx.font = font;
+    const tw = ctx.measureText(shown).width;
+    const up = easeOutCubic((p - 0.35) / 0.65);
+    const sx = align === 'center' ? -tw / 2 : 0;
+    ctx.fillStyle = underlineColor;
+    ctx.fillRect(sx, 18, tw * up, 4);
+  }
+  ctx.restore();
+}
+
+function drawFrostedGlassCard(x, y, w, h, radius = 16, accent = 'rgba(255,255,255,0.38)') {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 8;
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, 'rgba(30, 41, 59, 0.76)');
+  g.addColorStop(0.55, 'rgba(15, 23, 42, 0.68)');
+  g.addColorStop(1, 'rgba(30, 41, 59, 0.82)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.fill();
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  const rim = ctx.createLinearGradient(x, y, x + w, y + h);
+  rim.addColorStop(0, 'rgba(255,255,255,0.55)');
+  rim.addColorStop(0.5, accent);
+  rim.addColorStop(1, 'rgba(255,255,255,0.14)');
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = rim;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.beginPath(); ctx.roundRect(x + 2, y + 2, w - 4, h * 0.4, [radius, radius, 4, 4]); ctx.fill();
+  ctx.restore();
+}
+
+function drawPaperTag(x, y, text, angleDeg = -3, p = 1) {
+  const s = springOut(p);
+  if (s <= 0.02) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((angleDeg * Math.PI) / 180);
+  ctx.scale(0.8 + 0.2 * s, 0.8 + 0.2 * s);
+  ctx.globalAlpha = clamp01(p * 1.6);
+  ctx.font = 'bold 22px "Segoe UI", Arial, sans-serif';
+  const tw = ctx.measureText(text).width;
+  const bw = tw + 42, bh = 44;
+  drawFrostedGlassCard(-bw / 2, -bh / 2, bw, bh, 12, 'rgba(250, 204, 21, 0.55)');
+  const mg = ctx.createRadialGradient(-bw / 2 + 17, -1, 1, -bw / 2 + 18, 0, 6);
+  mg.addColorStop(0, '#fef08a'); mg.addColorStop(0.6, '#eab308'); mg.addColorStop(1, '#854d0e');
+  ctx.fillStyle = mg;
+  ctx.beginPath(); ctx.arc(-bw / 2 + 18, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, 8, 1);
+  ctx.restore();
+}
+
+function drawMissionHUD(x, y, items, p = 1) {
+  const s = easeOutCubic(p);
+  if (s <= 0.02) return;
+  ctx.save();
+  ctx.translate(x + (1 - s) * 40, y);
+  ctx.globalAlpha = s;
+  const h = 44 + items.length * 30;
+  drawFrostedGlassCard(0, 0, 290, h, 14, 'rgba(250, 204, 21, 0.45)');
+  ctx.fillStyle = '#b91c1c';
+  ctx.beginPath(); ctx.roundRect(10, 10, 270, 24, 6); ctx.fill();
+  ctx.fillStyle = '#fef08a'; ctx.font = 'bold 13px Consolas, monospace'; ctx.textAlign = 'center';
+  ctx.fillText('CASE FILE • LONAR', 145, 23);
+  ctx.textAlign = 'left';
+  items.forEach(([done, label], idx) => {
+    const iy = 50 + idx * 30;
+    ctx.strokeStyle = done ? '#4ade80' : '#94a3b8'; ctx.lineWidth = 2;
+    ctx.strokeRect(16, iy - 8, 16, 16);
+    if (done) {
+      ctx.beginPath(); ctx.moveTo(19, iy); ctx.lineTo(23, iy + 5); ctx.lineTo(30, iy - 5);
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+    ctx.fillStyle = done ? '#f8fafc' : '#cbd5e1';
+    ctx.font = 'bold 14px Consolas, monospace';
+    ctx.fillText(label, 42, iy + 1);
+  });
+  ctx.restore();
+}
+
+function drawRibbonBadge(x, y, role, name, p = 1) {
+  const s = springOut(p);
+  if (s <= 0.02) return;
+  ctx.save();
+  ctx.translate(x - (1 - s) * 60, y);
+  ctx.globalAlpha = clamp01(p * 1.5);
+  drawFrostedGlassCard(0, 0, 360, 62, 14, 'rgba(244, 114, 182, 0.45)');
+  const mg = ctx.createLinearGradient(14, 14, 48, 48);
+  mg.addColorStop(0, '#fef08a'); mg.addColorStop(0.5, '#eab308'); mg.addColorStop(1, '#a16207');
+  ctx.beginPath(); ctx.arc(31, 31, 17, 0, Math.PI * 2); ctx.fillStyle = mg; ctx.fill();
+  ctx.fillStyle = '#1e1b4b'; ctx.font = 'bold 18px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('★', 31, 32);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f9a8d4'; ctx.font = 'bold 12px Consolas, monospace';
+  ctx.fillText(role.toUpperCase(), 60, 21);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 19px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(name.toUpperCase(), 60, 44);
+  ctx.restore();
+}
+
+function drawTree(x, y, s = 1, col = '#3f6212') {
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = '#5c4033'; ctx.fillRect(-7, -38, 14, 42);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#1f2937'; ctx.strokeRect(-7, -38, 14, 42);
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(0, -58, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-18, -46, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(18, -46, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawTemple(x, y, s = 1) {
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = '#78716c'; ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2.5;
+  ctx.fillRect(-34, -36, 68, 36); ctx.strokeRect(-34, -36, 68, 36);
+  ctx.fillStyle = '#57534e';
+  ctx.beginPath(); ctx.moveTo(-28, -36); ctx.lineTo(0, -82); ctx.lineTo(28, -36); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#1c1917';
+  ctx.beginPath(); ctx.roundRect(-10, -24, 20, 24, [10, 10, 0, 0]); ctx.fill();
+  ctx.restore();
+}
+
+function drawShaderLighting(warmth = 'rgba(251, 191, 36, 0.14)') {
+  // Key-light volumetric bloom + edge AO vignette for realistic shader depth
+  const key = ctx.createRadialGradient(W * 0.78, H * 0.18, 20, W * 0.78, H * 0.18, W * 0.65);
+  key.addColorStop(0, warmth);
+  key.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = key;
+  ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.34, W / 2, H / 2, W * 0.74);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(7, 10, 18, 0.48)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawVignette() {
+  drawShaderLighting();
+}
+
+function drawAtlasCharacter(x, y, scale, spec, t, talking, emo = 'neutral', prop = 'none', armAngle = -0.3) {
+  const bob = Math.sin(t * 4.2) * 1.8;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.scale(scale, scale);
+
+  ctx.beginPath(); ctx.ellipse(0, 88, 34, 9, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.fill();
+
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 5.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-13, 52); ctx.lineTo(-15, 84); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(13, 52); ctx.lineTo(15, 84); ctx.stroke();
+
+  // Capsule torso with subtle PBR shading gradient
+  const cg = ctx.createLinearGradient(-30, -14, 30, 58);
+  cg.addColorStop(0, spec.coatHi || spec.coat);
+  cg.addColorStop(1, spec.coat);
+  ctx.fillStyle = cg;
+  ctx.beginPath(); ctx.roundRect(-29, -14, 58, 72, 24); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#1f2937'; ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.moveTo(-9, -14); ctx.lineTo(0, 6); ctx.lineTo(9, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // Left arm
+  ctx.save();
+  ctx.translate(-27, 4);
+  ctx.rotate(-0.35 + Math.sin(t * 4.8) * 0.07);
+  ctx.strokeStyle = spec.coat; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-24, 24); ctx.stroke();
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-24, 24); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-26, 26, 6.5, 0, Math.PI * 2); ctx.fillStyle = spec.skin; ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  // Right arm + prop
+  ctx.save();
+  ctx.translate(27, 4);
+  ctx.rotate(armAngle + (talking ? Math.sin(t * 7.5) * 0.14 : 0));
+  ctx.strokeStyle = spec.coat; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(35, -12); ctx.stroke();
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(35, -12); ctx.stroke();
+  ctx.beginPath(); ctx.arc(37, -13, 6.5, 0, Math.PI * 2); ctx.fillStyle = spec.skin; ctx.fill(); ctx.stroke();
+  if (prop === 'compass') {
+    const mg = ctx.createRadialGradient(48, -22, 2, 48, -22, 16);
+    mg.addColorStop(0, '#fef08a'); mg.addColorStop(0.7, '#eab308'); mg.addColorStop(1, '#92400e');
+    ctx.beginPath(); ctx.arc(48, -22, 16, 0, Math.PI * 2); ctx.fillStyle = mg; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(48, -22, 12, 0, Math.PI * 2); ctx.fillStyle = '#fefce8'; ctx.fill();
+    const ang = t * 14;
+    ctx.beginPath(); ctx.moveTo(48, -22); ctx.lineTo(48 + Math.cos(ang) * 10, -22 + Math.sin(ang) * 10);
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.8; ctx.stroke();
+  } else if (prop === 'beaker') {
+    ctx.fillStyle = '#f472b6'; ctx.beginPath(); ctx.roundRect(40, -34, 18, 24, 4); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#1f2937'; ctx.stroke();
+  } else if (prop === 'chalk') {
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(40, -18, 16, 5); ctx.lineWidth = 2; ctx.strokeRect(40, -18, 16, 5);
+  }
+  ctx.restore();
+
+  // Head + hair + face
+  ctx.beginPath(); ctx.arc(0, -48, 35, 0, Math.PI * 2);
+  ctx.fillStyle = spec.skin; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1f2937'; ctx.stroke();
+  ctx.fillStyle = spec.hair;
+  ctx.beginPath(); ctx.arc(0, -54, 34, Math.PI * 1.05, Math.PI * 1.95); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = 'rgba(244,63,94,0.22)';
+  ctx.beginPath(); ctx.ellipse(-17, -38, 5.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(17, -38, 5.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+
+  if (emo === 'happy' || emo === 'excited') {
+    ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(-12, -48, 5.5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.beginPath(); ctx.arc(12, -48, 5.5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  } else if (emo === 'shock' || emo === 'fear') {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(-12, -49, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(12, -49, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath(); ctx.arc(-12, -49, 2.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(12, -49, 2.8, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath(); ctx.arc(-12, -48, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(12, -48, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2.8;
+  if (emo === 'angry' || emo === 'heroic') {
+    ctx.beginPath(); ctx.moveTo(-19, -59); ctx.lineTo(-7, -55); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(19, -59); ctx.lineTo(7, -55); ctx.stroke();
+  } else if (emo === 'shock' || emo === 'curious') {
+    ctx.beginPath(); ctx.moveTo(-19, -61); ctx.lineTo(-7, -63); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(19, -61); ctx.lineTo(7, -63); ctx.stroke();
+  }
+  const mOpen = talking ? (0.3 + 0.7 * Math.abs(Math.sin(t * 15))) : 0;
+  ctx.beginPath();
+  if (emo === 'shock' || mOpen > 0.32) {
+    ctx.ellipse(0, -28, 7.5, 3.5 + mOpen * 6.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#991b1b'; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = '#1f2937'; ctx.stroke();
+  } else if (emo === 'fear' || emo === 'sad') {
+    ctx.arc(0, -22, 8.5, Math.PI * 1.15, Math.PI * 1.85); ctx.lineWidth = 2.8; ctx.stroke();
+  } else {
+    ctx.arc(0, -30, 8.5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.lineWidth = 2.8; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+const CAST = {
+  aarav: { coat: '#1e3a8a', coatHi: '#3b82f6', hair: '#1f2937', skin: '#f6c7a1' },
+  maya: { coat: '#991b1b', coatHi: '#ef4444', hair: '#111827', skin: '#eab68d' },
+  dr_rao: { coat: '#115e59', coatHi: '#14b8a6', hair: '#e5e7eb', skin: '#eab68d' },
+};
+
+window.renderAt = function(scene, t) {
+  ctx.clearRect(0, 0, W, H);
+  const st = scene.set_type || 'lonar_crater_aerial';
+  const p = Math.min(1, t / 0.55);
+
+  // Dramatic Atlas Napkin black typewriter punchline beat
+  if (st === 'typewriter_beat') {
+    ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, W, H);
+    const full = scene.typewriter_text || scene.narration || '';
+    const chars = Math.max(1, Math.floor(full.length * Math.min(1, t / 1.4)));
+    ctx.font = 'italic 36px Georgia, serif';
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(full.slice(0, chars), W / 2, H / 2);
+    return canvas.toDataURL('image/jpeg', 0.90);
+  }
+
+  ctx.save();
+  if (scene.zoom && scene.zoom > 1.01) {
+    const fx = scene.focus_x ?? W / 2;
+    const fy = scene.focus_y ?? H / 2;
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(scene.zoom, scene.zoom);
+    ctx.translate(-fx, -fy);
+  }
+
+  if (st === 'lonar_crater_aerial') {
+    // Realistic twilight-amber Deccan sky + atmospheric haze + volcanic basalt rim + mineral rose-pink lake
+    const sky = ctx.createLinearGradient(0, 0, 0, 390);
+    sky.addColorStop(0, '#1e293b'); sky.addColorStop(0.45, '#475569'); sky.addColorStop(0.82, '#b45309'); sky.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 400);
+    const sun = ctx.createRadialGradient(980, 175, 10, 980, 175, 220);
+    sun.addColorStop(0, 'rgba(254,243,199,0.85)'); sun.addColorStop(0.4, 'rgba(245,158,11,0.35)'); sun.addColorStop(1, 'rgba(245,158,11,0)');
+    ctx.fillStyle = sun; ctx.fillRect(700, 0, 560, 360);
+    // Atmospheric haze ridges
+    ctx.fillStyle = '#334155';
+    ctx.beginPath(); ctx.moveTo(0, 275); ctx.lineTo(240, 210); ctx.lineTo(560, 260); ctx.lineTo(890, 195); ctx.lineTo(1280, 250); ctx.lineTo(1280, 380); ctx.lineTo(0, 380); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#263829';
+    ctx.beginPath(); ctx.moveTo(0, 320); ctx.lineTo(310, 255); ctx.lineTo(680, 305); ctx.lineTo(1020, 245); ctx.lineTo(1280, 295); ctx.lineTo(1280, 410); ctx.lineTo(0, 410); ctx.closePath(); ctx.fill();
+    // Volcanic Deccan basalt rim
+    const rimG = ctx.createLinearGradient(0, 350, 0, H);
+    rimG.addColorStop(0, '#27272a'); rimG.addColorStop(1, '#18181b');
+    ctx.fillStyle = rimG; ctx.fillRect(0, 360, W, 360);
+    // Mineral shoreline crust + dusk rose-pink lake with specular reflection
+    ctx.beginPath(); ctx.ellipse(780, 505, 422, 138, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#52525b'; ctx.fill();
+    const lg = ctx.createRadialGradient(840, 470, 30, 780, 505, 415);
+    lg.addColorStop(0, '#f9a8d4'); lg.addColorStop(0.45, '#db2777'); lg.addColorStop(0.85, '#831843'); lg.addColorStop(1, '#500724');
+    ctx.beginPath(); ctx.ellipse(780, 505, 410, 128, 0, 0, Math.PI * 2);
+    ctx.fillStyle = lg; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#09090b'; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2;
+    for (let r = 0; r < 3; r++) {
+      const rp = ((t * 0.6 + r * 0.33) % 1);
+      ctx.beginPath(); ctx.ellipse(780, 505, 110 + rp * 220, 32 + rp * 65, 0, 0, Math.PI * 2);
+      ctx.globalAlpha = 1 - rp; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    drawTemple(1090, 385, 1.05);
+    drawTree(135, 385, 1.05, '#27401a');
+    drawTree(515, 375, 0.85, '#1e3514');
+    drawTree(1185, 395, 0.95, '#1e3514');
+    drawAtlasCharacter(255, 470, 1.25, CAST.aarav, t, true, scene.aarav_emo || 'shock', 'compass', -0.4);
+    drawAtlasCharacter(395, 480, 1.2, CAST.maya, t, !!scene.maya_talk, scene.maya_emo || 'curious', 'beaker', -0.2);
+  } else if (st === 'lonar_suv_pov') {
+    // Atlas Napkin car interior POV driving along crater rim
+    const sky = ctx.createLinearGradient(0, 0, 0, 400);
+    sky.addColorStop(0, '#fef3c7'); sky.addColorStop(1, '#f472b6');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 420);
+    // Passing trees outside windshield
+    const shift = (t * 95) % 400;
+    ctx.fillStyle = '#4d7c0f'; ctx.fillRect(0, 300, W, 140);
+    for (let tx = -100; tx < 1400; tx += 360) {
+      drawTree(tx - shift, 340, 1.2, '#3f6212');
+    }
+    // Pink lake visible through windshield
+    ctx.beginPath(); ctx.ellipse(760, 375, 320, 55, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#f472b6'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1f2937'; ctx.stroke();
+    // Characters inside SUV
+    drawAtlasCharacter(420, 370, 1.35, CAST.aarav, t, true, scene.aarav_emo || 'shock', 'compass', -0.35);
+    drawAtlasCharacter(760, 380, 1.3, CAST.maya, t, !!scene.maya_talk, scene.maya_emo || 'curious', 'beaker', -0.25);
+    // Metallic/PBR Car Windshield Frame & Dashboard
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 26;
+    ctx.strokeRect(40, 20, W - 80, H - 40);
+    const dash = ctx.createLinearGradient(0, 450, 0, H);
+    dash.addColorStop(0, '#334155'); dash.addColorStop(0.2, '#1e293b'); dash.addColorStop(1, '#0f172a');
+    ctx.fillStyle = dash; ctx.fillRect(0, 455, W, 265);
+    ctx.lineWidth = 4; ctx.strokeStyle = '#0f172a'; ctx.strokeRect(0, 455, W, 265);
+    // Steering wheel
+    ctx.beginPath(); ctx.arc(380, 580, 115, 0, Math.PI * 2); ctx.lineWidth = 18; ctx.strokeStyle = '#0f172a'; ctx.stroke();
+    // Glowing GPS / Magnetometer screen on dash with live animated drift counter
+    drawFrostedGlassCard(575, 485, 290, 125, 14, 'rgba(244, 114, 182, 0.65)');
+    const driftVal = Math.round(-42 * easeOutCubic(Math.min(1, t / 0.7)) + Math.sin(t * 11) * 4);
+    drawKineticText(`MAGNETIC DRIFT: ${driftVal}°`, 720, 535, 'bold 18px Consolas, monospace', '#f472b6', t, 0.05, 0.45);
+    drawKineticText('COMPASS ERROR!', 720, 575, 'bold 20px Arial', '#fde047', t, 0.25, 0.45, 'center', '#ef4444');
+  } else if (st === 'lonar_impact_3d') {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#090d16'); sky.addColorStop(0.55, '#7c2d12'); sky.addColorStop(1, '#1c1917');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    for (let s = 0; s < 35; s++) { ctx.fillRect((s * 173) % W, (s * 89) % 300, 2.5, 2.5); }
+    ctx.fillStyle = '#292524'; ctx.fillRect(0, 485, W, 235);
+    ctx.fillStyle = '#44403c';
+    ctx.beginPath(); ctx.moveTo(0, 485); ctx.lineTo(360, 435); ctx.lineTo(640, 475); ctx.lineTo(960, 430); ctx.lineTo(1280, 485); ctx.closePath(); ctx.fill();
+    const mp = Math.min(1, t / 0.9);
+    const mx = 220 + mp * 630, my = 80 + mp * 380;
+    const tr = ctx.createLinearGradient(160, 40, mx, my);
+    tr.addColorStop(0, 'rgba(251,146,60,0)'); tr.addColorStop(1, 'rgba(251,146,60,0.85)');
+    ctx.beginPath(); ctx.moveTo(160, 40); ctx.lineTo(mx, my); ctx.lineWidth = 44; ctx.strokeStyle = tr; ctx.stroke();
+    ctx.beginPath(); ctx.arc(mx, my, 68, 0, Math.PI * 2); ctx.fillStyle = '#f97316'; ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = '#fef08a'; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(850, 485, 90 + (t * 140) % 240, 28 + (t * 40) % 70, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)'; ctx.lineWidth = 4; ctx.stroke();
+    const vel = (20.0 * easeOutCubic(Math.min(1, t / 0.8))).toFixed(1);
+    drawFrostedGlassCard(680, 290, 320, 64, 16, 'rgba(251, 146, 60, 0.65)');
+    drawKineticText(`${vel} KM/S IMPACT`, 840, 322, 'bold 28px Consolas, monospace', '#fde047', t, 0.05, 0.5, 'center', '#f97316');
+    drawAtlasCharacter(230, 495, 1.25, CAST.dr_rao, t, true, scene.rao_emo || 'heroic', 'none');
+  } else if (st === 'lonar_ari_lab') {
+    ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#78350f'; ctx.fillRect(0, 520, W, 200);
+    ctx.fillStyle = '#fef3c7'; ctx.fillRect(70, 75, 220, 250); ctx.lineWidth = 6; ctx.strokeStyle = '#5c4033'; ctx.strokeRect(70, 75, 220, 250);
+    for (let by = 95; by < 315; by += 26) { ctx.fillStyle = '#94a3b8'; ctx.fillRect(74, by, 212, 8); }
+    ctx.fillStyle = '#14532d'; ctx.fillRect(390, 80, 770, 390);
+    ctx.lineWidth = 10; ctx.strokeStyle = '#92400e'; ctx.strokeRect(390, 80, 770, 390);
+    drawKineticText('pH 10.5 + SALT → HALOARCHAEA', 775, 155, 'bold 28px Consolas, monospace', '#fde047', t, 0.05, 0.65, 'center', '#4ade80');
+    drawKineticText('BACTERIORUBERIN PIGMENT (PINK)', 775, 225, 'bold 24px Consolas, monospace', '#f9a8d4', t, 0.35, 0.65, 'center', '#f472b6');
+    ctx.save(); ctx.setLineDash([12, 9]); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(520, 310); ctx.quadraticCurveTo(775, 410, 1020, 290); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = '#5c4033'; ctx.fillRect(420, 485, 360, 16);
+    [455, 525, 595].forEach((jx, idx) => {
+      ctx.fillStyle = idx === 1 ? '#f472b6' : '#4ade80';
+      ctx.beginPath(); ctx.roundRect(jx, 425, 38, 58, 8); ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#1f2937'; ctx.stroke();
+    });
+    drawAtlasCharacter(235, 490, 1.32, CAST.dr_rao, t, true, scene.rao_emo || 'excited', 'chalk', -0.6);
+  } else if (st === 'lonar_dossier_desk') {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#1e293b'); bg.addColorStop(1, '#0f172a');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#78350f'; ctx.fillRect(0, 445, W, 275);
+    ctx.save(); ctx.translate(780, 355); ctx.rotate(-0.04);
+    ctx.fillStyle = '#fef3c7'; ctx.fillRect(-245, -195, 490, 390);
+    ctx.lineWidth = 4; ctx.strokeStyle = '#1f2937'; ctx.strokeRect(-245, -195, 490, 390);
+    ctx.fillStyle = '#1f2937'; ctx.font = 'bold 26px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('MAGNETIC FIELD DOSSIER', 0, -140);
+    ctx.font = '20px Consolas, monospace';
+    if (t > 0.15) ctx.fillText('[✓] COMPASS DRIFT DETECTED', 0, -65);
+    if (t > 0.45) ctx.fillText('[✓] SHOCKED IRON BASALT', 0, -15);
+    const stampP = springOut((t - 0.6) / 0.35);
+    if (stampP > 0.01) {
+      ctx.save();
+      ctx.scale(1.6 - 0.6 * stampP, 1.6 - 0.6 * stampP);
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 4; ctx.strokeRect(-165, 46, 330, 56);
+      ctx.fillStyle = '#dc2626'; ctx.font = 'bold 24px Arial';
+      ctx.fillText('ANOMALY CONFIRMED', 0, 82);
+      ctx.restore();
+    }
+    ctx.restore();
+    drawAtlasCharacter(265, 470, 1.35, CAST.aarav, t, true, scene.aarav_emo || 'shock', 'compass', -0.45);
+  } else {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#05070d'); bg.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    for (let s = 0; s < 45; s++) { ctx.fillRect((s * 197) % W, (s * 113) % H, 2, 2); }
+    const eg = ctx.createRadialGradient(390, 285, 25, 430, 310, 150);
+    eg.addColorStop(0, '#fbcfe8'); eg.addColorStop(0.55, '#ec4899'); eg.addColorStop(1, '#831843');
+    ctx.beginPath(); ctx.arc(430, 310, 140, 0, Math.PI * 2); ctx.fillStyle = eg; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#f8fafc'; ctx.stroke();
+    const mg = ctx.createRadialGradient(850, 285, 25, 890, 310, 150);
+    mg.addColorStop(0, '#fdba74'); mg.addColorStop(0.55, '#ea580c'); mg.addColorStop(1, '#7c2d12');
+    ctx.beginPath(); ctx.arc(890, 310, 140, 0, Math.PI * 2); ctx.fillStyle = mg; ctx.fill(); ctx.stroke();
+    drawFrostedGlassCard(295, 102, 270, 50, 14, 'rgba(244, 114, 182, 0.6)');
+    drawKineticText('LONAR • INDIA', 430, 127, 'bold 24px Arial', '#fde047', t, 0.05, 0.45);
+    drawFrostedGlassCard(755, 102, 270, 50, 14, 'rgba(251, 146, 60, 0.6)');
+    drawKineticText('MARS CRATERS', 890, 127, 'bold 24px Arial', '#fdba74', t, 0.2, 0.45);
+    drawAtlasCharacter(180, 500, 1.2, CAST.maya, t, true, scene.maya_emo || 'heroic', 'none');
+  }
+
+  ctx.restore();
+
+  if (scene.paper_tag) {
+    drawPaperTag(scene.tag_x ?? 1040, scene.tag_y ?? 74, scene.paper_tag, scene.tag_angle ?? 3, p);
+  }
+  if (scene.hud_items) {
+    drawMissionHUD(950, 125, scene.hud_items, p);
+  }
+  if (scene.ribbon_role && scene.ribbon_name) {
+    drawRibbonBadge(36, 560, scene.ribbon_role, scene.ribbon_name, p);
+  }
+  const hookWords = scene.hook_caption || scene.caption;
+  if (hookWords) {
+    ctx.save();
+    ctx.font = 'bold 28px "Segoe UI", Arial, sans-serif';
+    const words = hookWords.split(' ');
+    const cw = Math.min(920, ctx.measureText(hookWords).width + 64);
+    drawFrostedGlassCard(W / 2 - cw / 2, H - 72, cw, 50, 25, 'rgba(250, 204, 21, 0.55)');
+    const activeIdx = Math.floor((t * 3.2) % Math.max(1, words.length));
+    let curX = W / 2 - ctx.measureText(hookWords).width / 2;
+    words.forEach((w, wi) => {
+      const ww = ctx.measureText(w + ' ').width;
+      const col = wi === activeIdx ? '#fde047' : '#f8fafc';
+      drawOutlinedText(w, curX + ctx.measureText(w).width / 2, H - 46, 'bold 26px "Segoe UI", Arial, sans-serif', col, '#0f172a', 4, 'center');
+      curX += ww;
+    });
+    ctx.restore();
+  }
+  drawVignette();
+  return canvas.toDataURL('image/jpeg', 0.90);
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,765 @@
+{
+  "total": 76,
+  "assets": [
+    {
+      "id": "caption-text-mogrt-pack",
+      "title": "30+ Caption Text MOGRTs for Premiere Pro (Mac & Windows)",
+      "category": "Editing Assets",
+      "type": "mogrt",
+      "drive_url": "https://drive.google.com/drive/folders/1SM_lFvCtsTorz9Y5G5AV3s0K8LIyFi9U?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/caption-text-mogrt-pack/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "100-ui-widgets-pack-animated-interface-elements",
+      "title": "100+ UI Widgets Pack \u2013 Animated Interface Elements",
+      "category": "Plugins & Scripts",
+      "type": "pack",
+      "drive_url": "https://drive.google.com/file/d/13EJBlGduyjXmSlKBvdG32XM9UPhKBeEj/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/100-ui-widgets-pack-animated-interface-elements/preview-480.webp",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "fastfx-premiere-pro",
+      "title": "FastFX\u2122 \u2014 Premiere Pro Effects Plugin",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/drive/mobile/folders/11zxH_vdtVyUmh9Kr3xlFsQSNqNZSc_0C?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/fastfx-premiere-pro/gallery/1-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "text-exploder-free-ae-script",
+      "title": "Text Exploder Free AE Script",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/file/d/1IMwvj5-RO0lLyldfW0cf1BbIawmOwYhc/view?usp=drive_link",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/text-exploder-free-ae-script/gallery/1.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "orbit-finer-after-effects",
+      "title": "Orbit Finer for After Effects",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/file/d/1sD5n039dVllfMHmzb47JAzsE8H4BfhvZ/view?usp=drive_link",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/orbit-finer-after-effects/gallery/1.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "3d-extruder-free-ae-script",
+      "title": "3D Extruder Free AE Script",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/drive/folders/1pnql6H4aOd6gKVt8A7f-asfvn8eY1sLB?usp=drive_link",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/3d-extruder-free-ae-script/gallery/1.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "light-leaks-transitions",
+      "title": "LIGHT LEAKS TRANSITIONS \ud83c\udfac",
+      "category": "Editing Assets",
+      "type": "transition",
+      "drive_url": "https://drive.google.com/drive/folders/1QPanTlw82IFhsRIzvFWBPCnaOpdPIXw8",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/light-leaks-transitions/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "cinematic-stone-sfx-pack",
+      "title": "Cinematic Stone SFX Pack FREE",
+      "category": "Editing Assets",
+      "type": "sfx",
+      "drive_url": "https://drive.google.com/drive/folders/1IUi9p9aQHwDag6WIy7q3IO8uFYZ0sPRQ",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/cinematic-stone-sfx-pack/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "1000-ai-story-reels-bundle",
+      "title": "1000+ AI Story Reels Bundle",
+      "category": "Editing Assets",
+      "type": "pack",
+      "drive_url": "https://drive.google.com/drive/folders/1kocgFg0rzsMCtXsrWiOH_oditWshBpbV",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/1000-ai-story-reels-bundle/gallery/1-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "15-creator-shorts",
+      "title": "15+ CREATOR SHORTS RAW CLIPS \ud83c\udfac",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1EcMMnWQkTAKTJ1UNL0IVcm-j4FZjrINO?usp=drive_link",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/15-creator-shorts/preview.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "918-spider",
+      "title": "918 SPIDER \ud83d\udd78\ufe0f",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://mega.nz/folder/ekgDABzS#nZAl4pXcVnzHTvdqMV8RyA",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/918-spider/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "alya",
+      "title": "ALYA \ud83d\udc40",
+      "category": "Raw Clips",
+      "type": "pack",
+      "drive_url": "https://mega.nz/folder/7lpnzQKY#XpGHZvXSlz5TAzTOVF3pyQ",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/alya/preview.jpg",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "bmw",
+      "title": "BMW \ud83e\udee8",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://mega.nz/folder/q1AXBb4I#fRN7ozehNVhaS6lo1paSWw",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/bmw/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "bmw-m5",
+      "title": "BMW M5 \ud83e\udd76",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://mega.nz/folder/30wgiAjQ#ZaA-7pEUzp-kikSSKxT4tA",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/bmw-m5/preview.jpg",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "car-meet",
+      "title": "CAR MEET \ud83d\udcc8",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://mega.nz/folder/zoZDVYAC#5SMfPrOk1kho8Mj-XtcEGg",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/car-meet/preview.jpg",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "cars-edit-clips",
+      "title": "CARS EDIT CLIPS",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1ybyKhgu7FGJvikCAPAP5mPfeTX5HABD9?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/cars-edit-clips/preview.jpg",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "gtr",
+      "title": "GTR",
+      "category": "Raw Clips",
+      "type": "pack",
+      "drive_url": "https://mega.nz/folder/6xZlxTTT#zPYmO5X5wsRjJ-FvAc8PkQ",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/gtr/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "maybach",
+      "title": "MAYBACH \ud83e\udd11",
+      "category": "Raw Clips",
+      "type": "pack",
+      "drive_url": "https://drive.google.com/drive/folders/1hmxw6pT1JDk-1XGf8YDqz-EWAJWlKjQh",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/maybach/preview.jpg",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "nissan-350z",
+      "title": "Nissan 350Z",
+      "category": "Raw Clips",
+      "type": "pack",
+      "drive_url": "https://mega.nz/folder/mspkHYoI#XMo4U9KbX80Tu2q-tOj5Zg",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/nissan-350z/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "nissan-skyline-gtr-r34",
+      "title": "Nissan Skyline GT-R R34 \u2620\ufe0f",
+      "category": "Raw Clips",
+      "type": "pack",
+      "drive_url": "https://mega.nz/folder/i9o1gCTJ#e8Dr8ZlSgs9TVAtD4AcaEA/folder/",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/nissan-skyline-gtr-r34/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "spiderman",
+      "title": "SPIDERMAN \ud83d\udd77\ufe0f",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://mega.nz/folder/b4hwVA6B#EU1eSSMBSkynGrmUZkT6NA/folder/Xp5kDTaD",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/spiderman/preview.jpg",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "allrounder-toolkit-panel-for-after-effects",
+      "title": "AllRounder Toolkit Panel \u2013 Smart Workflow Tools for After Effects",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/file/d/1ux9Bj6nZ_WV2o2yiy13SZoAxJWF-fIL8/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/allrounder-toolkit-panel-for-after-effects/gallery/1.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "easy-workflow-2-4-0-panel-for-after-effects",
+      "title": "Easy Workflow 2.4.0 \u2013 Smart Workflow Automation Panel for After Effects",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/file/d/1MEdkZdJX9WvzWJdGAZjFjYijqfhulRlY/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/easy-workflow-2-4-0-panel-for-after-effects/gallery/1.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "01-cinematic-lut-pack",
+      "title": "01 Cinematic LUT Pack",
+      "category": "Editing Assets",
+      "type": "lut",
+      "drive_url": "https://drive.google.com/file/d/1ux9Bj6nZ_WV2o2yiy13SZoAxJWF-fIL8/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/01-cinematic-lut-pack/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "02-sound-fx-starter",
+      "title": "02 Sound FX Starter",
+      "category": "Editing Assets",
+      "type": "sfx",
+      "drive_url": "https://drive.google.com/file/d/1MEdkZdJX9WvzWJdGAZjFjYijqfhulRlY/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/02-sound-fx-starter/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "03-motion-graphics-elements",
+      "title": "03 Motion Graphics Elements",
+      "category": "Editing Assets",
+      "type": "overlay",
+      "drive_url": "https://drive.google.com/file/d/1gAgY09VXxxpuGWVECUhvSDJt_Q2uYGpz/view?usp=drive_link",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/03-motion-graphics-elements/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "after-effects-3-scripts-pack",
+      "title": "After Effects 3 Useful Scripts Pack \u2013 Boost Your Editing Workflow \ud83d\ude80",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/drive/folders/1XYRN1HPtix_yftK9bM0_qIfwe3ANRI03",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/after-effects-3-scripts-pack/gallery/1.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "after-effects-3-useful-scripts-pack",
+      "title": "After Effects 3 Useful Scripts Pack \u2013 Boost Your Editing Workflow \ud83d\ude80",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/drive/folders/1XYRN1HPtix_yftK9bM0_qIfwe3ANRI03",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/after-effects-3-useful-scripts-pack/gallery/1.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "auto-caption-styles-pack",
+      "title": "Auto Caption Styles Pack \u2013 Professional Subtitle Workflow \ud83d\ude80",
+      "category": "Plugins & Scripts",
+      "type": "mogrt",
+      "drive_url": "https://drive.google.com/file/d/1pSOKi-QgtmU829KwzDGShaE-6drUIUVE/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/auto-caption-styles-pack/gallery/1.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "business-man-png-pack",
+      "title": "BUSINESS MAN PNG PACK",
+      "category": "Editing Assets",
+      "type": "overlay",
+      "drive_url": "https://drive.google.com/drive/folders/1thYefihlTFFWRt1FRf4YD80iEptZiUvZ",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/business-man-png-pack/preview.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "faceless-png-pack",
+      "title": "FACELESS PNG PACK",
+      "category": "Editing Assets",
+      "type": "overlay",
+      "drive_url": "https://drive.google.com/drive/folders/1N8xlM729f7riOlznaiMFP6IaqHZyuZlW",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/faceless-png-pack/preview.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "ink-transition-overlays",
+      "title": "INK TRANSITION OVERLAYS",
+      "category": "Editing Assets",
+      "type": "transition",
+      "drive_url": "https://drive.google.com/file/d/1srSmVFhGY4zW57khT1JyqXBdl87adD57/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/ink-transition-overlays/preview.jpg",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "mobile-laptop-png",
+      "title": "MOBILE & LAPTOP PNG",
+      "category": "Editing Assets",
+      "type": "overlay",
+      "drive_url": "https://drive.google.com/drive/folders/1gUI-mqWgeHaS1m8iEg-i6oDQt1cSrixb?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/mobile-laptop-png/preview.jpg",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "overlays-png-pack",
+      "title": "OVERLAYS PNG PACK",
+      "category": "Editing Assets",
+      "type": "overlay",
+      "drive_url": "https://drive.google.com/drive/folders/1SfIvqUYjQK2-PXkD7bNyNm_vKfWz1y4i?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/overlays-png-pack/preview.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "overlays-video-pack",
+      "title": "OVERLAYS VIDEO PACK",
+      "category": "Editing Assets",
+      "type": "overlay",
+      "drive_url": "https://drive.google.com/drive/folders/1dxF7xFFwqS72MVoJ4ioMT0CMWJ4vGvUK?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/overlays-video-pack/preview.jpg",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "premium-transitions-pack",
+      "title": "PREMIUM TRANSITIONS PACK",
+      "category": "Editing Assets",
+      "type": "transition",
+      "drive_url": "https://drive.google.com/drive/folders/1p9dM5xOSMWHEktNovV9LEMn-_D3zausr?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/premium-transitions-pack/preview.jpg",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "shadow-overlays-png-100-plus",
+      "title": "Shadow Overlays PNG 100+",
+      "category": "Editing Assets",
+      "type": "overlay",
+      "drive_url": "https://drive.google.com/drive/folders/1tf8XVARGx5S_-EP12qFpJpL79SiRqXMF?usp=drive_link",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/shadow-overlays-png-100-plus/preview.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "texture-background-fhd",
+      "title": "TEXTURE BACKGROUND FHD",
+      "category": "Editing Assets",
+      "type": "pack",
+      "drive_url": "https://drive.google.com/drive/folders/1s6anzb-EP3N_hHS0O8hlFSKfdZO5DuLD?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/texture-background-fhd/preview.jpg",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "thumbnail-graph",
+      "title": "THUMBNAIL GRAPH \ud83d\udcca",
+      "category": "Editing Assets",
+      "type": "overlay",
+      "drive_url": "https://drive.google.com/drive/folders/1E_Y9d8q9e2nRFEgVjePliF7FvuBPzbhy?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/thumbnail-graph/preview.jpg",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "auto-beat-marker",
+      "title": "Auto Beat Marker Script \u2013 After Effects Audio Sync Tool \ud83c\udfa7\u26a1",
+      "category": "Plugins & Scripts",
+      "type": "sfx",
+      "drive_url": "https://mega.nz/file/eso3BT4D#LiY-FsiS1ZNElU942Hul62IiGHxPUhBOAeiuixqE_0Q",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/auto-beat-marker/gallery/1.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "bouncr",
+      "title": "BOUNCr \u2013 Bounce Animation Script for After Effects \u26a1",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/file/d/1oJrGrZ-pwbOtje7vpoSoibNIqMJ4p3Jj/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/bouncr/gallery/1.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "jerryflow-v2",
+      "title": "JerryFlow V2 \u2013 Advanced After Effects Plugin \ud83d\ude80",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/drive/folders/1D3lX4MnLAIBcErojoLFO5UIS3755H3ns",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/jerryflow-v2/gallery/1.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "jerryshakes",
+      "title": "JerryShakes \u2013 Cinematic Shake Preset Pack \ud83c\udfac\ud83d\udd25",
+      "category": "Plugins & Scripts",
+      "type": "pack",
+      "drive_url": "https://drive.google.com/file/d/1vDs6ArNVtYcEkX7PcBUChct2mAd8e_xo/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/jerryshakes/gallery/1.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "motion-tools-pro",
+      "title": "Motion Tools Pro \u2013 Ultimate After Effects Toolkit \u26a1",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/file/d/10bT7GrrFVl9XDyY59FVGTOHqrttflVk7/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/motion-tools-pro/gallery/1.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "trim-path",
+      "title": "Trim Path Script \u2013 After Effects Utility \u26a1",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/drive/folders/10k87P0ScT8lv17vxMrU4m4TV2EP160-I",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/trim-path/gallery/1.png",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "anime-video-wallpaper",
+      "title": "ANIME VIDEO WALLPAPER",
+      "category": "Wallpapers",
+      "type": "pack",
+      "drive_url": "https://drive.google.com/file/d/1txU6vrRDFyuqBpGsI2SXn5YuFlhv4yFO/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/images/placeholder.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "chatgpt",
+      "title": "ChatGPT",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://chat.openai.com",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/chatgpt/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "claude",
+      "title": "Claude",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://claude.ai",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/claude/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "copyai",
+      "title": "Copy.ai",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://www.copy.ai",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/copyai/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "elevenlabs",
+      "title": "ElevenLabs",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://elevenlabs.io",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/elevenlabs/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "gamma",
+      "title": "Gamma App",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://gamma.app",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/gamma/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "leonardoai",
+      "title": "Leonardo.ai",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://leonardo.ai",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/leonardoai/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "midjourney",
+      "title": "Midjourney",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://www.midjourney.com",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/midjourney/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "perplexity",
+      "title": "Perplexity AI",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://www.perplexity.ai",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/perplexity/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "runwayml",
+      "title": "RunwayML",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://runwayml.com",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/runwayml/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "synthesia",
+      "title": "Synthesia",
+      "category": "AI Tools",
+      "type": "pack",
+      "drive_url": "https://www.synthesia.io",
+      "thumbnail_url": "https://www.pradumnafx.in/ai-tools/synthesia/preview.png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "liquid-glass",
+      "title": "Liquid Glass for After Effects",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://drive.google.com/file/d/1SoqLEbvSu9UYQgjgPKVncvI_4Gv5humQ/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/plugins-scripts/liquid-glass/gallery/1-480.webp",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "saber-v1-0-4",
+      "title": "Saber v1.0.4 \u2013 Glow, Lightsaber & Energy Beam Plugin",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://www.mediafire.com/file/87rxlvakb0558ln/Saber_v1.0.4.rar/file",
+      "thumbnail_url": "https://www.pradumnafx.in/images/Saber.jpg",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "300-high-quality-sfx-pack",
+      "title": "300+ High Quality SFX Pack \u2013 UI, Gaming & Cinematic Sounds",
+      "category": "Editing Assets",
+      "type": "sfx",
+      "drive_url": "https://drive.google.com/drive/folders/1d7KcD-QSuS9eVyE7BNN3eZWhT6LDI1_G",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/300-high-quality-sfx-pack/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "gaming-sfx-pack",
+      "title": "Gaming SFX Pack \u2013 Anime & Game Sound Effects Collection",
+      "category": "Editing Assets",
+      "type": "sfx",
+      "drive_url": "https://drive.google.com/drive/folders/1d7KcD-QSuS9eVyE7BNN3eZWhT6LDI1_G",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/gaming-sfx-pack/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "troll-face-edits",
+      "title": "Troll Face Edit Clips \u2013 Free Meme Footage for Videos",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1EcMMnWQkTAKTJ1UNL0IVcm-j4FZjrINO?usp=drive_link",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/troll-face-edits/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "glitchify",
+      "title": "Glitchify \u2013 Digital Glitch & Distortion Plugin",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://www.mediafire.com/file/wlux74js7eim8zk/Glitchify.rar/file",
+      "thumbnail_url": "https://www.pradumnafx.in/images/glitchify.jpg",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "auto-nulls-script",
+      "title": "Auto Nulls Script \u2013 Null Object Automation for After Effects",
+      "category": "Plugins & Scripts",
+      "type": "plugin",
+      "drive_url": "https://www.mediafire.com/file/jr98t9uv0m2sz04/Auto_Nulls_Scripts.rar/file",
+      "thumbnail_url": "https://www.pradumnafx.in/images/Auto Nulls Script .png",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "sfx-pack-for-creators",
+      "title": "SFX Pack For Creators \u2013 1000+ Professional Sound Effects",
+      "category": "Editing Assets",
+      "type": "sfx",
+      "drive_url": "https://drive.google.com/drive/folders/1QZV8Mj96w51ui2LoRkPygr3IO0ut_hNs?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/sfx-pack-for-creators/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "editing-pack",
+      "title": "Editing Pack",
+      "category": "Editing Assets",
+      "type": "pack",
+      "drive_url": "https://drive.google.com/drive/folders/1nN8qLA3eRCn9pWCMmxHxrVTKFIYoJqr2",
+      "thumbnail_url": "https://www.pradumnafx.in/editing-assets/editing-pack/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "bmw-m5-f90",
+      "title": "BMW M5 F90 Raw Clips \ud83d\udd25",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1i1ySAwbXJsj-tH6_tkqT_3_Q19bsBWmi?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/bmw-m5-f90/preview.jpg",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "mercedes-amg-cla-45-s-4matic-4k-raw-clips",
+      "title": "Mercedes-AMG CLA 45 S 4MATIC+ \u2014 4K Raw Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/file/d/1w-0KOrZSR7EdV8vKwx0WEMg5IJNr4YyQ/view?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/mercedes-amg-cla-45-s-4matic-4k-raw-clips/preview-480.webp",
+      "is_folder": false,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "bmw-m3-4k-raw-clips",
+      "title": "BMW M3 4K Raw Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1-wGmovauIIMtuGJBpGqH9gBbAlWPZZV6?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/bmw-m3-4k-raw-clips/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "toyota-camry-4k-raw-clips",
+      "title": "Toyota Camry 4K Raw Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1C38gPTtoRLwBMS2GphLZQTgEYFsxdGaW?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/toyota-camry-4k-raw-clips/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "bmw-3-series-4k-ungraded-raw-clips",
+      "title": "BMW 3 Series 4K Ungraded Raw Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1sRUq2OmR6Icuhuzp3rttNxroWRYri309?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/bmw-3-series-4k-ungraded-raw-clips/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "bmw-m4-cs-4k-raw-clips",
+      "title": "BMW M4 CS 4K Raw Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/158_t9CbpVegrrgtAW1RiugnhvQZ2yTXW?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/bmw-m4-cs-4k-raw-clips/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "bmw-meetup-4k-ungraded-raw-clips",
+      "title": "BMW Meetup 4K Ungraded Raw Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1ClIoK28Q8E7N4uAILb7YEnCZ5gWh-Cyf?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/bmw-meetup-4k-ungraded-raw-clips/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "bmw-x7-4k-raw-clips",
+      "title": "BMW X7 4K Raw Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1o3RZYq86-0ILYL5_Q1qVXD2dXrFMNAq2?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/bmw-x7-4k-raw-clips/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "lamborghini-huracan-tecnica-4k-clips",
+      "title": "Lamborghini Hurac\u00e1n Tecnica 4K Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1NkjWYyVqDnx5Z6w3sz9K7lofDHlGHQuf?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/lamborghini-huracan-tecnica-4k-clips/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "lamborghini-aventador-svj-urus-performante-4k-clips",
+      "title": "Lamborghini Aventador SVJ & Urus Performante 4K Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1viymcn1nE-pzxxP0H_Jp9QiBUfaACh5J?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/lamborghini-aventador-svj-urus-performante-4k-clips/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    },
+    {
+      "id": "audi-rs-6-gt-raw-clips",
+      "title": "Audi RS 6 GT Raw Clips",
+      "category": "Raw Clips",
+      "type": "raw_clip",
+      "drive_url": "https://drive.google.com/drive/folders/1aFQbmwzhdrPOX5v-lbBNsWqn7Taevdwt?usp=sharing",
+      "thumbnail_url": "https://www.pradumnafx.in/raw-clips/audi-rs-6-gt-raw-clips/preview-480.webp",
+      "is_folder": true,
+      "download_status": "ready_to_mount"
+    }
+  ]
+}

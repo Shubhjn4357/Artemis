@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ArtemisStudio — Pure Canvas 2D Story & Tech Scene Engine</title>
+  <style>* { margin: 0; padding: 0; box-sizing: border-box; } body { background: #07090E; }</style>
+</head>
+<body>
+  <canvas id="c" width="1080" height="1920"></canvas>
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const easeOut = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+
+    function drawDuskBackdrop(w, h, topCol, botCol, t) {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, topCol); g.addColorStop(1, botCol);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(148,163,184,0.06)"; ctx.lineWidth = 1.5;
+      const step = Math.round(w / 10);
+      for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+      // Floating atmospheric dust motes
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      for (let i = 0; i < 18; i++) {
+        const dx = ((i * 197 + t * 22) % w);
+        const dy = ((i * 313 - t * 14) % h + h) % h;
+        ctx.beginPath(); ctx.arc(dx, dy, 2 + (i % 3), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawCleanCharacter(cx, cy, sc, pose, t, speechEnergy) {
+      ctx.save();
+      ctx.translate(cx, cy + Math.sin(t * 3.8) * 5);
+      ctx.scale(sc, sc);
+      // Warm rim shadow
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath(); ctx.ellipse(0, 215, 78, 16, 0, 0, Math.PI * 2); ctx.fill();
+      // Legs
+      ctx.strokeStyle = "#0F172A"; ctx.lineWidth = 26; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-28, 130); ctx.lineTo(-32, 205); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(28, 130); ctx.lineTo(32, 205); ctx.stroke();
+      // Hoodie torso
+      ctx.fillStyle = "#1E293B"; ctx.strokeStyle = "#F8FAFC"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.roundRect(-64, 10, 128, 130, 26); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#A3E635"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-18, 22); ctx.lineTo(-18, 76); ctx.moveTo(18, 22); ctx.lineTo(18, 76); ctx.stroke();
+      // Arms
+      const rArmY = pose === "wave" ? -48 + Math.sin(t * 9) * 18 : pose === "point" ? -18 : 75;
+      ctx.strokeStyle = "#334155"; ctx.lineWidth = 20;
+      ctx.beginPath(); ctx.moveTo(-60, 32); ctx.lineTo(-96, 92); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(60, 32); ctx.lineTo(106, rArmY); ctx.stroke();
+      ctx.fillStyle = "#F2C19E";
+      ctx.beginPath(); ctx.arc(106, rArmY, 14, 0, Math.PI * 2); ctx.fill();
+      // Head + Hair
+      ctx.fillStyle = "#F2C19E"; ctx.strokeStyle = "#0F172A"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, -56, 68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#18181B";
+      ctx.beginPath(); ctx.arc(0, -72, 68, Math.PI * 1.04, Math.PI * 1.96); ctx.fill();
+      // Blinking Eyes + Catchlights
+      const blink = (t % 3.2) > 3.06;
+      [-23, 23].forEach((ex, i) => {
+        if (blink) {
+          ctx.strokeStyle = "#0F172A"; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(ex - 11, -56); ctx.lineTo(ex + 11, -56); ctx.stroke();
+        } else {
+          ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(ex, -56, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#0F172A"; ctx.beginPath(); ctx.arc(ex + 2, -56, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(ex - 2, -60, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+      });
+      // Lip-synced mouth
+      ctx.fillStyle = "#3B1318";
+      ctx.beginPath(); ctx.ellipse(0, -22, 14, Math.max(3, speechEnergy * 16), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawScene(shot, w, h, t, dur, speechEnergy) {
+      const p = Math.max(0, Math.min(1, t / Math.max(0.2, dur)));
+      const st = shot.scene_type || "tech_flow";
+      const cy = h * 0.57;
+
+      if (st === "toll_plaza_car") {
+        drawDuskBackdrop(w, h, "#090D18", "#1E293B", t);
+        // Road & Toll Gantry
+        ctx.fillStyle = "#0F172A"; ctx.fillRect(0, h * 0.68, w, h * 0.32);
+        ctx.fillStyle = "#334155"; ctx.fillRect(w * 0.62, h * 0.42, 42, h * 0.28);
+        ctx.fillStyle = "#1E293B"; ctx.fillRect(w * 0.12, h * 0.38, w * 0.76, 44);
+        // Overhead RFID Reader & pulsing wave
+        const readerX = w * 0.50, readerY = h * 0.43;
+        for (let i = 0; i < 3; i++) {
+          const rp = (t * 1.4 + i * 0.33) % 1.0;
+          ctx.strokeStyle = `rgba(163, 230, 53, ${1 - rp})`; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(readerX, readerY, 26 + rp * 180, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+        }
+        // Boom barrier lifting smoothly
+        const lift = easeOut(Math.max(0, (p - 0.35) / 0.5));
+        ctx.save(); ctx.translate(w * 0.64, h * 0.59); ctx.rotate(-lift * 1.25);
+        ctx.fillStyle = "#EF4444"; ctx.fillRect(-w * 0.34, -8, w * 0.34, 16);
+        ctx.restore();
+        // Moving Car with glowing FASTag on windshield
+        const carX = w * (0.10 + easeOut(p) * 0.58);
+        ctx.fillStyle = "#38BDF8"; ctx.beginPath(); ctx.roundRect(carX, h * 0.58, 240, 82, 18); ctx.fill();
+        ctx.fillStyle = "#BAE6FD"; ctx.beginPath(); ctx.roundRect(carX + 45, h * 0.52, 130, 52, 14); ctx.fill();
+        ctx.fillStyle = "#A3E635"; ctx.fillRect(carX + 150, h * 0.54, 18, 12); // FASTag glow
+        ctx.fillStyle = "#090B10";
+        ctx.beginPath(); ctx.arc(carX + 52, h * 0.67, 24, 0, Math.PI * 2); ctx.arc(carX + 188, h * 0.67, 24, 0, Math.PI * 2); ctx.fill();
+      } else if (st === "rfid_chip_xray") {
+        drawDuskBackdrop(w, h, "#05080F", "#0B1220", t);
+        // Giant X-Ray FASTag Card with Copper Coil + Glowing Microchip
+        ctx.strokeStyle = "#38BDF8"; ctx.lineWidth = 5; ctx.fillStyle = "rgba(15,23,42,0.85)";
+        ctx.beginPath(); ctx.roundRect(w * 0.14, cy - 170, w * 0.72, 340, 26); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = "#F59E0B"; ctx.lineWidth = 6;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath(); ctx.roundRect(w * 0.19 + k * 18, cy - 125 + k * 18, w * 0.62 - k * 36, 250 - k * 36, 14); ctx.stroke();
+        }
+        const pulse = 0.5 + 0.5 * Math.sin(t * 8);
+        ctx.fillStyle = `rgba(163, 230, 53, ${0.4 + pulse * 0.6})`;
+        ctx.beginPath(); ctx.roundRect(w * 0.44, cy - 42, w * 0.12, 84, 10); ctx.fill();
+        ctx.fillStyle = "#FFFFFF"; ctx.font = "800 28px monospace"; ctx.textAlign = "center";
+        ctx.fillText("PASSIVE RFID CHIP • 0V -> ON", w * 0.5, cy + 120);
+      } else if (st === "npci_server_flow") {
+        drawDuskBackdrop(w, h, "#050709", "#0D131F", t);
+        const nodes = [
+          { x: w * 0.20, label: "READER", col: "#38BDF8" },
+          { x: w * 0.50, label: "NPCI NETC", col: "#A3E635" },
+          { x: w * 0.80, label: "BANK OK", col: "#FACC15" },
+        ];
+        ctx.strokeStyle = "rgba(163,230,53,0.4)"; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(nodes[0].x, cy); ctx.lineTo(nodes[2].x, cy); ctx.stroke();
+        const pktX = nodes[0].x + ((t * 0.7) % 1.0) * (nodes[2].x - nodes[0].x);
+        ctx.fillStyle = "#A3E635"; ctx.beginPath(); ctx.arc(pktX, cy, 14, 0, Math.PI * 2); ctx.fill();
+        nodes.forEach((n) => {
+          ctx.fillStyle = "#111827"; ctx.strokeStyle = n.col; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.roundRect(n.x - 90, cy - 75, 180, 150, 18); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = n.col; ctx.font = "900 26px monospace"; ctx.textAlign = "center";
+          ctx.fillText(n.label, n.x, cy + 8);
+        });
+        ctx.fillStyle = "#A3E635"; ctx.font = "800 32px monospace"; ctx.textAlign = "center";
+        ctx.fillText(`${Math.min(200, Math.round(p * 200))} ms SETTLEMENT`, w * 0.5, cy + 150);
+      } else if (st === "deep_space_earth") {
+        drawDuskBackdrop(w, h, "#09051F", "#1C104A", t);
+        ctx.fillStyle = "#FFFFFF";
+        for (let i = 0; i < 45; i++) {
+          ctx.beginPath(); ctx.arc((i * 173) % w, (i * 293) % (h * 0.85), 1.5 + (i % 2), 0, Math.PI * 2); ctx.fill();
+        }
+        const ex = w * 0.5, ey = cy, er = w * 0.27;
+        ctx.fillStyle = "rgba(56,189,248,0.22)"; ctx.beginPath(); ctx.arc(ex, ey, er * 1.12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#1D4ED8"; ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.clip();
+        const spinX = ((t * 110) % (er * 2)) - er;
+        ctx.fillStyle = "#22C55E";
+        ctx.beginPath(); ctx.ellipse(ex + spinX, ey - 30, 85, 55, 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(ex + spinX - er * 1.6, ey + 45, 70, 45, -0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (st === "rooftop_solar_house") {
+        drawDuskBackdrop(w, h, "#1E293B", "#7C2D12", t);
+        ctx.fillStyle = "#FACC15"; ctx.beginPath(); ctx.arc(w * 0.80, h * 0.34, 62, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#334155"; ctx.fillRect(w * 0.16, cy, w * 0.68, 220);
+        ctx.fillStyle = "#1E3A8A"; ctx.strokeStyle = "#38BDF8"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(w * 0.22, cy - 75, 250, 110, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#111827"; ctx.strokeStyle = "#EF4444";
+        ctx.beginPath(); ctx.roundRect(w * 0.56, cy + 40, 200, 110, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#EF4444"; ctx.font = "900 26px monospace"; ctx.textAlign = "center";
+        ctx.fillText("GRID OFF!", w * 0.56 + 100, cy + 102);
+      } else {
+        drawDuskBackdrop(w, h, "#0A0E18", "#182238", t);
+        // Desk Lamp warm light pool
+        const lg = ctx.createRadialGradient(w * 0.5, cy, 20, w * 0.5, cy, w * 0.55);
+        lg.addColorStop(0, "rgba(251, 191, 36, 0.24)"); lg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = lg; ctx.fillRect(0, 0, w, h);
+        drawCleanCharacter(w * 0.5, cy + 30, (w / 1080) * 1.55, shot.pose || "idle", t, speechEnergy);
+      }
+    }
+
+    window.renderHandDrawnFrame = function (shot, localTime, dialogueLine, speechEnergy) {
+      const w = canvas.width, h = canvas.height;
+      drawScene(shot, w, h, localTime, shot.dur || 3.5, speechEnergy);
+
+      if (shot.tech_loc) {
+        ctx.fillStyle = "rgba(10, 14, 24, 0.82)";
+        ctx.beginPath(); ctx.roundRect(w * 0.06, h * 0.05, w * 0.45, h * 0.032, 10); ctx.fill();
+        ctx.fillStyle = "#A3E635"; ctx.beginPath(); ctx.arc(w * 0.085, h * 0.066, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#E2E8F0"; ctx.font = `700 ${Math.round(h * 0.014)}px monospace`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(shot.tech_loc.toUpperCase(), w * 0.108, h * 0.066);
+      }
+      if (shot.tech_tag) {
+        ctx.fillStyle = "rgba(163, 230, 53, 0.16)";
+        ctx.beginPath(); ctx.roundRect(w * 0.64, h * 0.05, w * 0.30, h * 0.032, 10); ctx.fill();
+        ctx.strokeStyle = "#A3E635"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = "#A3E635"; ctx.font = `800 ${Math.round(h * 0.013)}px monospace`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(shot.tech_tag.toUpperCase(), w * 0.79, h * 0.066);
+      }
+
+      if (dialogueLine && dialogueLine.text) {
+        const words = dialogueLine.text.trim().split(/\s+/);
+        const prog = Math.max(0, Math.min(1, localTime / Math.max(0.2, shot.dur || 3.5)));
+        const activeIdx = Math.min(words.length - 1, Math.floor(prog * words.length));
+        const chunkIdx = Math.floor(activeIdx / 3);
+        const lineWords = words.slice(chunkIdx * 3, (chunkIdx + 1) * 3);
+        const localActive = activeIdx - chunkIdx * 3;
+        let fontSize = Math.round(h * 0.027);
+        ctx.font = `900 ${fontSize}px system-ui, sans-serif`;
+        let gap = Math.round(fontSize * 0.42);
+        let widths = lineWords.map((wd) => ctx.measureText(wd.toUpperCase()).width);
+        let totalW = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, lineWords.length - 1);
+        if (totalW > w * 0.84) {
+          fontSize = Math.max(18, Math.floor(fontSize * ((w * 0.84) / (totalW * 1.12))));
+          ctx.font = `900 ${fontSize}px system-ui, sans-serif`;
+          gap = Math.round(fontSize * 0.42);
+          widths = lineWords.map((wd) => ctx.measureText(wd.toUpperCase()).width);
+          totalW = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, lineWords.length - 1);
+        }
+        let x = (w - totalW) / 2;
+        const y = Math.round(h * 0.21);
+        lineWords.forEach((wd, i) => {
+          const up = wd.toUpperCase();
+          const isAct = i === localActive;
+          ctx.save(); ctx.translate(x + widths[i] / 2, y);
+          if (isAct) ctx.scale(1.1, 1.1);
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.lineWidth = Math.max(5, Math.round(fontSize * 0.20));
+          ctx.strokeStyle = "#050709"; ctx.strokeText(up, 0, 0);
+          ctx.fillStyle = isAct ? "#A3E635" : "#FFFFFF";
+          ctx.fillText(up, 0, 0);
+          ctx.restore();
+          x += widths[i] + gap;
+        });
+      }
+      ctx.fillStyle = "rgba(226, 232, 240, 0.35)"; ctx.font = `700 ${Math.round(h * 0.013)}px monospace`; ctx.textAlign = "center";
+      ctx.fillText("@UNOPTIMISEAI", w / 2, h * 0.93);
+      return canvas.toDataURL("image/jpeg", 0.90);
+    };
+
+    window.setCanvasSize = (w, h) => { canvas.width = w; canvas.height = h; };
+  </script>
+</body>
+</html>
