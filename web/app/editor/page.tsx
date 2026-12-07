@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArtemisIcon } from "@/components/brand/artemis-icon";
+import { AppShell } from "@/components/app/app-shell";
 import { LocalVideoEditor } from "@/components/editor/local-video-editor";
+import { PageSkeleton } from "@/components/studio/studio-surface";
 
 function EditorRootContent() {
   const router = useRouter();
@@ -50,12 +51,9 @@ function EditorRootContent() {
 
   if (loading) {
     return (
-      <div className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-background">
-        <ArtemisIcon size={44} className="animate-pulse" />
-        <p className="text-sm font-medium text-muted-foreground animate-pulse">
-          Opening Timeline Editor Workspace...
-        </p>
-      </div>
+      <AppShell>
+        <PageSkeleton variant="form" cards={2} />
+      </AppShell>
     );
   }
 
@@ -75,9 +73,9 @@ export default function EditorRootPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-background">
-          <ArtemisIcon size={44} className="animate-pulse" />
-        </div>
+        <AppShell>
+          <PageSkeleton variant="form" cards={2} />
+        </AppShell>
       }
     >
       <EditorRootContent />

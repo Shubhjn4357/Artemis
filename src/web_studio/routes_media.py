@@ -6,9 +6,11 @@ Handles high-capacity video uploads (up to 3GB), media streaming, and font resol
 from __future__ import annotations
 
 import json
+import logging
 import re
+import urllib.parse
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
@@ -17,10 +19,25 @@ from pydantic import BaseModel
 from src.caption_templates import CAPTION_TEMPLATES
 from src.config import OUTPUT_DIR, WORKSPACE_DIR
 from src.font_registry import get_available_fonts
+from src.web_studio.api_responses import api_success
 
+logger = logging.getLogger("artemis.media")
 media_router = APIRouter(prefix="/api", tags=["media"])
 
 PREFS_FILE = WORKSPACE_DIR / "preferences.json"
+
+MEDIA_TYPES: Dict[str, str] = {
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+}
 
 
 class PreferencesPayload(BaseModel):
@@ -52,10 +69,11 @@ def _load_preferences() -> Dict[str, Any]:
         try:
             with open(PREFS_FILE, "r", encoding="utf-8") as f:
                 saved = json.load(f)
-                default_prefs.update(saved)
+                if isinstance(saved, dict):
+                    default_prefs.update(saved)
                 return default_prefs
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to load preferences from %s: %s", PREFS_FILE, exc)
     return default_prefs
 
 
@@ -63,7 +81,7 @@ def _load_preferences() -> Dict[str, Any]:
 async def list_fonts():
     """Returns all local typography options for animated captions."""
     fonts = get_available_fonts()
-    return {"fonts": fonts}
+    return api_success(fonts=fonts)
 
 
 @media_router.get("/fonts/{font_name}")
@@ -71,10 +89,12 @@ async def get_font_file(font_name: str):
     """Streams TTF font binary to browser canvas for accurate subtitle rendering."""
     fonts_dir = Path("assets/fonts").resolve()
     clean_name = re.sub(r"[^\w\.-]", "", font_name)
-    target = fonts_dir / f"{clean_name}.ttf"
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Invalid font name")
+    target = (fonts_dir / f"{clean_name}.ttf").resolve()
     if not target.exists():
-        target = fonts_dir / clean_name
-    if target.exists() and target.is_file():
+        target = (fonts_dir / clean_name).resolve()
+    if target.is_relative_to(fonts_dir) and target.exists() and target.is_file():
         return FileResponse(path=str(target), media_type="font/ttf")
     raise HTTPException(status_code=404, detail=f"Font '{font_name}' not found")
 
@@ -92,9 +112,12 @@ async def upload_custom_font(file: UploadFile = File(...)):
         with open(dest, "wb") as buffer:
             while chunk := await file.read(1024 * 1024):
                 buffer.write(chunk)
+    except OSError as exc:
+        logger.error("Failed to save uploaded font %s: %s", clean_name, exc)
+        raise HTTPException(status_code=500, detail=f"Failed to save font: {exc}")
     finally:
         await file.close()
-    return {"status": "uploaded", "font_name": clean_name, "path": str(dest)}
+    return api_success(status="uploaded", font_name=clean_name, path=str(dest))
 
 
 @media_router.get("/caption-templates")
@@ -105,51 +128,63 @@ async def list_caption_templates():
         template_obj = dict(info)
         template_obj["id"] = tid
         items.append(template_obj)
-    return {"templates": items}
+    return api_success(templates=items)
 
 
 @media_router.get("/broll/status")
 async def get_broll_status():
     """Reports status of local procedural B-roll footage provider."""
-    return {"available": True, "provider": "local"}
+    return api_success(available=True, provider="local")
 
 
 @media_router.get("/preferences")
 async def get_preferences():
     """Retrieves creator UI and rendering preferences."""
-    return _load_preferences()
+    return api_success(_load_preferences())
 
 
 @media_router.patch("/preferences")
 async def update_preferences(req: Request):
     """Saves updated typography and notification settings to workspace."""
     WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
-    try:
-        body = await req.json()
-    except Exception:
+    raw_body = await req.body()
+    if raw_body:
+        try:
+            body = json.loads(raw_body)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="Invalid JSON payload")
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="Preferences payload must be a JSON object")
+    else:
         body = {}
+
     current = _load_preferences()
     current.update(body)
-    with open(PREFS_FILE, "w", encoding="utf-8") as f:
-        json.dump(current, f, indent=2)
-    return current
+    try:
+        with open(PREFS_FILE, "w", encoding="utf-8") as f:
+            json.dump(current, f, indent=2)
+    except OSError as exc:
+        logger.error("Failed to save preferences: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Failed to save preferences: {exc}")
+    return api_success(current)
 
 
 @media_router.get("/service-status/video-downloads")
 async def get_service_status():
     """Reports status of video download workers."""
-    return {"status": "operational", "message": "All download engines active"}
+    return api_success(status="operational", message="All download engines active")
 
 
 def _resolve_media_path(raw_path: str) -> Optional[Path]:
     """Resolves local media file safely with decoding and candidate folder fallbacks."""
-    import urllib.parse
     cleaned = urllib.parse.unquote(raw_path).strip()
+    if not cleaned:
+        return None
     target = Path(cleaned).resolve()
     ws_dir = WORKSPACE_DIR.resolve()
     out_dir = OUTPUT_DIR.resolve()
 
-    if target.exists() and (str(target).startswith(str(ws_dir)) or str(target).startswith(str(out_dir))):
+    if target.exists() and target.is_file() and (target.is_relative_to(ws_dir) or target.is_relative_to(out_dir)):
         return target
 
     fname = Path(cleaned).name
@@ -161,13 +196,15 @@ def _resolve_media_path(raw_path: str) -> Optional[Path]:
         WORKSPACE_DIR / cleaned,
         WORKSPACE_DIR / fname,
     ]
-    for c in candidates:
-        if c.exists() and c.is_file():
-            return c.resolve()
+    for candidate in candidates:
+        resolved = candidate.resolve()
+        if resolved.exists() and resolved.is_file() and (resolved.is_relative_to(ws_dir) or resolved.is_relative_to(out_dir)):
+            return resolved
 
-    for p in OUTPUT_DIR.rglob("*"):
-        if p.is_file() and p.name.lower() == fname.lower():
-            return p.resolve()
+    if OUTPUT_DIR.exists():
+        for p in OUTPUT_DIR.rglob("*"):
+            if p.is_file() and p.name.lower() == fname.lower():
+                return p.resolve()
 
     return None
 
@@ -179,14 +216,7 @@ async def download_media_file(path: str = Query(...)):
     if not target or not target.exists():
         raise HTTPException(status_code=404, detail="File not found")
 
-    media_type = "video/mp4"
-    if target.suffix.lower() in [".jpg", ".jpeg"]:
-        media_type = "image/jpeg"
-    elif target.suffix.lower() == ".png":
-        media_type = "image/png"
-    elif target.suffix.lower() == ".wav":
-        media_type = "audio/wav"
-
+    media_type = MEDIA_TYPES.get(target.suffix.lower(), "video/mp4")
     return FileResponse(path=str(target), media_type=media_type, filename=target.name)
 
 
@@ -197,20 +227,17 @@ async def stream_media_file(filepath: str):
     if not target or not target.exists():
         raise HTTPException(status_code=404, detail="File not found")
 
-    media_type = "video/mp4"
-    if target.suffix.lower() in [".jpg", ".jpeg"]:
-        media_type = "image/jpeg"
-    elif target.suffix.lower() == ".png":
-        media_type = "image/png"
-    elif target.suffix.lower() == ".wav":
-        media_type = "audio/wav"
-
+    media_type = MEDIA_TYPES.get(target.suffix.lower(), "video/mp4")
     return FileResponse(path=str(target), media_type=media_type)
 
 
 @media_router.get("/transitions")
 async def api_list_transitions():
     """Lists all 12 transitions in the library with timing and category metadata."""
-    from src.viral.transition_engine import list_transition_library
-    return {"transitions": list_transition_library()}
+    try:
+        from src.viral.transition_engine import list_transition_library
+        return api_success(transitions=list_transition_library())
+    except Exception as exc:
+        logger.exception("Failed to list transition library")
+        raise HTTPException(status_code=500, detail=f"Failed to load transitions: {exc}")
 

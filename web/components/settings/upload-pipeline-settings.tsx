@@ -58,10 +58,10 @@ export function UploadPipelineSettings({ prefs, onChange, disabled }: Props) {
         <div
           onClick={() => handleSelect("youtube_api")}
           className={cn(
-            "relative flex cursor-pointer flex-col justify-between rounded-xl border p-4 transition-all duration-150 select-none",
+            "relative flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-150 select-none",
             currentDest === "youtube_api"
-              ? "border-red-500/60 bg-red-500/5 shadow-sm ring-1 ring-red-500/30"
-              : "border-border/60 bg-card/40 hover:border-border hover:bg-muted/40",
+              ? "bg-red-500/10 ring-2 ring-red-500/40"
+              : "bg-background/60 hover:bg-background/80",
             disabled && "pointer-events-none opacity-60"
           )}
         >
@@ -107,12 +107,12 @@ export function UploadPipelineSettings({ prefs, onChange, disabled }: Props) {
           </div>
 
           <div className="mt-4 space-y-1.5">
-            <div className="flex items-center gap-1.5 rounded-lg bg-red-950/20 px-2.5 py-1.5 text-[11px] text-red-300 border border-red-500/20">
-              <CalendarClock className="size-3.5 shrink-0 text-red-400" />
+            <div className="flex items-center gap-1.5 rounded-xl bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-400">
+              <CalendarClock className="size-3.5 shrink-0" />
               <span>Overflow auto-schedules across next peak slots</span>
             </div>
-            <div className="flex items-center gap-1.5 rounded-lg bg-red-950/15 px-2.5 py-1 text-[11px] text-red-300/80 border border-red-500/10">
-              <Trash2 className="size-3 shrink-0 text-red-400" />
+            <div className="flex items-center gap-1.5 rounded-xl bg-red-500/8 px-2.5 py-1 text-[11px] text-red-400/85">
+              <Trash2 className="size-3 shrink-0" />
               <span>Uploaded local videos automatically purged</span>
             </div>
           </div>
@@ -122,10 +122,10 @@ export function UploadPipelineSettings({ prefs, onChange, disabled }: Props) {
         <div
           onClick={() => handleSelect("google_drive")}
           className={cn(
-            "relative flex cursor-pointer flex-col justify-between rounded-xl border p-4 transition-all duration-150 select-none",
+            "relative flex cursor-pointer flex-col justify-between rounded-2xl p-4 transition-all duration-150 select-none",
             currentDest === "google_drive"
-              ? "border-sky-500/60 bg-sky-500/5 shadow-sm ring-1 ring-sky-500/30"
-              : "border-border/60 bg-card/40 hover:border-border hover:bg-muted/40",
+              ? "bg-sky-500/10 ring-2 ring-sky-500/40"
+              : "bg-background/60 hover:bg-background/80",
             disabled && "pointer-events-none opacity-60"
           )}
         >
@@ -151,8 +151,8 @@ export function UploadPipelineSettings({ prefs, onChange, disabled }: Props) {
             </p>
           </div>
 
-          <div className="mt-4 flex items-center gap-1.5 rounded-lg bg-sky-950/20 px-2.5 py-1.5 text-[11px] text-sky-300 border border-sky-500/20">
-            <Zap className="size-3.5 shrink-0 text-sky-400" />
+          <div className="mt-4 flex items-center gap-1.5 rounded-xl bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-sky-400">
+            <Zap className="size-3.5 shrink-0" />
             <span>Unlimited quota-free cloud staging with metadata companions</span>
           </div>
         </div>

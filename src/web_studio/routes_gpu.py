@@ -5,9 +5,12 @@ Runtime Model Downloads, Edit Planning LLM, and Video Generation.
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from src.web_studio.api_responses import api_success
 from src.web_studio.hf_gpu_service import (
     RECOMMENDED_MODELS,
     download_model_runtime,
@@ -16,6 +19,7 @@ from src.web_studio.hf_gpu_service import (
     run_gpu_video_generate,
 )
 
+logger = logging.getLogger("artemis.gpu")
 gpu_router = APIRouter(prefix="/api/gpu", tags=["gpu"])
 
 
@@ -35,37 +39,59 @@ class VideoGenRequest(BaseModel):
 
 @gpu_router.get("/status")
 async def api_gpu_status():
-    return {
-        "storage": get_storage_bucket_info(),
-        "models": RECOMMENDED_MODELS,
-    }
+    """Returns storage bucket metrics and recommended runtime models."""
+    try:
+        storage = get_storage_bucket_info()
+    except Exception as exc:
+        logger.warning("Failed to inspect GPU storage bucket: %s", exc)
+        storage = {"bucket_mounted": False, "error": str(exc)}
+    return api_success(storage=storage, models=RECOMMENDED_MODELS)
 
 
 @gpu_router.post("/download")
 async def api_gpu_download(req: DownloadModelRequest):
+    """Downloads a Hugging Face model into the runtime cache."""
+    if not req.model_id.strip():
+        raise HTTPException(status_code=400, detail="model_id is required")
     try:
-        return download_model_runtime(req.model_id)
+        result = download_model_runtime(req.model_id.strip())
+        return api_success(result) if isinstance(result, dict) else api_success(result=result)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:
+        logger.exception("Model download failed for %s", req.model_id)
         raise HTTPException(status_code=500, detail=str(exc))
 
 
 @gpu_router.post("/edit-plan")
 async def api_gpu_edit_plan(req: EditPlanRequest):
+    """Generates a GPU-accelerated edit plan from a prompt."""
     if not req.prompt.strip():
         raise HTTPException(status_code=400, detail="Prompt is required")
     try:
-        return run_gpu_edit_plan(req.prompt.strip(), req.model_id)
+        result = run_gpu_edit_plan(req.prompt.strip(), req.model_id)
+        return api_success(result) if isinstance(result, dict) else api_success(result=result)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
+        logger.exception("GPU edit-plan failed")
         raise HTTPException(status_code=500, detail=str(exc))
 
 
 @gpu_router.post("/generate-video")
 async def api_gpu_generate_video(req: VideoGenRequest):
+    """Generates video frames from a text prompt using ZeroGPU."""
     if not req.prompt.strip():
         raise HTTPException(status_code=400, detail="Prompt is required")
+    if req.num_frames < 1 or req.num_frames > 250:
+        raise HTTPException(status_code=400, detail="num_frames must be between 1 and 250")
     try:
-        return run_gpu_video_generate(req.prompt.strip(), req.num_frames)
+        result = run_gpu_video_generate(req.prompt.strip(), req.num_frames)
+        return api_success(result) if isinstance(result, dict) else api_success(result=result)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
+        logger.exception("GPU video generation failed")
         raise HTTPException(status_code=500, detail=str(exc))

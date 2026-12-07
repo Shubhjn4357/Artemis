@@ -7,10 +7,11 @@ neural voice synthesis, batch export presets, and Quick Sync rendering.
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Optional
 
 from fastapi import FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,6 +19,7 @@ from fastapi.responses import HTMLResponse
 
 from src.caption_templates import CAPTION_TEMPLATES
 from src.config import OUTPUT_DIR, WORKSPACE_DIR
+from src.web_studio.api_responses import api_success, register_exception_handlers
 from src.web_studio.projects_manager import (
     auto_cancel_stale_projects,
     create_project,
@@ -36,6 +38,7 @@ from src.web_studio.routes_agentic import agentic_router
 from src.web_studio.routes_auth import auth_router
 from src.web_studio.routes_chatcut import chatcut_router
 from src.web_studio.routes_clips import clips_router
+from src.web_studio.routes_director import director_router
 from src.web_studio.routes_drive import drive_router
 from src.web_studio.routes_exports import exports_router
 from src.web_studio.routes_library import library_router
@@ -73,7 +76,10 @@ async def lifespan(app: FastAPI):
     task_queue.auto_cancel_stale_jobs()
     yield
 
+logger = logging.getLogger("artemis.server")
+
 app = FastAPI(title="ArtemisStudio API", version="3.0.0", lifespan=lifespan)
+register_exception_handlers(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -106,6 +112,7 @@ app.include_router(models_router)
 app.include_router(drive_router)
 app.include_router(forma_router)
 app.include_router(gpu_router)
+app.include_router(director_router)
 
 @app.get("/")
 async def index_page():
@@ -122,19 +129,19 @@ async def index_page():
 @app.get("/api/status")
 async def api_status():
     """Returns local system telemetry and hardware acceleration status."""
-    return {"status": "online", "hardware": get_system_telemetry()}
+    return api_success(status="online", hardware=get_system_telemetry())
 
 
 @app.get("/api/templates")
 async def api_templates():
     """Lists all available animated caption templates and their visual properties."""
-    return {"templates": CAPTION_TEMPLATES}
+    return api_success(templates=CAPTION_TEMPLATES)
 
 
 @app.get("/api/clips")
 async def api_clips():
     """Lists all generated video shorts and master edits."""
-    return {"clips": list_studio_clips()}
+    return api_success(clips=list_studio_clips())
 
 
 @app.get("/api/clips/{clip_id}")
@@ -143,13 +150,13 @@ async def api_clip_details(clip_id: str):
     clip = get_clip_by_id(clip_id)
     if not clip:
         raise HTTPException(status_code=404, detail=f"Clip '{clip_id}' not found")
-    return clip
+    return api_success(clip)
 
 
 @app.get("/api/projects")
 async def api_list_projects():
     """Lists all active and completed video ingest projects for the dashboard."""
-    return {"projects": list_projects()}
+    return api_success(projects=list_projects())
 
 
 @app.get("/api/projects/{project_id}")
@@ -158,24 +165,24 @@ async def api_get_project(project_id: str):
     proj = get_project(project_id)
     if not proj:
         raise HTTPException(status_code=404, detail="Project not found")
-    return proj
+    return api_success(proj)
 
 
 @app.delete("/api/projects/{project_id}")
 async def api_delete_project(project_id: str):
     """Removes a project record from the catalog."""
     delete_project(project_id)
-    return {"status": "deleted", "project_id": project_id}
+    return api_success(status="deleted", project_id=project_id)
 
 
 @app.post("/api/upload/authorization")
 async def api_upload_authorization():
     """Returns local upload authorization instructing direct proxy upload."""
-    return {
-        "directUpload": False,
-        "uploadUrl": "/api/upload",
-        "video_path": "",
-    }
+    return api_success(
+        directUpload=False,
+        uploadUrl="/api/upload",
+        video_path="",
+    )
 
 
 @app.post("/api/upload")
@@ -197,16 +204,19 @@ async def api_upload_media(
         with open(dest_path, "wb") as buffer:
             while chunk := await upload_file.read(2 * 1024 * 1024):
                 buffer.write(chunk)
+    except OSError as exc:
+        logger.error("Upload write failed for %s: %s", dest_path, exc)
+        raise HTTPException(status_code=500, detail=f"Failed to save upload: {exc}")
     finally:
         await upload_file.close()
 
-    return {
-        "status": "uploaded",
-        "path": str(dest_path),
-        "video_path": str(dest_path),
-        "filename": clean_filename,
-        "size_bytes": dest_path.stat().st_size,
-    }
+    return api_success(
+        status="uploaded",
+        path=str(dest_path),
+        video_path=str(dest_path),
+        filename=clean_filename,
+        size_bytes=dest_path.stat().st_size,
+    )
 
 
 @app.post("/api/clips/rerender")
@@ -224,11 +234,12 @@ async def api_rerender_clip(req: ReRenderRequest):
             req.trim_end,
             req.gameplay_theme,
         )
-        return result
-    except FileNotFoundError as e:
-        raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Re-render failed: {str(e)}")
+        return api_success(result) if isinstance(result, dict) else api_success(result=result)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Re-render failed for clip %s", req.clip_id)
+        raise HTTPException(status_code=500, detail=f"Re-render failed: {exc}")
 
 
 @app.post("/api/timeline/render")
@@ -263,15 +274,20 @@ async def api_render_timeline(req: TimelineRenderRequest):
             req.easing or "ease-in-out",
             req.export_preset or "tiktok_vertical",
         )
-        return result
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Timeline compilation failed: {str(e)}")
+        return api_success(result) if isinstance(result, dict) else api_success(result=result)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Timeline compilation failed for clip %s", req.clip_id)
+        raise HTTPException(status_code=500, detail=f"Timeline compilation failed: {exc}")
 
 
 @app.post("/api/pipeline/start")
 async def api_start_pipeline(req: StartPipelineRequest):
     """Launches full video production or shorts extraction in background thread."""
-    if not req.input_source:
+    if not req.input_source or not req.input_source.strip():
         raise HTTPException(status_code=400, detail="input_source is required")
 
     source_type = "YouTube" if ("youtube" in req.input_source.lower() or "youtu.be" in req.input_source.lower()) else "URL"
@@ -291,13 +307,13 @@ async def api_start_pipeline(req: StartPipelineRequest):
     params["extract_shorts"] = req.extract_shorts or (req.reel_count is not None and req.reel_count > 0)
     params["project_id"] = proj["id"]
     dispatch_pipeline_async(params)
-    return {
-        "status": "started",
-        "project_id": proj["id"],
-        "input_source": req.input_source,
-        "style": req.style,
-        "extract_shorts": req.extract_shorts,
-    }
+    return api_success(
+        status="started",
+        project_id=proj["id"],
+        input_source=req.input_source,
+        style=req.style,
+        extract_shorts=req.extract_shorts,
+    )
 
 
 @app.websocket("/ws/progress")
@@ -311,5 +327,6 @@ async def websocket_progress(websocket: WebSocket):
             await websocket.receive_text()
     except WebSocketDisconnect:
         broadcaster.unregister(websocket)
-    except Exception:
+    except Exception as exc:
+        logger.debug("WebSocket progress closed: %s", exc)
         broadcaster.unregister(websocket)

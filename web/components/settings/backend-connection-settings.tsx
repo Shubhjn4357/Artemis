@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Globe, Loader2, PlugZap, RotateCcw, WifiOff } from "lucide-react";
-import { toast } from "sonner";
+import { Check, Loader2, PlugZap, RotateCcw, WifiOff } from "lucide-react";
+import { InteractiveReply } from "@/components/studio/studio-surface";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAsyncAction } from "@/hooks/use-async-action";
 import {
   DEFAULT_BACKEND_URL,
   getClientBackendUrl,
@@ -15,9 +16,7 @@ import {
 
 export function BackendConnectionSettings() {
   const [url, setUrl] = useState<string>(DEFAULT_BACKEND_URL);
-  const [testing, setTesting] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<{
+  const [connectionState, setConnectionState] = useState<{
     type: "idle" | "connected" | "error";
     message?: string;
   }>({ type: "idle" });
@@ -37,50 +36,44 @@ export function BackendConnectionSettings() {
       .catch(() => {});
   }, []);
 
-  const handleTest = async () => {
-    const check = validateBackendUrl(url);
-    if (!check.valid) {
-      setStatus({ type: "error", message: check.error });
-      toast.error(check.error);
-      return;
-    }
-
-    setTesting(true);
-    setStatus({ type: "idle" });
-    try {
+  const testAction = useAsyncAction(
+    async ({ setProgress }) => {
+      const check = validateBackendUrl(url);
+      if (!check.valid) {
+        setConnectionState({ type: "error", message: check.error });
+        throw new Error(check.error);
+      }
+      setProgress(45);
       const res = await fetch("/api/settings/backend-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "test", url: check.url }),
       });
       const data = await res.json();
+      setProgress(90);
       if (res.ok && data.reachable) {
         const version = data.health?.version ? ` (v${data.health.version})` : "";
-        setStatus({ type: "connected", message: `Connected${version}` });
-        toast.success(`Backend reachable${version}`);
-      } else {
-        const msg = data.error || "Backend unreachable";
-        setStatus({ type: "error", message: msg });
-        toast.error(msg);
+        setConnectionState({ type: "connected", message: `Connected${version}` });
+        return `Backend reachable${version}`;
       }
-    } catch {
-      setStatus({ type: "error", message: "Failed to reach test endpoint" });
-      toast.error("Failed to test connection");
-    } finally {
-      setTesting(false);
-    }
-  };
+      const msg = data.error || "Backend unreachable";
+      setConnectionState({ type: "error", message: msg });
+      throw new Error(msg);
+    },
+    {
+      successMessage: (msg) => msg,
+      autoClearMs: 4500,
+    },
+  );
 
-  const handleSave = async () => {
-    const check = validateBackendUrl(url);
-    if (!check.valid) {
-      setStatus({ type: "error", message: check.error });
-      toast.error(check.error);
-      return;
-    }
-
-    setSaving(true);
-    try {
+  const saveAction = useAsyncAction(
+    async ({ setProgress }) => {
+      const check = validateBackendUrl(url);
+      if (!check.valid) {
+        setConnectionState({ type: "error", message: check.error });
+        throw new Error(check.error);
+      }
+      setProgress(50);
       const res = await fetch("/api/settings/backend-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -88,103 +81,138 @@ export function BackendConnectionSettings() {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        toast.error(data.error || "Failed to save Backend URL");
-        return;
+        throw new Error(data.error || "Failed to save Backend URL");
       }
+      setProgress(95);
       setClientBackendUrl(check.url);
       setUrl(check.url);
-      toast.success("Backend URL saved");
-    } catch {
-      toast.error("Failed to save Backend URL");
-    } finally {
-      setSaving(false);
-    }
-  };
+    },
+    { successMessage: "Backend URL saved.", autoClearMs: 4000 },
+  );
 
-  const handleReset = async () => {
-    setSaving(true);
-    try {
-      await fetch("/api/settings/backend-url", { method: "DELETE" });
+  const resetAction = useAsyncAction(
+    async ({ setProgress }) => {
+      setProgress(50);
+      const res = await fetch("/api/settings/backend-url", { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to reset Backend URL");
       setClientBackendUrl(null);
       setUrl(DEFAULT_BACKEND_URL);
-      setStatus({ type: "idle" });
-      toast.success("Reset to local backend (http://127.0.0.1:8000)");
-    } catch {
-      toast.error("Failed to reset Backend URL");
-    } finally {
-      setSaving(false);
-    }
-  };
+      setConnectionState({ type: "idle" });
+    },
+    {
+      successMessage: `Reset to local backend (${DEFAULT_BACKEND_URL}).`,
+      autoClearMs: 4000,
+    },
+  );
+
+  const busy = testAction.running || saveAction.running || resetAction.running;
+  const activeReply = testAction.reply || saveAction.reply || resetAction.reply;
+  const activeProgress = testAction.running
+    ? testAction.progress
+    : saveAction.running
+      ? saveAction.progress
+      : resetAction.progress;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-6 space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Globe className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold">Backend Connection</h2>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Paste the Cloudflare Quick Tunnel URL printed when starting the local studio
-            (e.g. <code className="text-xs">https://xxxx.trycloudflare.com</code>) or use{" "}
-            <code className="text-xs">http://127.0.0.1:8000</code> for local-only mode.
-          </p>
-        </div>
+    <div className="space-y-4 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Paste the Cloudflare Quick Tunnel URL (e.g.{" "}
+          <code className="rounded bg-background/70 px-1 py-0.5 text-[11px]">
+            https://xxxx.trycloudflare.com
+          </code>
+          ) or use{" "}
+          <code className="rounded bg-background/70 px-1 py-0.5 text-[11px]">
+            http://127.0.0.1:8000
+          </code>{" "}
+          for local-only mode.
+        </p>
 
-        {status.type === "connected" && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-400">
-            <Check className="h-3.5 w-3.5" />
-            {status.message || "Connected"}
+        {connectionState.type === "connected" && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-500">
+            <Check className="size-3.5" />
+            {connectionState.message || "Connected"}
           </span>
         )}
-        {status.type === "error" && (
+        {connectionState.type === "error" && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/15 px-3 py-1 text-xs font-medium text-destructive">
-            <WifiOff className="h-3.5 w-3.5" />
-            {status.message || "Unreachable"}
+            <WifiOff className="size-3.5" />
+            {connectionState.message || "Unreachable"}
           </span>
         )}
       </div>
 
+      <InteractiveReply
+        running={busy}
+        progress={activeProgress}
+        loadingLabel={
+          testAction.running
+            ? "Testing backend connection..."
+            : resetAction.running
+              ? "Resetting to local backend..."
+              : "Saving backend URL..."
+        }
+        reply={activeReply}
+        onDismiss={() => {
+          testAction.clearReply();
+          saveAction.clearReply();
+          resetAction.clearReply();
+        }}
+      />
+
       <div className="space-y-2">
-        <Label htmlFor="backend-url-input">Backend URL</Label>
-        <div className="flex flex-col sm:flex-row gap-2">
+        <Label htmlFor="backend-url-input" className="text-xs">
+          Backend URL
+        </Label>
+        <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             id="backend-url-input"
             type="url"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://your-tunnel.trycloudflare.com"
-            className="font-mono text-sm flex-1"
+            className="h-9 flex-1 border-0 bg-background/70 font-mono text-xs sm:text-sm"
           />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleTest}
-            disabled={testing || saving}
-          >
-            {testing ? (
-              <Loader2 className="h-4 w-4 animate-spin mr-2" />
-            ) : (
-              <PlugZap className="h-4 w-4 mr-2" />
-            )}
-            Test Connection
-          </Button>
-          <Button type="button" onClick={handleSave} disabled={testing || saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            Save
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={handleReset}
-            disabled={testing || saving}
-            title="Reset to local default"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void testAction.run()}
+              disabled={busy}
+              className="h-9 flex-1 sm:flex-none"
+            >
+              {testAction.running ? (
+                <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+              ) : (
+                <PlugZap className="mr-1.5 size-3.5" />
+              )}
+              Test
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => void saveAction.run()}
+              disabled={busy}
+              className="h-9 flex-1 sm:flex-none"
+            >
+              {saveAction.running ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+              Save
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => void resetAction.run()}
+              disabled={busy}
+              title="Reset to local default"
+              className="h-9 w-9 shrink-0"
+            >
+              <RotateCcw className="size-4" />
+            </Button>
+          </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

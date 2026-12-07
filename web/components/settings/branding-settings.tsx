@@ -48,7 +48,7 @@ export function BrandingSettings({ prefs, onChange, disabled }: Props) {
             onChange={(e) => onChange({ brandName: e.target.value })}
             placeholder="e.g. ArtemisStudio or @YourHandle"
             disabled={disabled}
-            className="h-9 text-xs"
+            className="h-9 border-0 bg-background/70 text-xs"
           />
         </div>
 
@@ -60,11 +60,11 @@ export function BrandingSettings({ prefs, onChange, disabled }: Props) {
               onChange={(e) => onChange({ brandLogo: e.target.value })}
               placeholder="https://.../logo.png or browse file"
               disabled={disabled}
-              className="h-9 text-xs font-mono flex-1"
+              className="h-9 border-0 bg-background/70 text-xs font-mono flex-1"
             />
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={disabled}
               onClick={() => fileRef.current?.click()}
@@ -91,7 +91,7 @@ export function BrandingSettings({ prefs, onChange, disabled }: Props) {
             onValueChange={(val: any) => onChange({ watermarkPosition: val })}
             disabled={disabled}
           >
-            <SelectTrigger className="h-9 text-xs">
+            <SelectTrigger className="h-9 border-0 bg-background/70 text-xs">
               <SelectValue placeholder="Position" />
             </SelectTrigger>
             <SelectContent>
@@ -120,7 +120,7 @@ export function BrandingSettings({ prefs, onChange, disabled }: Props) {
       </div>
 
       {/* Default Tags & Niche Keywords */}
-      <div className="space-y-4 border-t pt-4">
+      <div className="space-y-4 pt-2">
         <div className="space-y-1.5">
           <Label className="text-xs flex items-center gap-1.5">
             <Tag className="size-3 text-emerald-500" /> Default Social Hashtags
@@ -130,7 +130,7 @@ export function BrandingSettings({ prefs, onChange, disabled }: Props) {
             onChange={(e) => onChange({ defaultTags: e.target.value })}
             placeholder="#shorts #viral #fyp #trending #artemis"
             disabled={disabled}
-            className="h-9 text-xs"
+            className="h-9 border-0 bg-background/70 text-xs"
           />
           <p className="text-[11px] text-muted-foreground">
             Automatically appended to exported TikTok, YouTube Shorts, and Instagram descriptions.
@@ -146,7 +146,7 @@ export function BrandingSettings({ prefs, onChange, disabled }: Props) {
             onChange={(e) => onChange({ defaultKeywords: e.target.value })}
             placeholder="viral clips, podcast shorts, AI highlights, gaming moments"
             disabled={disabled}
-            className="h-9 text-xs"
+            className="h-9 border-0 bg-background/70 text-xs"
           />
         </div>
       </div>

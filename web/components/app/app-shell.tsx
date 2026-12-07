@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import {
   Calendar,
+  Clapperboard,
   Film,
   Search,
   Settings,
@@ -26,7 +27,7 @@ import { cn } from "@/lib/utils";
 
 type NavConfig = {
   href: string;
-  labelKey: "create" | "sniper" | "editor" | "creator" | "animation" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
+  labelKey: "create" | "director" | "sniper" | "editor" | "creator" | "animation" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
   icon: typeof Film;
   match: (path: string) => boolean;
   mobile?: boolean;
@@ -35,6 +36,7 @@ type NavConfig = {
 
 const NAV: NavConfig[] = [
   { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" || p.startsWith("/ai-creator") },
+  { href: "/director", labelKey: "director", icon: Clapperboard, match: (p) => p.startsWith("/director") || p.startsWith("/makeable") },
   { href: "/editor", labelKey: "editor", icon: SlidersHorizontal, match: (p) => p.startsWith("/editor") || /^\/tasks\/[^/]+\/edit/.test(p) },
   { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || (p.startsWith("/tasks") && !p.endsWith("/edit")) },
   { href: "/social", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/social") || p.startsWith("/schedule") },
@@ -88,6 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .map((item) => {
       const labelMap: Record<string, string> = {
         create: "Create",
+        director: "Director",
         animation: "Studio 3D",
         editor: "Editor",
         library: "Library",
@@ -159,6 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             const active = item.match(pathname);
             const mobileLabels: Record<string, string> = {
               create: "Create",
+              director: "Director",
               animation: "3D",
               editor: "Editor",
               library: "Library",

@@ -6,10 +6,13 @@ LinkedIn, Facebook, Pinterest, and Threads, along with viral metadata and analyt
 
 from __future__ import annotations
 
+import logging
 import uuid
-from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, HTTPException, Query
+from typing import Any, Dict, Optional
 
+from fastapi import APIRouter, Body, HTTPException, Query
+
+from src.web_studio.api_responses import api_success
 from src.web_studio.auth_gateway import save_oauth_tokens
 from src.web_studio.schemas import (
     SocialConnectRequest,
@@ -39,6 +42,7 @@ from src.web_studio.social_manager import (
     update_scheduled_post,
 )
 
+logger = logging.getLogger("artemis.social")
 social_router = APIRouter(prefix="/api/social", tags=["social"])
 
 PLATFORM_SCOPES = {
@@ -56,29 +60,29 @@ PLATFORM_SCOPES = {
 @social_router.get("/providers")
 async def api_get_providers():
     """Lists supported social publishing platforms with technical requirements."""
-    return {"enabled": True, "providers": get_social_providers()}
+    return api_success(enabled=True, providers=get_social_providers())
 
 
 @social_router.get("/connections")
 async def api_list_connections():
     """Returns currently connected social accounts for auto-publishing."""
-    return {"connections": list_connections()}
+    return api_success(connections=list_connections())
 
 
 @social_router.get("/oauth/{platform}/authorize")
 async def api_oauth_authorize(platform: str):
     """Generates OAuth authorization URL and requested permission scopes for platform."""
     scopes = PLATFORM_SCOPES.get(platform.lower(), ["publish", "read"])
-    return {
-        "platform": platform,
-        "auth_url": f"/api/social/oauth/{platform}/callback",
-        "scopes": scopes,
-        "mode": "one_click_permission",
-    }
+    return api_success(
+        platform=platform,
+        auth_url=f"/api/social/oauth/{platform}/callback",
+        scopes=scopes,
+        mode="one_click_permission",
+    )
 
 
 @social_router.post("/oauth/{platform}/connect-one-click")
-async def api_oauth_one_click(platform: str, req: Dict[str, Any]):
+async def api_oauth_one_click(platform: str, req: Dict[str, Any] = Body(default_factory=dict)):
     """Performs 1-click authenticated connection with granted permissions and vault storage."""
     account_name = req.get("account_name") or f"Creator {platform.capitalize()}"
     account_id = req.get("account_id") or f"{platform}_{uuid.uuid4().hex[:8]}"
@@ -107,7 +111,7 @@ async def api_oauth_one_click(platform: str, req: Dict[str, Any]):
     )
     saved["scopes"] = scopes
     saved["authenticated"] = True
-    return {"status": "authenticated", "connection": saved}
+    return api_success(status="authenticated", connection=saved)
 
 
 @social_router.post("/connect")
@@ -124,7 +128,7 @@ async def api_connect_account(req: SocialConnectRequest):
         privacy=req.privacy,
         inherit_defaults=req.inherit_defaults,
     )
-    return {"status": "connected", "connection": saved}
+    return api_success(status="connected", connection=saved)
 
 
 @social_router.put("/connections/{conn_id}/customize")
@@ -133,7 +137,7 @@ async def api_customize_connection(conn_id: str, req: SocialCustomizeRequest):
     updated = update_connection_customization(conn_id, req.model_dump())
     if not updated:
         raise HTTPException(status_code=404, detail="Connection not found")
-    return {"status": "updated", "connection": updated}
+    return api_success(status="updated", connection=updated)
 
 
 @social_router.delete("/connections/{conn_id}")
@@ -141,7 +145,7 @@ async def api_disconnect_account(conn_id: str):
     """Disconnects and removes a social channel."""
     if not delete_connection(conn_id):
         raise HTTPException(status_code=404, detail="Connection not found")
-    return {"status": "disconnected", "connection_id": conn_id}
+    return api_success(status="disconnected", connection_id=conn_id)
 
 
 @social_router.get("/posts")
@@ -152,7 +156,7 @@ async def api_list_posts(
 ):
     """Lists scheduled, draft, and published social media posts."""
     posts = list_scheduled_posts(platform=platform, status=status, clip_id=clip_id)
-    return {"posts": posts, "count": len(posts)}
+    return api_success(posts=posts, count=len(posts))
 
 
 @social_router.post("/posts")
@@ -168,7 +172,7 @@ async def api_create_post(req: SocialPostCreateRequest):
         status=req.status,
         task_id=req.task_id,
     )
-    return {"status": "scheduled", "post": post, "id": post["id"]}
+    return api_success(status="scheduled", post=post, id=post["id"])
 
 
 @social_router.get("/posts/{post_id}")
@@ -177,7 +181,7 @@ async def api_get_post(post_id: str):
     post = get_post_by_id(post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Scheduled post not found")
-    return post
+    return api_success(post)
 
 
 @social_router.patch("/posts/{post_id}")
@@ -186,7 +190,7 @@ async def api_update_post(post_id: str, req: SocialPostUpdateRequest):
     updated = update_scheduled_post(post_id, req.model_dump(exclude_unset=True))
     if not updated:
         raise HTTPException(status_code=404, detail="Scheduled post not found")
-    return {"status": "updated", "post": updated}
+    return api_success(status="updated", post=updated)
 
 
 @social_router.delete("/posts/{post_id}")
@@ -194,7 +198,7 @@ async def api_delete_post(post_id: str):
     """Cancels and deletes a scheduled post."""
     if not delete_scheduled_post(post_id):
         raise HTTPException(status_code=404, detail="Scheduled post not found")
-    return {"status": "deleted", "post_id": post_id}
+    return api_success(status="deleted", post_id=post_id)
 
 
 @social_router.post("/posts/{post_id}/publish")
@@ -203,7 +207,7 @@ async def api_publish_post_now(post_id: str):
     published = publish_post_now(post_id)
     if not published:
         raise HTTPException(status_code=404, detail="Scheduled post not found")
-    return {"status": "published", "post": published}
+    return api_success(status="published", post=published)
 
 
 @social_router.post("/optimize-metadata")
@@ -215,35 +219,41 @@ async def api_optimize_metadata(req: SocialMetadataRequest):
         platform=req.platform,
         niche=req.niche or "general",
     )
-    return result
+    return api_success(result) if isinstance(result, dict) else api_success(result=result)
 
 
 @social_router.get("/performance")
 async def api_get_performance():
     """Returns detailed cross-platform performance summary for analytics dashboard."""
-    return get_performance_full_summary()
+    return api_success(get_performance_full_summary())
 
 
 @social_router.get("/performance/timeseries")
 async def api_get_performance_timeseries(days: int = Query(30)):
     """Provides daily view distribution for the analytics timeline."""
-    return get_performance_timeseries(days=days)
+    if days < 1 or days > 365:
+        raise HTTPException(status_code=400, detail="days must be between 1 and 365")
+    return api_success(get_performance_timeseries(days=days))
 
 
 @social_router.get("/performance/summary")
 async def api_get_performance_summary():
     """Provides aggregate metrics for the creator dashboard."""
-    return get_performance_summary()
+    return api_success(get_performance_summary())
 
 
 @social_router.get("/quota")
 async def api_get_youtube_quota():
     """Returns real-time YouTube Data API v3 daily quota metrics and headroom."""
-    from src.youtube_quota_manager import get_daily_quota_tracker
-    return get_daily_quota_tracker()
+    try:
+        from src.youtube_quota_manager import get_daily_quota_tracker
+        return api_success(get_daily_quota_tracker())
+    except Exception as exc:
+        logger.warning("Failed to fetch YouTube quota tracker: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Failed to read YouTube quota: {exc}")
 
 
 @social_router.get("/calendar")
 async def api_get_calendar():
     """Returns calendar-ready event feed for scheduled social releases."""
-    return {"events": get_calendar_events()}
+    return api_success(events=get_calendar_events())

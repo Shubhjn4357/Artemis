@@ -4,7 +4,13 @@ import { removeTaskDrafts } from "@/lib/editor/draft-cache";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { ACTIVE_TASK_STATUSES, RETRYABLE_TASK_STATUSES } from "@/components/app/status-badge";
-import { PageLoading } from "@/components/app/page-state";
+import { AppShell } from "@/components/app/app-shell";
+import {
+  InteractiveReply,
+  PageSkeleton,
+  StudioPageHeader,
+  StudioSurface,
+} from "@/components/studio/studio-surface";
 import { Button } from "@/components/ui/button";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +19,6 @@ import { Kbd } from "@/components/ui/kbd";
 import { GenerationCard } from "@/components/app/generation-card";
 import { fetchGenerations, type GenerationSummary } from "@/lib/generations";
 import { groupByOriginalVideo, type LibrarySort } from "@/lib/library-groups";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -37,11 +42,10 @@ import { cn } from "@/lib/utils";
 import { StorageVideosView } from "@/components/library/storage-videos-view";
 import { Youtube } from "@/components/icons";
 import {
+  Film,
   PlayCircle,
   Plus,
   Search,
-  AlertCircle,
-  CheckCircle,
   Loader2,
   PauseCircle,
   RotateCcw,
@@ -323,7 +327,13 @@ export default function LibraryView() {
 
   /* ── Loading / Auth gates ─────────────────────────────────── */
 
-  if (isPending) return <PageLoading />;
+  if (isPending) {
+    return (
+      <AppShell>
+        <PageSkeleton variant="cards" cards={5} />
+      </AppShell>
+    );
+  }
 
   /* ── Main render ──────────────────────────────────────────── */
 
@@ -362,114 +372,114 @@ export default function LibraryView() {
   );
 
   return (
-    <main className={cn("mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 md:py-10", selectedCount > 0 && "pb-32")}>
-      <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">{t("title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Browse rendered shorts in storage, launch YouTube Studio manual publishing, or inspect pipeline tasks.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {activeTab === "tasks" && (
-            <div className="relative flex-1 md:w-72 md:flex-none">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                ref={searchRef}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={t("searchPlaceholder")}
-                aria-label={t("searchLabel")}
-                className="h-9 rounded-lg bg-background pl-9 pr-8"
-              />
-              <Kbd className="absolute right-2 top-1/2 -translate-y-1/2">/</Kbd>
+    <AppShell>
+      <main className={cn("mx-auto w-full max-w-6xl px-4 py-8 space-y-6", selectedCount > 0 && "pb-32")}>
+        <StudioPageHeader
+          title={t("title")}
+          subtitle="Browse rendered shorts in storage, launch YouTube Studio manual publishing, or inspect pipeline tasks."
+          icon={<Film className="size-5" />}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              {activeTab === "tasks" && (
+                <div className="relative flex-1 sm:w-64 sm:flex-none">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    ref={searchRef}
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder={t("searchPlaceholder")}
+                    aria-label={t("searchLabel")}
+                    className="h-9 rounded-xl border-0 bg-muted/50 pl-9 pr-8"
+                  />
+                  <Kbd className="absolute right-2 top-1/2 -translate-y-1/2">/</Kbd>
+                </div>
+              )}
+              <Button asChild size="sm" className="h-9 rounded-xl">
+                <Link href="/"><Plus className="size-4 mr-1" /><span>{t("new")}</span></Link>
+              </Button>
             </div>
-          )}
-          <Button asChild size="sm" className="h-9 rounded-lg">
-            <Link href="/"><Plus className="size-4" /><span className="hidden sm:inline">{t("new")}</span></Link>
-          </Button>
-        </div>
-      </div>
+          }
+        />
 
-      {/* Top Tab Bar: Storage Videos vs Pipeline Tasks */}
-      <div className="mt-6 flex items-center gap-2 border-b pb-4">
-        <button
-          type="button"
-          onClick={() => setActiveTab("storage")}
-          className={cn(
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all",
-            activeTab === "storage"
-              ? "bg-foreground text-background shadow-sm"
-              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-          )}
-        >
-          <Youtube className="size-4 text-red-500" />
-          Rendered Videos & Storage (Manual Publish)
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("tasks")}
-          className={cn(
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all",
-            activeTab === "tasks"
-              ? "bg-foreground text-background shadow-sm"
-              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-          )}
-        >
-          <PlayCircle className="size-4 text-purple-500" />
-          Generation Tasks & Pipelines
-        </button>
-      </div>
+        {/* Top Tab Bar: Storage Videos vs Pipeline Tasks */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("storage")}
+            className={cn(
+              "flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all",
+              activeTab === "storage"
+                ? "bg-foreground text-background shadow-sm"
+                : "bg-muted/35 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            )}
+          >
+            <Youtube className="size-4 text-red-500" />
+            Rendered Videos & Storage
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("tasks")}
+            className={cn(
+              "flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all",
+              activeTab === "tasks"
+                ? "bg-foreground text-background shadow-sm"
+                : "bg-muted/35 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+            )}
+          >
+            <PlayCircle className="size-4 text-purple-500" />
+            Generation Tasks & Pipelines
+          </button>
+        </div>
 
-      {activeTab === "storage" ? (
-        <div className="mt-6">
-          <StorageVideosView />
-        </div>
-      ) : !session?.user ? (
-        <div className="max-w-4xl mx-auto px-4 py-16 text-center border rounded-2xl border-dashed mt-6">
-          <h2 className="text-xl font-bold text-foreground mb-2">{t("signInTitle")}</h2>
-          <p className="text-muted-foreground mb-6 text-sm">{t("signInBody")}</p>
-          <Link href="/sign-in"><Button size="sm">{t("signIn")}</Button></Link>
-        </div>
-      ) : (
-        <>
-          {!isLoading && !error && tasks.length > 0 && (
-        <div className="scrollbar-none -mx-4 mt-6 flex items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-          <div className="flex shrink-0 items-center gap-1.5" role="tablist" aria-label={t("filterLabel")}>
-            {filters.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={filter === item.id}
-                onClick={() => setFilter(item.id)}
-                className={cn(
-                  "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
-                  filter === item.id ? "border-foreground bg-foreground text-background" : "bg-background text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {item.label}
-                <span className={cn("tabular-nums", filter === item.id ? "opacity-70" : "opacity-60")}>{item.count}</span>
-              </button>
-            ))}
-          </div>
-          <div className="ml-auto inline-flex shrink-0 rounded-lg border bg-background p-0.5" role="tablist" aria-label={t("sortLabel")}>
-            {(["newest", "video"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={sort === value}
-                onClick={() => setSort(value)}
-                className={cn(
-                  "h-7 rounded-md px-3 text-xs font-medium transition-colors",
-                  sort === value ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t(`sort.${value}`)}
-              </button>
-            ))}
-          </div>
+        {activeTab === "storage" ? (
+          <StudioSurface>
+            <StorageVideosView />
+          </StudioSurface>
+        ) : !session?.user ? (
+          <StudioSurface className="mx-auto max-w-4xl py-16 text-center">
+            <h2 className="text-xl font-bold text-foreground mb-2">{t("signInTitle")}</h2>
+            <p className="text-muted-foreground mb-6 text-sm">{t("signInBody")}</p>
+            <Link href="/sign-in"><Button size="sm">{t("signIn")}</Button></Link>
+          </StudioSurface>
+        ) : (
+          <>
+            {!isLoading && !error && tasks.length > 0 && (
+          <div className="scrollbar-none -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <div className="flex shrink-0 items-center gap-1.5" role="tablist" aria-label={t("filterLabel")}>
+              {filters.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === item.id}
+                  onClick={() => setFilter(item.id)}
+                  className={cn(
+                    "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
+                    filter === item.id ? "bg-foreground text-background" : "bg-muted/40 text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {item.label}
+                  <span className={cn("tabular-nums", filter === item.id ? "opacity-70" : "opacity-60")}>{item.count}</span>
+                </button>
+              ))}
+            </div>
+            <div className="ml-auto inline-flex shrink-0 rounded-xl bg-muted/40 p-0.5" role="tablist" aria-label={t("sortLabel")}>
+              {(["newest", "video"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={sort === value}
+                  onClick={() => setSort(value)}
+                  className={cn(
+                    "h-7 rounded-lg px-3 text-xs font-medium transition-colors",
+                    sort === value ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t(`sort.${value}`)}
+                </button>
+              ))}
+            </div>
           <div className="hidden items-center gap-2 pl-4 sm:flex">
             <Checkbox
               id="select-all"
@@ -485,34 +495,49 @@ export default function LibraryView() {
         </div>
       )}
 
-      {batchNotice && (
-        <Alert className={cn("mt-6", batchNotice.tone === "success" ? "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/40" : "border-red-200 bg-red-50/50 dark:border-red-900/60 dark:bg-red-950/40")}>
-          {batchNotice.tone === "success" ? <CheckCircle className="h-4 w-4 text-emerald-600" /> : <AlertCircle className="h-4 w-4 text-red-600" />}
-          <AlertDescription className="text-sm">{batchNotice.message}</AlertDescription>
-        </Alert>
-      )}
+      <InteractiveReply
+        running={activeBatchAction !== null}
+        progress={activeBatchAction !== null ? 65 : 0}
+        loadingLabel={
+          activeBatchAction === "delete"
+            ? "Deleting selected items..."
+            : activeBatchAction === "retry"
+              ? "Retrying selected tasks..."
+              : "Canceling selected tasks..."
+        }
+        reply={
+          batchNotice
+            ? { tone: batchNotice.tone, message: batchNotice.message }
+            : error
+              ? { tone: "error", message: error }
+              : null
+        }
+        onDismiss={() => {
+          setBatchNotice(null);
+          setError(null);
+        }}
+      />
 
-      <div className="mt-6">
+      <div>
         {isLoading ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="aspect-[3/4] rounded-xl" />)}
+            {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="aspect-[3/4] rounded-2xl" />)}
           </div>
         ) : error ? (
-          <Alert>
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <StudioSurface className="py-12 text-center">
+            <p className="text-sm text-muted-foreground">{error}</p>
+          </StudioSurface>
         ) : tasks.length === 0 ? (
-          <div className="flex flex-col items-center rounded-2xl border border-dashed px-6 py-20 text-center">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-muted"><PlayCircle className="size-7 text-muted-foreground" /></span>
+          <StudioSurface className="flex flex-col items-center px-6 py-20 text-center">
+            <span className="flex size-14 items-center justify-center rounded-2xl bg-background/80"><PlayCircle className="size-7 text-muted-foreground" /></span>
             <h2 className="mt-4 text-lg font-semibold">{t("emptyTitle")}</h2>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">{t("emptyBody")}</p>
-            <Button asChild className="mt-6"><Link href="/">{t("create")}</Link></Button>
-          </div>
+            <Button asChild className="mt-6 rounded-xl"><Link href="/">{t("create")}</Link></Button>
+          </StudioSurface>
         ) : visibleTasks.length === 0 ? (
-          <p className="rounded-2xl border border-dashed px-6 py-16 text-center text-sm text-muted-foreground">
+          <StudioSurface className="px-6 py-16 text-center text-sm text-muted-foreground">
             {query ? t("noQuery", { query: search.trim() }) : t("noFilter")}
-          </p>
+          </StudioSurface>
         ) : sort === "video" ? (
           <div className="space-y-8">
             {groupByOriginalVideo(visibleTasks).map((group) => (
@@ -690,6 +715,7 @@ export default function LibraryView() {
       </AlertDialog>
         </>
       )}
-    </main>
+      </main>
+    </AppShell>
   );
 }

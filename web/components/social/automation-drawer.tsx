@@ -59,7 +59,7 @@ export function AutomationDialog({ open, onOpenChange, onSettingsUpdated }: Auto
 
         <div className="space-y-4 py-2">
           {/* Main Toggle */}
-          <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/20">
+          <div className="flex items-center justify-between rounded-2xl p-3.5 bg-muted/35">
             <div>
               <p className="font-medium text-xs">Auto-Schedule Queue</p>
               <p className="text-[11px] text-muted-foreground">
@@ -79,7 +79,7 @@ export function AutomationDialog({ open, onOpenChange, onSettingsUpdated }: Auto
               {settings.slots.map((slot) => (
                 <span
                   key={slot}
-                  className="flex items-center gap-1.5 rounded-md border bg-card px-2.5 py-1 font-mono text-xs shadow-xs"
+                  className="flex items-center gap-1.5 rounded-lg bg-muted/50 px-2.5 py-1 font-mono text-xs"
                 >
                   {slot}
                   <button

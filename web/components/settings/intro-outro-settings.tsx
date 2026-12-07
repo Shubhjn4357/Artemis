@@ -66,8 +66,8 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
   return (
     <div className="space-y-6">
       {/* Custom Start Frame / Intro */}
-      <div className="space-y-4 rounded-xl border p-4">
-        <div className="flex items-center justify-between">
+      <div className="space-y-4 rounded-2xl bg-background/60 p-4">
+        <div className="flex items-center justify-between gap-3">
           <Label className="flex flex-col items-start gap-0.5">
             <span className="text-sm font-medium flex items-center gap-1.5">
               <PlaySquare className="size-4 text-emerald-500" /> Custom Start Frame (Intro Stinger)
@@ -84,7 +84,7 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
         </div>
 
         {prefs.customIntro.enabled && (
-          <div className="grid gap-3 sm:grid-cols-3 pt-2 border-t">
+          <div className="grid gap-3 sm:grid-cols-3 pt-2">
             <div className="space-y-1.5">
               <Label className="text-xs">Media Type</Label>
               <Select
@@ -92,7 +92,7 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
                 onValueChange={(val: any) => updateIntro({ type: val })}
                 disabled={disabled}
               >
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger className="h-9 border-0 bg-muted/50 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -110,15 +110,15 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
                   onChange={(e) => updateIntro({ url: e.target.value })}
                   placeholder="https://.../intro.png or browse file"
                   disabled={disabled}
-                  className="h-9 text-xs font-mono flex-1"
+                  className="h-9 border-0 bg-muted/50 text-xs font-mono flex-1"
                 />
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   disabled={disabled}
                   onClick={() => introFileRef.current?.click()}
-                  className="h-9 px-2 text-xs shrink-0 gap-1"
+                  className="h-9 px-2.5 text-xs shrink-0 gap-1"
                   title="Pick local intro file"
                 >
                   <Upload className="size-3" />
@@ -153,8 +153,8 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
       </div>
 
       {/* Custom End Frame / Outro */}
-      <div className="space-y-4 rounded-xl border p-4">
-        <div className="flex items-center justify-between">
+      <div className="space-y-4 rounded-2xl bg-background/60 p-4">
+        <div className="flex items-center justify-between gap-3">
           <Label className="flex flex-col items-start gap-0.5">
             <span className="text-sm font-medium flex items-center gap-1.5">
               <Film className="size-4 text-purple-500" /> Custom End Frame (Outro Call-To-Action)
@@ -171,7 +171,7 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
         </div>
 
         {prefs.customOutro.enabled && (
-          <div className="grid gap-3 sm:grid-cols-3 pt-2 border-t">
+          <div className="grid gap-3 sm:grid-cols-3 pt-2">
             <div className="space-y-1.5">
               <Label className="text-xs">Media Type</Label>
               <Select
@@ -179,7 +179,7 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
                 onValueChange={(val: any) => updateOutro({ type: val })}
                 disabled={disabled}
               >
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger className="h-9 border-0 bg-muted/50 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -197,15 +197,15 @@ export function IntroOutroSettings({ prefs, onChange, disabled }: Props) {
                   onChange={(e) => updateOutro({ url: e.target.value })}
                   placeholder="https://.../outro.png or browse file"
                   disabled={disabled}
-                  className="h-9 text-xs font-mono flex-1"
+                  className="h-9 border-0 bg-muted/50 text-xs font-mono flex-1"
                 />
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   disabled={disabled}
                   onClick={() => outroFileRef.current?.click()}
-                  className="h-9 px-2 text-xs shrink-0 gap-1"
+                  className="h-9 px-2.5 text-xs shrink-0 gap-1"
                   title="Pick local outro file"
                 >
                   <Upload className="size-3" />

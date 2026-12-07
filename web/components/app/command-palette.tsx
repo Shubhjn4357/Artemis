@@ -17,6 +17,7 @@ import {
   Search,
   Settings,
   Share2,
+  Sparkles,
   Target,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -79,6 +80,8 @@ export function CommandPalette({
         href: `/?workflow=${shortcut.id}`,
         icon: shortcut.icon,
       })),
+      { id: "director", label: "Artemis Director", hint: "AI storyboard, shot editor & timeline", href: "/director", icon: Play },
+      { id: "artemis-plans", label: "Artemis Styles & Pricing", hint: "Director styles, 30-day planner & plans", href: "/makeable", icon: Sparkles },
       { id: "editor", label: "Timeline Editor", hint: "Edit clips, captions & audio", href: "/editor", icon: Film },
       { id: "library", label: "Library", hint: "Projects, clips & Google Drive", href: "/library", icon: Film },
       { id: "sniper", label: "Stream Sniper", hint: "Watch streams & auto-clip", href: "/sniper", icon: Target },

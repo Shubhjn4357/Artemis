@@ -45,8 +45,8 @@ export function AISettings({ prefs, onChange, disabled }: Props) {
       </div>
 
       {prefs.antigravityEnabled && (
-        <div className="space-y-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-          <div className="flex items-center justify-between">
+        <div className="space-y-4 rounded-2xl bg-emerald-500/8 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="relative flex size-2">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
@@ -56,7 +56,7 @@ export function AISettings({ prefs, onChange, disabled }: Props) {
                 ArtemisStudio AI Runtime Connected
               </span>
             </div>
-            <span className="rounded bg-background/80 px-2 py-0.5 text-[11px] font-mono text-muted-foreground border">
+            <span className="rounded-lg bg-background/70 px-2 py-0.5 text-[11px] font-mono text-muted-foreground">
               Port 8000 · Direct QSV Engine
             </span>
           </div>
@@ -69,7 +69,7 @@ export function AISettings({ prefs, onChange, disabled }: Props) {
                 onValueChange={(val) => onChange({ geminiModel: val })}
                 disabled={disabled}
               >
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger className="h-9 text-xs border-0 bg-background/70">
                   <SelectValue placeholder="Select model" />
                 </SelectTrigger>
                 <SelectContent>
@@ -88,12 +88,12 @@ export function AISettings({ prefs, onChange, disabled }: Props) {
                 value={prefs.geminiApiKey}
                 onChange={(e) => onChange({ geminiApiKey: e.target.value })}
                 disabled={disabled}
-                className="h-9 font-mono text-xs"
+                className="h-9 border-0 bg-background/70 font-mono text-xs"
               />
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 pt-1 border-t border-emerald-500/10">
+          <div className="flex flex-col gap-2.5 pt-2">
             <div className="flex items-center justify-between">
               <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                 <Sparkles className="size-3 text-amber-500" /> Smart Keyframe & B-roll Detection
@@ -118,7 +118,7 @@ export function AISettings({ prefs, onChange, disabled }: Props) {
         </div>
       )}
 
-      <div className="rounded-xl border p-4 space-y-3 bg-muted/20">
+      <div className="rounded-2xl p-4 space-y-3 bg-background/60">
         <div className="flex items-center justify-between gap-4">
           <Label className="flex flex-col items-start gap-0.5">
             <span className="text-sm font-medium flex items-center gap-1.5">
@@ -130,10 +130,10 @@ export function AISettings({ prefs, onChange, disabled }: Props) {
           </Label>
           <span
             className={cn(
-              "text-xs font-medium px-2 py-0.5 rounded-full border",
+              "text-xs font-medium px-2.5 py-0.5 rounded-full shrink-0",
               prefs.youtubeCookiesConfigured
-                ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                : "bg-muted text-muted-foreground border-border"
+                ? "bg-emerald-500/12 text-emerald-500"
+                : "bg-muted/70 text-muted-foreground"
             )}
           >
             {prefs.youtubeCookiesConfigured ? "Active" : "Not Set"}

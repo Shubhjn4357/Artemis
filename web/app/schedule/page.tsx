@@ -13,7 +13,6 @@ import {
   Trash2,
   AlertTriangle,
 } from "lucide-react";
-import { AppShell } from "@/components/app/app-shell";
 import {
   CollapsiblePanel,
   InteractiveReply,
@@ -158,12 +157,11 @@ export default function SchedulePage() {
       : createAction.progress;
 
   return (
-    <AppShell>
-      <main className="page-schedule flex-1 overflow-y-auto">
-        {loading ? (
-          <PageSkeleton variant="list" cards={4} />
-        ) : (
-          <div className="mx-auto w-full max-w-5xl px-4 py-8 space-y-6">
+    <main className="page-schedule flex-1 overflow-y-auto">
+      {loading ? (
+        <PageSkeleton variant="list" cards={4} />
+      ) : (
+        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8 space-y-6">
             <StudioPageHeader
               title="Queue Automation"
               subtitle="Background tasks run every 5 minutes. Failed tasks wait and retry automatically."
@@ -389,9 +387,8 @@ export default function SchedulePage() {
                 </div>
               )}
             </div>
-          </div>
-        )}
-      </main>
-    </AppShell>
+        </div>
+      )}
+    </main>
   );
 }

@@ -3,8 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { ArrowUpRight, Copy, Check, Trash2, AlertCircle, Plus, KeyRound } from "lucide-react";
+import { ArrowUpRight, Copy, Check, Trash2, Plus, KeyRound } from "lucide-react";
 
+import {
+  InteractiveReply,
+  PageSkeleton,
+  StudioPageHeader,
+  StudioSurface,
+} from "@/components/studio/studio-surface";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +18,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAsyncAction } from "@/hooks/use-async-action";
 import { authClient, useSession } from "@/lib/auth-client";
 import { useCopyText } from "@/lib/copy-text";
 import { GITHUB_URL } from "@/lib/site";
@@ -48,38 +55,11 @@ export default function ApiKeysPage() {
   const [isFetching, setIsFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [isCreating, setIsCreating] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [isSendingVerification, setIsSendingVerification] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
   const emailVerified = session?.user?.emailVerified === true;
-
-  useEffect(() => {
-    const verificationError = new URLSearchParams(window.location.search).get("error");
-    if (verificationError === "TOKEN_EXPIRED" || verificationError === "INVALID_TOKEN") {
-      setError(t("apiKeys.invalidLink"));
-    }
-  }, [t]);
-
-  const handleSendVerification = async () => {
-    if (!session?.user.email) return;
-    setIsSendingVerification(true);
-    setError(null);
-    try {
-      const result = await authClient.sendVerificationEmail({
-        email: session.user.email,
-        callbackURL: "/settings/api-keys",
-      });
-      if (result.error) throw new Error(result.error.message || t("apiKeys.sendFailed"));
-      setVerificationSent(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("apiKeys.sendFailed"));
-    } finally {
-      setIsSendingVerification(false);
-    }
-  };
 
   const loadKeys = useCallback(async () => {
     setIsFetching(true);
@@ -101,13 +81,27 @@ export default function ApiKeysPage() {
     }
   }, [session?.user?.id, loadKeys]);
 
-  const handleCreate = async () => {
-    if (!emailVerified) return;
-    setIsCreating(true);
-    setError(null);
-    setNewKey(null);
-    setCopied(false);
-    try {
+  const verifyAction = useAsyncAction(
+    async ({ setProgress }) => {
+      if (!session?.user.email) throw new Error(t("apiKeys.sendFailed"));
+      setProgress(50);
+      const result = await authClient.sendVerificationEmail({
+        email: session.user.email,
+        callbackURL: "/settings/api-keys",
+      });
+      if (result.error) throw new Error(result.error.message || t("apiKeys.sendFailed"));
+      setVerificationSent(true);
+      setProgress(95);
+    },
+    { successMessage: t("apiKeys.verifySent"), autoClearMs: 5000 },
+  );
+
+  const createAction = useAsyncAction(
+    async ({ setProgress }) => {
+      if (!emailVerified) throw new Error(t("apiKeys.verifyTitle"));
+      setNewKey(null);
+      setCopied(false);
+      setProgress(45);
       const response = await fetch("/api/api-keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -119,27 +113,32 @@ export default function ApiKeysPage() {
       }
       setNewKey(data.api_key?.key ?? null);
       setName("");
+      setProgress(85);
       await loadKeys();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("apiKeys.createFailed"));
-    } finally {
-      setIsCreating(false);
-    }
-  };
+    },
+    { successMessage: t("apiKeys.createdTitle"), autoClearMs: 4000 },
+  );
 
-  const handleRevoke = async (id: string) => {
-    setError(null);
-    try {
+  const revokeAction = useAsyncAction(
+    async ({ setProgress }, id: string) => {
+      setProgress(50);
       const response = await fetch(`/api/api-keys/${id}`, { method: "DELETE" });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data?.detail || t("apiKeys.revokeFailed"));
       }
+      setProgress(90);
       await loadKeys();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("apiKeys.revokeFailed"));
+    },
+    { successMessage: "API key revoked.", autoClearMs: 4000 },
+  );
+
+  useEffect(() => {
+    const verificationError = new URLSearchParams(window.location.search).get("error");
+    if (verificationError === "TOKEN_EXPIRED" || verificationError === "INVALID_TOKEN") {
+      setError(t("apiKeys.invalidLink"));
     }
-  };
+  }, [t]);
 
   const handleCopy = async () => {
     if (!newKey) return;
@@ -163,56 +162,77 @@ export default function ApiKeysPage() {
   };
 
   if (isPending) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <Skeleton className="h-32 w-full max-w-xl" />
-      </div>
-    );
+    return <PageSkeleton variant="list" cards={3} />;
   }
 
   if (!session?.user) {
     return (
-      <div className="min-h-screen bg-background">
-        <div className="max-w-4xl mx-auto px-4 py-24 text-center">
-          <p className="text-muted-foreground mb-4">{t("apiKeys.signIn")}</p>
-          <Link href="/sign-in">
-            <Button>{t("apiKeys.signInAction")}</Button>
-          </Link>
-        </div>
-      </div>
+      <main className="mx-auto max-w-4xl px-4 py-24 text-center">
+        <p className="text-muted-foreground mb-4">{t("apiKeys.signIn")}</p>
+        <Link href="/sign-in">
+          <Button>{t("apiKeys.signInAction")}</Button>
+        </Link>
+      </main>
     );
   }
 
-  return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-8 md:py-10">
-      <div className="mb-8">
-        <h1 className="font-display text-3xl font-bold tracking-tight">{t("apiKeys.title")}</h1>
-        <p className="mt-2 text-muted-foreground">
-          {t.rich("apiKeys.intro", {
-            brand: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
-          })}
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {DOCS.map((doc) => (
-            <Button key={doc.href} asChild size="sm" variant="outline">
-              <a href={doc.href} target="_blank" rel="noreferrer">
-                {t(`apiKeys.${doc.labelKey}`)}
-                <ArrowUpRight className="size-3.5 opacity-60" aria-hidden />
-              </a>
-            </Button>
-          ))}
-        </div>
-      </div>
+  const activeRunning = verifyAction.running || createAction.running || revokeAction.running;
+  const activeProgress = verifyAction.running
+    ? verifyAction.progress
+    : createAction.running
+      ? createAction.progress
+      : revokeAction.progress;
+  const activeReply =
+    verifyAction.reply ||
+    createAction.reply ||
+    revokeAction.reply ||
+    (error ? { tone: "error" as const, message: error } : null);
 
-      {error && (
-        <Alert variant="destructive" className="mb-6">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+  return (
+    <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8 space-y-6">
+      <StudioPageHeader
+        title={t("apiKeys.title")}
+        subtitle={t("apiKeys.keysIntro")}
+        icon={<KeyRound className="size-5" />}
+        actions={
+          <>
+            {DOCS.map((doc) => (
+              <Button key={doc.href} asChild size="sm" variant="ghost">
+                <a href={doc.href} target="_blank" rel="noreferrer">
+                  {t(`apiKeys.${doc.labelKey}`)}
+                  <ArrowUpRight className="ml-1 size-3.5 opacity-60" aria-hidden />
+                </a>
+              </Button>
+            ))}
+            <Button size="sm" onClick={() => setCreateOpen(true)} disabled={!emailVerified}>
+              <Plus className="mr-1.5 size-4" />
+              {t("apiKeys.createKey")}
+            </Button>
+          </>
+        }
+      />
+
+      <InteractiveReply
+        running={activeRunning}
+        progress={activeProgress}
+        loadingLabel={
+          verifyAction.running
+            ? t("apiKeys.sending")
+            : createAction.running
+              ? t("apiKeys.creating")
+              : "Revoking API key..."
+        }
+        reply={activeReply}
+        onDismiss={() => {
+          verifyAction.clearReply();
+          createAction.clearReply();
+          revokeAction.clearReply();
+          setError(null);
+        }}
+      />
 
       {!emailVerified && (
-        <Alert className="mb-6">
+        <Alert className="border-0 bg-muted/40">
           <AlertDescription>
             <p className="font-medium">{t("apiKeys.verifyTitle")}</p>
             <p className="mt-1">{t("apiKeys.verifyBody", { email: session.user.email })}</p>
@@ -220,8 +240,8 @@ export default function ApiKeysPage() {
               <p role="status" className="mt-2">{t("apiKeys.verifySent")}</p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="outline" onClick={handleSendVerification} disabled={isSendingVerification}>
-                {isSendingVerification ? t("apiKeys.sending") : verificationSent ? t("apiKeys.resendVerification") : t("apiKeys.sendVerification")}
+              <Button variant="secondary" onClick={() => void verifyAction.run()} disabled={verifyAction.running}>
+                {verifyAction.running ? t("apiKeys.sending") : verificationSent ? t("apiKeys.resendVerification") : t("apiKeys.sendVerification")}
               </Button>
               <Button variant="ghost" onClick={() => void refetch()}>
                 {t("apiKeys.verified")}
@@ -233,57 +253,52 @@ export default function ApiKeysPage() {
 
       <AssistantConnect />
 
-      <section className="overflow-hidden rounded-xl border bg-card" aria-labelledby="api-keys-title">
-        <div className="flex flex-wrap items-start justify-between gap-3 p-5">
+      <StudioSurface className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 id="api-keys-title" className="text-sm font-semibold">{t("apiKeys.keysTitle")}</h2>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t("apiKeys.keysIntro")}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("apiKeys.keysIntro")}</p>
           </div>
-          <Button size="sm" onClick={() => setCreateOpen(true)} disabled={!emailVerified}>
-            <Plus className="size-4" />
-            {t("apiKeys.createKey")}
-          </Button>
         </div>
 
-        <div className="border-t">
-          {isFetching ? (
-            <div className="p-5"><Skeleton className="h-12 w-full" /></div>
-          ) : keys.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-muted-foreground">{t("apiKeys.empty")}</p>
-          ) : (
-            <ul className="divide-y">
-              {keys.map((key) => (
-                <li key={key.id} className="flex items-center gap-3 px-5 py-3.5">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground">
-                    <KeyRound className="size-3.5" aria-hidden />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium">{key.name}</span>
-                      <code className="hidden shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline">{key.key_prefix}…</code>
-                      {key.revoked && <Badge variant="secondary">{t("apiKeys.revoked")}</Badge>}
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {t("apiKeys.meta", { created: formatDate(key.created_at), used: formatDate(key.last_used_at) })}
-                    </p>
+        {isFetching ? (
+          <Skeleton className="h-12 w-full rounded-xl" />
+        ) : keys.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">{t("apiKeys.empty")}</p>
+        ) : (
+          <ul className="space-y-2">
+            {keys.map((key) => (
+              <li key={key.id} className="flex items-center gap-3 rounded-xl bg-background/60 px-4 py-3">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground">
+                  <KeyRound className="size-3.5" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-sm font-medium">{key.name}</span>
+                    <code className="hidden shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:inline">{key.key_prefix}…</code>
+                    {key.revoked && <Badge variant="secondary">{t("apiKeys.revoked")}</Badge>}
                   </div>
-                  {!key.revoked && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="shrink-0 text-muted-foreground hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-                      onClick={() => handleRevoke(key.id)}
-                    >
-                      <Trash2 className="size-3.5" />
-                      <span className="sr-only sm:not-sr-only">{t("apiKeys.revoke")}</span>
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {t("apiKeys.meta", { created: formatDate(key.created_at), used: formatDate(key.last_used_at) })}
+                  </p>
+                </div>
+                {!key.revoked && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="shrink-0 text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
+                    disabled={revokeAction.running}
+                    onClick={() => void revokeAction.run(key.id)}
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span className="sr-only sm:not-sr-only sm:ml-1.5">{t("apiKeys.revoke")}</span>
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </StudioSurface>
 
       <Dialog open={createOpen} onOpenChange={handleCreateOpenChange}>
         <DialogContent className="sm:max-w-lg">
@@ -314,7 +329,7 @@ export default function ApiKeysPage() {
               className="grid gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
-                void handleCreate();
+                void createAction.run();
               }}
             >
               <DialogHeader>
@@ -330,14 +345,14 @@ export default function ApiKeysPage() {
                   value={name}
                   maxLength={120}
                   onChange={(e) => setName(e.target.value)}
-                  disabled={isCreating}
+                  disabled={createAction.running}
                 />
               </div>
               {error && <p className="text-sm text-destructive">{error}</p>}
               <DialogFooter>
                 <Button type="button" variant="ghost" onClick={() => handleCreateOpenChange(false)}>{t("apiKeys.cancel")}</Button>
-                <Button type="submit" disabled={isCreating || !emailVerified}>
-                  {isCreating ? t("apiKeys.creating") : t("apiKeys.create")}
+                <Button type="submit" disabled={createAction.running || !emailVerified}>
+                  {createAction.running ? t("apiKeys.creating") : t("apiKeys.create")}
                 </Button>
               </DialogFooter>
             </form>

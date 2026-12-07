@@ -3,17 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { AlertCircle, Check, Copy, Loader2 } from "lucide-react";
+import { Check, Copy, Loader2, Sparkles } from "lucide-react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  InteractiveReply,
+  PageSkeleton,
+  StudioPageHeader,
+  StudioSurface,
+} from "@/components/studio/studio-surface";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { useAsyncAction } from "@/hooks/use-async-action";
 import { useSession } from "@/lib/auth-client";
 import { useCopyText } from "@/lib/copy-text";
 import { appStoreRedeemUrl } from "@/lib/site";
@@ -59,8 +64,8 @@ function CopyField({ label, value, copyLabel }: { label: string; value: string; 
     <div>
       <p className="mb-1.5 text-xs font-medium text-muted-foreground">{label}</p>
       <div className="flex items-center gap-2">
-        <code ref={valueRef} tabIndex={-1} className="min-w-0 flex-1 select-text truncate rounded-lg border bg-muted/40 px-3 py-2 text-sm">{value}</code>
-        <Button size="sm" variant="outline" onClick={copy} aria-label={copyLabel}>
+        <code ref={valueRef} tabIndex={-1} className="min-w-0 flex-1 select-text truncate rounded-xl bg-background/70 px-3 py-2 text-sm">{value}</code>
+        <Button size="sm" variant="secondary" onClick={copy} aria-label={copyLabel}>
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </Button>
       </div>
@@ -84,7 +89,6 @@ export default function CreatorProgramPage() {
   const [videoUrl, setVideoUrl] = useState("");
   const [promotionPlan, setPromotionPlan] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (!session?.user?.id) return;
@@ -122,11 +126,10 @@ export default function CreatorProgramPage() {
     };
   }, [slug, t]);
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setIsSubmitting(true);
-    setError(null);
-    try {
+  const submitAction = useAsyncAction(
+    async ({ setProgress }) => {
+      setError(null);
+      setProgress(45);
       const response = await fetch("/api/affiliates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -142,21 +145,15 @@ export default function CreatorProgramPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || t("creator.submitFailed"));
+      setProgress(90);
       setApplication(data.application);
       setCanApplyAt(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("creator.submitFailed"));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+    },
+    { successMessage: "Creator application submitted.", autoClearMs: 5000 },
+  );
 
   if (isPending || (session?.user && isLoading)) {
-    return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-8 md:py-10">
-        <Skeleton className="h-64 w-full" />
-      </main>
-    );
+    return <PageSkeleton variant="form" />;
   }
 
   if (!session?.user) {
@@ -173,32 +170,37 @@ export default function CreatorProgramPage() {
 
   const canApply = canApplyAt !== null && new Date(canApplyAt).getTime() <= Date.now();
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const canSubmit = slugState.state === "available" && platform && profileUrl.trim() && audienceSize && acceptTerms && !isSubmitting;
+  const canSubmit = slugState.state === "available" && platform && profileUrl.trim() && audienceSize && acceptTerms && !submitAction.running;
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-8 md:py-10">
-      <div className="mb-8">
-        <h1 className="font-display text-3xl font-bold tracking-tight">{t("creator.title")}</h1>
-        <p className="mt-2 text-muted-foreground">
-          {t.rich("creator.intro", {
-            em: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
-          })}{" "}
-          <Link href="/affiliate" className="underline underline-offset-4 hover:text-foreground">{t("creator.howItWorks")}</Link>
-        </p>
-      </div>
+    <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8 space-y-6">
+      <StudioPageHeader
+        title={t("creator.title")}
+        subtitle={t("creator.approvedBody")}
+        icon={<Sparkles className="size-5" />}
+        actions={
+          <Link href="/affiliate">
+            <Button variant="ghost" size="sm">{t("creator.howItWorks")}</Button>
+          </Link>
+        }
+      />
 
-      {error && (
-        <Alert variant="destructive" className="mb-6">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      <InteractiveReply
+        running={submitAction.running}
+        progress={submitAction.progress}
+        loadingLabel={t("creator.submitting")}
+        reply={submitAction.reply || (error ? { tone: "error", message: error } : null)}
+        onDismiss={() => {
+          submitAction.clearReply();
+          setError(null);
+        }}
+      />
 
       {application?.status === "approved" && application.slug && (
-        <section className="space-y-4 rounded-2xl border bg-background p-5">
+        <StudioSurface className="space-y-4">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold">{t("creator.approvedTitle")}</h2>
-            <Badge variant="outline">{t("creator.approvedBadge")}</Badge>
+            <Badge variant="secondary">{t("creator.approvedBadge")}</Badge>
           </div>
           <p className="text-sm text-muted-foreground">{t("creator.approvedBody")}</p>
           <CopyField label={t("creator.yourLink")} copyLabel={t("creator.copyLink")} value={`${origin}/?ref=${application.slug}`} />
@@ -208,11 +210,11 @@ export default function CreatorProgramPage() {
           ) : (
             <p className="text-xs text-muted-foreground">{t("creator.iphonePending")}</p>
           )}
-        </section>
+        </StudioSurface>
       )}
 
       {application?.status === "pending" && (
-        <section className="rounded-2xl border bg-background p-5">
+        <StudioSurface>
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold">{t("creator.pendingTitle")}</h2>
             <Badge>{t("creator.pendingBadge")}</Badge>
@@ -223,28 +225,35 @@ export default function CreatorProgramPage() {
               mono: (chunks) => <span className="font-mono text-foreground">{chunks}</span>,
             })}
           </p>
-        </section>
+        </StudioSurface>
       )}
 
       {application?.status === "revoked" && (
-        <section className="rounded-2xl border bg-background p-5">
+        <StudioSurface>
           <h2 className="text-sm font-semibold">{t("creator.revokedTitle")}</h2>
           <p className="mt-2 text-sm text-muted-foreground">{t("creator.revokedBody")}</p>
-        </section>
+        </StudioSurface>
       )}
 
       {application?.status === "declined" && !canApply && (
-        <section className="rounded-2xl border bg-background p-5">
+        <StudioSurface>
           <h2 className="text-sm font-semibold">{t("creator.declinedTitle")}</h2>
           {application.decline_reason && <p className="mt-2 text-sm text-muted-foreground">{application.decline_reason}</p>}
           {canApplyAt && (
             <p className="mt-2 text-sm text-muted-foreground">{t("creator.applyAgain", { date: new Date(canApplyAt).toLocaleDateString() })}</p>
           )}
-        </section>
+        </StudioSurface>
       )}
 
       {canApply && (
-        <form onSubmit={submit} className="space-y-5 rounded-2xl border bg-background p-5">
+        <StudioSurface>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitAction.run();
+            }}
+            className="space-y-5"
+          >
           <div>
             <Label htmlFor="slug">{t("creator.codeLabel")}</Label>
             <Input
@@ -316,9 +325,10 @@ export default function CreatorProgramPage() {
           </div>
 
           <Button type="submit" disabled={!canSubmit}>
-            {isSubmitting ? t("creator.submitting") : t("creator.submit")}
+            {submitAction.running ? t("creator.submitting") : t("creator.submit")}
           </Button>
         </form>
+        </StudioSurface>
       )}
     </main>
   );

@@ -18,6 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from src.config import OUTPUT_DIR
+from src.web_studio.api_responses import api_success
 from src.web_studio.projects_manager import (
     create_project,
     delete_project,
@@ -33,28 +34,63 @@ tasks_router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 
 class TaskCreateRequest(BaseModel):
-    task_id: Optional[str] = None; project_id: Optional[str] = None; id: Optional[str] = None
-    source_url: Optional[str] = None; file_path: Optional[str] = None; source: Optional[Dict[str, Any]] = None
-    workflow: Optional[str] = "clips"; output_format: Optional[str] = "vertical"; clip_length: Optional[str] = "30-60"
-    auto_reframe: bool = True; add_subtitles: bool = True; caption_template: Optional[str] = "hormozi"
-    font_options: Optional[Dict[str, Any]] = None; use_memes: Optional[bool] = False
-    reference_media: Optional[Dict[str, Any]] = None; reel_count: Optional[int] = 3; top_k: Optional[int] = None
-    instructions: Optional[str] = None; user_prompt: Optional[str] = None
-    cut_long_pauses: Optional[bool] = True; pause_threshold_ms: Optional[int] = 1200
-    remove_filler_words: Optional[bool] = True; include_broll: Optional[bool] = False; filtered_words: Optional[List[str]] = None
+    task_id: Optional[str] = None
+    project_id: Optional[str] = None
+    id: Optional[str] = None
+    source_url: Optional[str] = None
+    file_path: Optional[str] = None
+    source: Optional[Dict[str, Any]] = None
+    workflow: Optional[str] = "clips"
+    output_format: Optional[str] = "vertical"
+    clip_length: Optional[str] = "30-60"
+    auto_reframe: bool = True
+    add_subtitles: bool = True
+    caption_template: Optional[str] = "hormozi"
+    font_options: Optional[Dict[str, Any]] = None
+    use_memes: Optional[bool] = False
+    reference_media: Optional[Dict[str, Any]] = None
+    reel_count: Optional[int] = 3
+    top_k: Optional[int] = None
+    instructions: Optional[str] = None
+    user_prompt: Optional[str] = None
+    cut_long_pauses: Optional[bool] = True
+    pause_threshold_ms: Optional[int] = 1200
+    remove_filler_words: Optional[bool] = True
+    include_broll: Optional[bool] = False
+    filtered_words: Optional[List[str]] = None
+
+
+def _match_project_clips(proj: Dict[str, Any], all_clips: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Find studio clips belonging to a project by id, thumbnail stem, or source stem."""
+    proj_id = str(proj.get("id") or "")
+    source_path = str(proj.get("source_path") or "")
+    src_stem = Path(source_path.split("?")[0]).stem
+    thumb_base = (
+        Path(proj["thumbnail"]).stem.replace("_thumbnail_vertical", "").replace("_thumbnail", "")
+        if proj.get("thumbnail")
+        else ""
+    )
+    return [
+        c for c in all_clips
+        if (
+            (proj_id and (proj_id in c["id"] or proj_id in c["filename"]))
+            or (thumb_base and (thumb_base in c["filename"] or thumb_base in c.get("path", "")))
+            or (src_stem and len(src_stem) >= 4 and (src_stem in c["filename"] or src_stem in c.get("path", "")))
+        )
+    ]
 
 
 @tasks_router.get("/billing-summary")
 async def get_task_billing_summary():
     """Returns local studio compute quota and billing tier summary."""
-    return {
-        "monetization_enabled": False, "plan": "pro", "subscription_status": "active",
-        "subscription_provider": "local", "usage_count": 0, "usage_limit": None, "remaining": 999999,
-        "usage_minutes": 0, "minute_limit": 999999, "remaining_minutes": 999999,
-        "output_short_side": 1080, "legacy_hd": True, "can_schedule_posts": True, "can_create_task": True,
-        "upgrade_required": False, "reason": None, "max_youtube_duration_seconds": 14400,
-        "max_upload_duration_seconds": 14400, "max_upload_bytes": 3 * 1024 * 1024 * 1024,
-    }
+    return api_success(
+        monetization_enabled=False, plan="pro", subscription_status="active",
+        subscription_provider="local", usage_count=0, usage_limit=None, remaining=999999,
+        usage_minutes=0, minute_limit=999999, remaining_minutes=999999,
+        output_short_side=1080, legacy_hd=True, can_schedule_posts=True, can_create_task=True,
+        upgrade_required=False, reason=None, max_youtube_duration_seconds=14400,
+        max_upload_duration_seconds=14400, max_upload_bytes=3 * 1024 * 1024 * 1024,
+    )
 
 
 @tasks_router.get("")
@@ -65,15 +101,8 @@ async def list_tasks():
     for proj in projects:
         proj_id = str(proj.get("id") or "")
         source_path = str(proj.get("source_path") or "")
-        src_stem = Path(source_path.split("?")[0]).stem
-        thumb_base = Path(proj["thumbnail"]).stem.replace("_thumbnail_vertical", "").replace("_thumbnail", "") if proj.get("thumbnail") else ""
         status = proj.get("status", "processing")
-        matching = [
-            c for c in all_clips
-            if (proj_id in c["id"] or proj_id in c["filename"] or
-                (thumb_base and thumb_base in c["filename"]) or
-                (src_stem and len(src_stem) >= 4 and src_stem in c["filename"]))
-        ]
+        matching = _match_project_clips(proj, all_clips)
         cover_id = matching[0]["id"] if matching else None
         c_count = len(matching) if matching else proj.get("clips_count", 0)
         prog = proj.get("progress", 100 if status == "completed" else (0 if status == "error" else 50))
@@ -84,7 +113,7 @@ async def list_tasks():
             "clips_count": c_count, "cover_clip_id": cover_id,
             "top_virality_score": matching[0].get("virality_score", 88) if matching else 85,
         })
-    return {"tasks": tasks, "generations": tasks}
+    return api_success(tasks=tasks, generations=tasks)
 
 
 @tasks_router.post("/create")
@@ -156,10 +185,10 @@ async def create_task(req: TaskCreateRequest):
         "font_size": font_opts.get("font_size"),
         "font_color": font_opts.get("font_color"),
     })
-    return {
-        "status": "created", "task_id": proj["id"], "id": proj["id"],
-        "task": {"id": proj["id"], "source_title": proj["title"], "source_url": proj["source_path"], "status": "processing"},
-    }
+    return api_success(
+        status="created", task_id=proj["id"], id=proj["id"],
+        task={"id": proj["id"], "source_title": proj["title"], "source_url": proj["source_path"], "status": "processing"},
+    )
 
 
 @tasks_router.get("/{task_id}/clips")
@@ -167,21 +196,12 @@ async def get_task_clips(task_id: str):
     """Returns list of extracted clips specifically belonging to this task."""
     proj = get_project(task_id)
     if not proj or proj.get("status") in ["pending", "processing"]:
-        return {"clips": [], "task_id": task_id}
+        return api_success(clips=[], task_id=task_id)
     if proj.get("clips"):
-        return {"clips": proj["clips"], "task_id": task_id}
+        return api_success(clips=proj["clips"], task_id=task_id)
 
-    all_clips = list_studio_clips()
-    thumb_base = Path(proj["thumbnail"]).stem.replace("_thumbnail_vertical", "").replace("_thumbnail", "") if proj.get("thumbnail") else ""
-    src_stem = Path(str(proj.get("source_path", "")).split("?")[0]).stem
-
-    matching = [
-        c for c in all_clips
-        if (task_id in c["id"] or task_id in c["filename"] or
-            (thumb_base and (thumb_base in c["filename"] or thumb_base in c.get("path", ""))) or
-            (src_stem and len(src_stem) >= 4 and (src_stem in c["filename"] or src_stem in c.get("path", ""))))
-    ]
-    return {"clips": matching, "task_id": task_id}
+    matching = _match_project_clips(proj, list_studio_clips())
+    return api_success(clips=matching, task_id=task_id)
 
 
 @tasks_router.get("/{task_id}/progress")
@@ -190,7 +210,11 @@ async def get_task_progress(task_id: str, request: Request):
     if "text/event-stream" in request.headers.get("accept", ""):
         async def sse_gen():
             while not await request.is_disconnected():
-                proj = get_project(task_id)
+                try:
+                    proj = get_project(task_id)
+                except Exception as exc:
+                    logger.warning("SSE progress query error for %s: %s", task_id, exc)
+                    proj = None
                 st = proj.get("status", "completed") if proj else "completed"
                 is_done = (st == "completed")
                 p = float(proj.get("progress", 100 if is_done else 50) if proj else 100)
@@ -208,7 +232,7 @@ async def get_task_progress(task_id: str, request: Request):
     is_done, is_err = (st == "completed"), (st == "error")
     prog = proj.get("progress", 100 if is_done else (0 if is_err else 50)) if proj else 100
     msg = proj.get("progress_message", "Clips ready" if is_done else ("Pipeline error" if is_err else "Processing clips...")) if proj else "Clips ready"
-    return {"status": st, "progress": prog, "stage": "done" if is_done else ("error" if is_err else "rendering"), "message": msg}
+    return api_success(status=st, progress=prog, stage="done" if is_done else ("error" if is_err else "rendering"), message=msg)
 
 
 @tasks_router.get("/{task_id}")
@@ -219,28 +243,28 @@ async def get_task_details(task_id: str):
         clean_id = task_id.split("?")[0].strip()
         proj = get_project(task_id) or get_project(clean_id)
     except Exception as exc:
-        logger.error(f"Error querying project {task_id}: {exc}")
+        logger.error("Error querying project %s: %s", task_id, exc)
         proj = None
 
     if not proj:
-        return {
-            "id": task_id, "source_title": task_id.split("?")[0].replace("_", " ").title() or "Studio Project",
-            "source_url": "", "source_type": "upload", "status": "completed", "progress": 100,
-            "progress_message": "Ready", "created_at": now_iso, "updated_at": now_iso,
-            "source_duration_seconds": 60.0, "clips_count": 0,
-        }
+        return api_success(
+            id=task_id, source_title=task_id.split("?")[0].replace("_", " ").title() or "Studio Project",
+            source_url="", source_type="upload", status="completed", progress=100,
+            progress_message="Ready", created_at=now_iso, updated_at=now_iso,
+            source_duration_seconds=60.0, clips_count=0,
+        )
 
     status = proj.get("status", "processing")
     prog = proj.get("progress", 100 if status == "completed" else (0 if status == "error" else 50))
     prog_msg = proj.get("progress_message", "Clips ready" if status == "completed" else "Processing video with Intel Quick Sync...")
-    return {
-        "id": proj["id"], "source_title": proj.get("title", "Studio Project"),
-        "source_url": proj.get("source_path", ""), "source_type": "youtube" if "youtube" in proj.get("source", "").lower() else "upload",
-        "status": status, "progress": prog, "progress_message": prog_msg,
-        "created_at": proj.get("created_at") or now_iso, "updated_at": proj.get("updated_at") or now_iso,
-        "source_duration_seconds": proj.get("duration") or 60.0, "clips_count": proj.get("clips_count", 0),
-        "reel_count": proj.get("reel_count", 3), "top_k": proj.get("top_k", proj.get("reel_count", 3)),
-    }
+    return api_success(
+        id=proj["id"], source_title=proj.get("title", "Studio Project"),
+        source_url=proj.get("source_path", ""), source_type="youtube" if "youtube" in proj.get("source", "").lower() else "upload",
+        status=status, progress=prog, progress_message=prog_msg,
+        created_at=proj.get("created_at") or now_iso, updated_at=proj.get("updated_at") or now_iso,
+        source_duration_seconds=proj.get("duration") or 60.0, clips_count=proj.get("clips_count", 0),
+        reel_count=proj.get("reel_count", 3), top_k=proj.get("top_k", proj.get("reel_count", 3)),
+    )
 
 
 @tasks_router.delete("/{task_id}")
@@ -256,16 +280,17 @@ async def delete_task_handler(task_id: str):
     proj = get_project(task_id) or get_project(clean_id)
     src_stem = Path(proj.get("source_path", "")).stem if proj else ""
 
-    for f in list(OUTPUT_DIR.glob("*")):
-        if (task_id and task_id in f.name) or (clean_id and clean_id in f.name) or (src_stem and len(src_stem) >= 4 and src_stem in f.name):
-            try:
-                shutil.rmtree(f, ignore_errors=True) if f.is_dir() else f.unlink(missing_ok=True)
-            except Exception:
-                pass
+    if OUTPUT_DIR.exists():
+        for f in list(OUTPUT_DIR.glob("*")):
+            if (task_id and task_id in f.name) or (clean_id and clean_id in f.name) or (src_stem and len(src_stem) >= 4 and src_stem in f.name):
+                try:
+                    shutil.rmtree(f, ignore_errors=True) if f.is_dir() else f.unlink(missing_ok=True)
+                except OSError as exc:
+                    logger.warning("Failed to delete artifact %s: %s", f, exc)
 
     delete_project(task_id)
     delete_project(clean_id)
-    return {"status": "deleted", "id": task_id, "success": True}
+    return api_success(status="deleted", id=task_id, success=True)
 
 
 @tasks_router.post("/{task_id}/cancel")
@@ -279,7 +304,7 @@ async def cancel_task_handler(task_id: str):
         task_queue._save_jobs_store()
     update_project_status(task_id, "error", progress=0.0, progress_message="Cancelled by user")
     update_project_status(clean_id, "error", progress=0.0, progress_message="Cancelled by user")
-    return {"status": "cancelled", "id": task_id}
+    return api_success(status="cancelled", id=task_id)
 
 
 @tasks_router.post("/{task_id}/resume")
@@ -289,6 +314,9 @@ async def resume_task_handler(task_id: str):
     proj = get_project(task_id) or get_project(clean_id)
     if not proj:
         raise HTTPException(status_code=404, detail=f"Task '{task_id}' not found")
+    source_path = proj.get("source_path")
+    if not source_path:
+        raise HTTPException(status_code=400, detail=f"Task '{task_id}' has no source_path to resume")
     update_project_status(proj["id"], "processing", progress=0.0, progress_message="Resuming processing with Intel Quick Sync...")
-    dispatch_pipeline_async({"input_source": proj.get("source_path"), "project_id": proj["id"], "extract_shorts": True, "style": "hormozi"})
-    return {"status": "resumed", "id": proj["id"]}
+    dispatch_pipeline_async({"input_source": source_path, "project_id": proj["id"], "extract_shorts": True, "style": "hormozi"})
+    return api_success(status="resumed", id=proj["id"])

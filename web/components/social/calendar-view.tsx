@@ -106,18 +106,19 @@ export function CalendarView({ posts, onSelectDate, onPublishNow, onDelete, onEd
       </div>
 
       {/* Grid */}
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        {/* Weekday headers */}
-        <div className="grid grid-cols-7 border-b border-border bg-muted/40 text-center text-xs font-medium text-muted-foreground">
-          {weekdays.map((w) => (
-            <div key={w} className="py-2.5">
-              {w}
-            </div>
-          ))}
-        </div>
+      <div className="overflow-x-auto rounded-2xl bg-background/60">
+        <div className="min-w-[640px]">
+          {/* Weekday headers */}
+          <div className="grid grid-cols-7 bg-muted/40 text-center text-xs font-medium text-muted-foreground">
+            {weekdays.map((w) => (
+              <div key={w} className="py-2.5">
+                {w}
+              </div>
+            ))}
+          </div>
 
-        {/* Days cells */}
-        <div className="grid grid-cols-7 divide-x divide-y divide-border text-xs">
+          {/* Days cells */}
+          <div className="grid grid-cols-7 divide-x divide-y divide-border/30 text-xs">
           {daysInMonth.map(({ date, isCurrentMonth }, idx) => {
             const dateKey = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
             const dayPosts = postsByDateStr.get(dateKey) || [];
@@ -173,6 +174,7 @@ export function CalendarView({ posts, onSelectDate, onPublishNow, onDelete, onEd
               </div>
             );
           })}
+        </div>
         </div>
       </div>
     </div>

@@ -1,10 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Download,
   Film,
   Loader2,
@@ -19,6 +17,13 @@ import {
   VolumeX,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AppShell } from "@/components/app/app-shell";
+import {
+  CollapsiblePanel,
+  InteractiveReply,
+  StudioPageHeader,
+  StudioSurface,
+} from "@/components/studio/studio-surface";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,6 +72,7 @@ export function LocalVideoEditor() {
   const [exportProgress, setExportProgress] = useState(0);
   const [sendingToAi, setSendingToAi] = useState(false);
   const [aiStatus, setAiStatus] = useState("");
+  const [reply, setReply] = useState<{ tone: "success" | "error" | "info"; message: string } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -268,9 +274,12 @@ export function LocalVideoEditor() {
       a.download = `${baseName}-edited.webm`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(dlUrl), 5000);
+      setReply({ tone: "success", message: `Exported "${baseName}-edited.webm" successfully.` });
       toast.success("Edited video exported!");
     } catch (err: any) {
-      toast.error(err?.message || "Failed to export local video.");
+      const msg = err?.message || "Failed to export local video.";
+      setReply({ tone: "error", message: msg });
+      toast.error(msg);
     } finally {
       setExporting(false);
     }
@@ -279,6 +288,7 @@ export function LocalVideoEditor() {
   const handleSendToAiPipeline = async () => {
     if (!file || sendingToAi) return;
     setSendingToAi(true);
+    setReply(null);
     setAiStatus("Uploading video to AI Studio...");
     try {
       const uploadedPath = await uploadVideoFile(file, maxVideoUploadBytes(), (pct) => {
@@ -306,7 +316,9 @@ export function LocalVideoEditor() {
       if (taskId) router.push(`/tasks/${taskId}`);
       else router.push("/library");
     } catch (err: any) {
-      toast.error(err?.message || "Could not send video to AI Studio backend.");
+      const msg = err?.message || "Could not send video to AI Studio backend.";
+      setReply({ tone: "error", message: msg });
+      toast.error(msg);
     } finally {
       setSendingToAi(false);
       setAiStatus("");
@@ -314,273 +326,291 @@ export function LocalVideoEditor() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <header className="border-b border-border/60 bg-card/50 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/" className="flex items-center gap-1.5">
-              <ArrowLeft className="size-4" />
-              Studio
-            </Link>
-          </Button>
-          <div>
-            <h1 className="font-display text-base font-bold tracking-tight flex items-center gap-2">
-              <Scissors className="size-4 text-primary" />
-              Local Video Editor
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {file ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)` : "Upload any local video to trim, crop, overlay text, and export"}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="video/*,.mp4,.mov,.webm,.mkv"
-            className="hidden"
-            onChange={(e) => {
-              const picked = e.target.files?.[0];
-              if (picked) loadLocalFile(picked);
-            }}
-          />
-          <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-            <Upload className="size-4 mr-1.5" />
-            {file ? "Replace Video" : "Upload Local Video"}
-          </Button>
-          {file && (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleSendToAiPipeline}
-                disabled={sendingToAi || exporting}
-              >
-                {sendingToAi ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Sparkles className="size-4 mr-1.5" />}
-                {sendingToAi ? aiStatus || "Sending..." : "Send to AI Pipeline"}
-              </Button>
-              <Button size="sm" onClick={handleExportLocal} disabled={exporting || sendingToAi}>
-                {exporting ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Download className="size-4 mr-1.5" />}
-                {exporting ? `Exporting ${exportProgress}%` : "Export Video"}
-              </Button>
-            </>
-          )}
-        </div>
-      </header>
-
-      {!file || !objectUrl ? (
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragging(false);
-              const dropped = e.dataTransfer.files?.[0];
-              if (dropped) loadLocalFile(dropped);
-            }}
-            onClick={() => fileInputRef.current?.click()}
-            className={`w-full max-w-xl rounded-2xl border-2 border-dashed p-12 text-center cursor-pointer transition-colors ${
-              dragging ? "border-primary bg-primary/10" : "border-border/80 bg-card/40 hover:border-primary/60"
-            }`}
-          >
-            <div className="mx-auto mb-4 size-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-              <Film className="size-7" />
-            </div>
-            <h2 className="text-lg font-semibold mb-1">Drop a local video here to edit</h2>
-            <p className="text-sm text-muted-foreground mb-5">
-              Instant browser preview &amp; editing (MP4, MOV, WebM, MKV) — no upload wait required.
-            </p>
-            <Button type="button">
-              <Upload className="size-4 mr-2" />
-              Choose Video File
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 p-4 max-w-7xl w-full mx-auto">
-          <div className="flex flex-col gap-4">
-            <div className="relative flex-1 min-h-[340px] bg-black rounded-xl overflow-hidden flex items-center justify-center border border-border/50">
-              <div
-                className="relative flex items-center justify-center overflow-hidden bg-black"
-                style={{
-                  aspectRatio:
-                    aspect === "9:16" ? "9 / 16" : aspect === "16:9" ? "16 / 9" : aspect === "1:1" ? "1 / 1" : undefined,
-                  maxHeight: "62vh",
-                  width: aspect === "original" ? "100%" : undefined,
-                  height: aspect === "9:16" ? "62vh" : undefined,
-                }}
-              >
-                <video
-                  ref={videoRef}
-                  src={objectUrl}
-                  onLoadedMetadata={handleLoadedMetadata}
-                  onTimeUpdate={handleTimeUpdate}
-                  onEnded={() => setPlaying(false)}
-                  onClick={togglePlay}
-                  className="w-full h-full object-cover cursor-pointer"
-                  playsInline
+    <AppShell>
+      <main className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:py-8 space-y-6">
+          <StudioPageHeader
+            title="Timeline Editor"
+            subtitle={
+              file
+                ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`
+                : "Upload any local video to trim, crop, overlay text, and export."
+            }
+            icon={<Scissors className="size-5" />}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="video/*,.mp4,.mov,.webm,.mkv"
+                  className="hidden"
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0];
+                    if (picked) loadLocalFile(picked);
+                  }}
                 />
-                {overlayText.trim() && (
-                  <div
-                    className={`pointer-events-none absolute inset-x-4 flex justify-center ${
-                      overlayPos === "top" ? "top-6" : overlayPos === "center" ? "top-1/2 -translate-y-1/2" : "bottom-6"
-                    }`}
-                  >
-                    <span
-                      className="px-3 py-1 rounded-md bg-black/60 font-bold text-lg shadow-lg text-center"
-                      style={{ color: overlayColor }}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-xl border-0 bg-muted/50 hover:bg-muted"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="size-4 mr-1.5" />
+                  {file ? "Replace Video" : "Upload Video"}
+                </Button>
+                {file && (
+                  <>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="rounded-xl border-0 bg-muted/50 hover:bg-muted"
+                      onClick={handleSendToAiPipeline}
+                      disabled={sendingToAi || exporting}
                     >
-                      {overlayText}
-                    </span>
-                  </div>
+                      {sendingToAi ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Sparkles className="size-4 mr-1.5" />}
+                      {sendingToAi ? aiStatus || "Sending..." : "Send to AI Pipeline"}
+                    </Button>
+                    <Button size="sm" className="rounded-xl" onClick={handleExportLocal} disabled={exporting || sendingToAi}>
+                      {exporting ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <Download className="size-4 mr-1.5" />}
+                      {exporting ? `Exporting ${exportProgress}%` : "Export Video"}
+                    </Button>
+                  </>
                 )}
               </div>
-            </div>
+            }
+          />
 
-            <div className="rounded-xl border border-border/60 bg-card p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Button size="sm" variant="secondary" onClick={togglePlay}>
-                    {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
-                  </Button>
-                  <span className="text-xs font-mono text-muted-foreground">
-                    {formatTime(currentTime)} / {formatTime(duration)}
-                  </span>
+          <InteractiveReply
+            running={exporting || sendingToAi}
+            progress={exporting ? exportProgress : sendingToAi ? 55 : 0}
+            loadingLabel={exporting ? `Exporting edited video (${exportProgress}%)...` : aiStatus || "Sending to AI Studio..."}
+            reply={reply}
+            onDismiss={() => setReply(null)}
+          />
+
+          {!file || !objectUrl ? (
+            <StudioSurface className="py-14">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  const dropped = e.dataTransfer.files?.[0];
+                  if (dropped) loadLocalFile(dropped);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                className={`mx-auto max-w-xl rounded-2xl p-10 text-center cursor-pointer transition-colors ${
+                  dragging ? "bg-primary/10" : "bg-background/50 hover:bg-background/80"
+                }`}
+              >
+                <div className="mx-auto mb-4 size-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
+                  <Film className="size-7" />
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setTrimStart(Math.min(currentTime, Math.max(0, trimEnd - 0.2)))}
-                  >
-                    Set In ({formatTime(trimStart)})
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setTrimEnd(Math.max(currentTime, Math.min(duration, trimStart + 0.2)))}
-                  >
-                    Set Out ({formatTime(trimEnd)})
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setTrimStart(0);
-                      setTrimEnd(duration);
-                    }}
-                    title="Reset trim"
-                  >
-                    <RotateCcw className="size-4" />
-                  </Button>
-                </div>
-              </div>
-
-              <Slider
-                value={[currentTime]}
-                min={0}
-                max={Math.max(0.1, duration)}
-                step={0.05}
-                onValueChange={([val]) => seekTo(val)}
-              />
-            </div>
-          </div>
-
-          <aside className="rounded-xl border border-border/60 bg-card p-4 space-y-5 h-fit">
-            <div className="space-y-2">
-              <Label className="text-xs uppercase tracking-wider text-muted-foreground">Aspect Ratio</Label>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(["original", "9:16", "16:9", "1:1"] as AspectPreset[]).map((preset) => (
-                  <Button
-                    key={preset}
-                    size="sm"
-                    variant={aspect === preset ? "default" : "outline"}
-                    onClick={() => setAspect(preset)}
-                    className="text-xs"
-                  >
-                    {preset === "original" ? "Orig" : preset}
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-xs uppercase tracking-wider text-muted-foreground">
-                Playback Speed ({speed}x)
-              </Label>
-              <div className="grid grid-cols-5 gap-1.5">
-                {[0.5, 0.75, 1, 1.25, 1.5].map((s) => (
-                  <Button
-                    key={s}
-                    size="sm"
-                    variant={speed === s ? "default" : "outline"}
-                    onClick={() => setSpeed(s)}
-                    className="text-xs"
-                  >
-                    {s}x
-                  </Button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs uppercase tracking-wider text-muted-foreground">Volume</Label>
-                <Button size="icon" variant="ghost" className="size-7" onClick={() => setMuted((m) => !m)}>
-                  {muted || volume === 0 ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+                <h2 className="text-lg font-semibold mb-1">Drop a local video here to edit</h2>
+                <p className="text-sm text-muted-foreground mb-5">
+                  Instant browser preview &amp; editing (MP4, MOV, WebM, MKV) — no upload wait required.
+                </p>
+                <Button type="button" className="rounded-xl">
+                  <Upload className="size-4 mr-2" />
+                  Choose Video File
                 </Button>
               </div>
-              <Slider
-                value={[muted ? 0 : Math.round(volume * 100)]}
-                min={0}
-                max={100}
-                step={1}
-                onValueChange={([v]) => {
-                  setMuted(false);
-                  setVolume(v / 100);
-                }}
-              />
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-border/50">
-              <Label className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Type className="size-3.5" />
-                Text / Caption Overlay
-              </Label>
-              <Input
-                value={overlayText}
-                onChange={(e) => setOverlayText(e.target.value)}
-                placeholder="Add title or hook text..."
-              />
-              <div className="flex items-center gap-2">
-                {(["top", "center", "bottom"] as OverlayPosition[]).map((pos) => (
-                  <Button
-                    key={pos}
-                    size="sm"
-                    variant={overlayPos === pos ? "default" : "outline"}
-                    onClick={() => setOverlayPos(pos)}
-                    className="flex-1 capitalize text-xs"
+            </StudioSurface>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5 items-start">
+              <div className="flex flex-col gap-4">
+                <StudioSurface className="p-3 bg-zinc-950/95 min-h-[320px] flex items-center justify-center">
+                  <div
+                    className="relative flex items-center justify-center overflow-hidden bg-black rounded-xl"
+                    style={{
+                      aspectRatio:
+                        aspect === "9:16" ? "9 / 16" : aspect === "16:9" ? "16 / 9" : aspect === "1:1" ? "1 / 1" : undefined,
+                      maxHeight: "60vh",
+                      width: aspect === "original" ? "100%" : undefined,
+                      height: aspect === "9:16" ? "60vh" : undefined,
+                    }}
                   >
-                    {pos}
-                  </Button>
-                ))}
-                <input
-                  type="color"
-                  value={overlayColor}
-                  onChange={(e) => setOverlayColor(e.target.value)}
-                  className="h-8 w-9 rounded border border-border bg-transparent cursor-pointer"
-                  title="Text color"
-                />
+                    <video
+                      ref={videoRef}
+                      src={objectUrl}
+                      onLoadedMetadata={handleLoadedMetadata}
+                      onTimeUpdate={handleTimeUpdate}
+                      onEnded={() => setPlaying(false)}
+                      onClick={togglePlay}
+                      className="w-full h-full object-cover cursor-pointer"
+                      playsInline
+                    />
+                    {overlayText.trim() && (
+                      <div
+                        className={`pointer-events-none absolute inset-x-4 flex justify-center ${
+                          overlayPos === "top" ? "top-6" : overlayPos === "center" ? "top-1/2 -translate-y-1/2" : "bottom-6"
+                        }`}
+                      >
+                        <span
+                          className="px-3 py-1 rounded-md bg-black/60 font-bold text-lg shadow-lg text-center"
+                          style={{ color: overlayColor }}
+                        >
+                          {overlayText}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </StudioSurface>
+
+                <StudioSurface className="p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="secondary" className="rounded-xl" onClick={togglePlay}>
+                        {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+                      </Button>
+                      <span className="text-xs font-mono text-muted-foreground tabular-nums">
+                        {formatTime(currentTime)} / {formatTime(duration)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="rounded-xl border-0 bg-background/60 text-xs"
+                        onClick={() => setTrimStart(Math.min(currentTime, Math.max(0, trimEnd - 0.2)))}
+                      >
+                        Set In ({formatTime(trimStart)})
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="rounded-xl border-0 bg-background/60 text-xs"
+                        onClick={() => setTrimEnd(Math.max(currentTime, Math.min(duration, trimStart + 0.2)))}
+                      >
+                        Set Out ({formatTime(trimEnd)})
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="rounded-xl"
+                        onClick={() => {
+                          setTrimStart(0);
+                          setTrimEnd(duration);
+                        }}
+                        title="Reset trim"
+                      >
+                        <RotateCcw className="size-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <Slider
+                    value={[currentTime]}
+                    min={0}
+                    max={Math.max(0.1, duration)}
+                    step={0.05}
+                    onValueChange={([val]) => seekTo(val)}
+                  />
+                </StudioSurface>
+              </div>
+
+              <div className="space-y-4">
+                <StudioSurface className="space-y-5">
+                  <div className="space-y-2">
+                    <Label className="text-xs uppercase tracking-wider text-muted-foreground">Aspect Ratio</Label>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {(["original", "9:16", "16:9", "1:1"] as AspectPreset[]).map((preset) => (
+                        <Button
+                          key={preset}
+                          size="sm"
+                          variant={aspect === preset ? "default" : "secondary"}
+                          onClick={() => setAspect(preset)}
+                          className="rounded-xl text-xs border-0"
+                        >
+                          {preset === "original" ? "Orig" : preset}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs uppercase tracking-wider text-muted-foreground">
+                      Playback Speed ({speed}x)
+                    </Label>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {[0.5, 0.75, 1, 1.25, 1.5].map((s) => (
+                        <Button
+                          key={s}
+                          size="sm"
+                          variant={speed === s ? "default" : "secondary"}
+                          onClick={() => setSpeed(s)}
+                          className="rounded-xl text-xs border-0"
+                        >
+                          {s}x
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs uppercase tracking-wider text-muted-foreground">Volume</Label>
+                      <Button size="icon" variant="ghost" className="size-7" onClick={() => setMuted((m) => !m)}>
+                        {muted || volume === 0 ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+                      </Button>
+                    </div>
+                    <Slider
+                      value={[muted ? 0 : Math.round(volume * 100)]}
+                      min={0}
+                      max={100}
+                      step={1}
+                      onValueChange={([v]) => {
+                        setMuted(false);
+                        setVolume(v / 100);
+                      }}
+                    />
+                  </div>
+                </StudioSurface>
+
+                <CollapsiblePanel
+                  title="Text & Caption Overlay"
+                  subtitle={overlayText.trim() ? `Active: "${overlayText}"` : "Add title or hook text"}
+                  icon={<Type className="size-4" />}
+                  defaultOpen
+                >
+                  <div className="space-y-3">
+                    <Input
+                      value={overlayText}
+                      onChange={(e) => setOverlayText(e.target.value)}
+                      placeholder="Add title or hook text..."
+                      className="rounded-xl border-0 bg-background/70"
+                    />
+                    <div className="flex items-center gap-2">
+                      {(["top", "center", "bottom"] as OverlayPosition[]).map((pos) => (
+                        <Button
+                          key={pos}
+                          size="sm"
+                          variant={overlayPos === pos ? "default" : "secondary"}
+                          onClick={() => setOverlayPos(pos)}
+                          className="flex-1 capitalize text-xs rounded-xl border-0"
+                        >
+                          {pos}
+                        </Button>
+                      ))}
+                      <input
+                        type="color"
+                        value={overlayColor}
+                        onChange={(e) => setOverlayColor(e.target.value)}
+                        className="h-8 w-9 rounded-lg border-0 bg-transparent cursor-pointer"
+                        title="Text color"
+                      />
+                    </div>
+                  </div>
+                </CollapsiblePanel>
               </div>
             </div>
-          </aside>
+          )}
         </div>
-      )}
-    </div>
+      </main>
+    </AppShell>
   );
 }

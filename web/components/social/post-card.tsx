@@ -58,7 +58,7 @@ export function PostCard({ post, onPublishNow, onDelete, onEdit }: PostCardProps
   const isPublished = post.status === "published";
 
   return (
-    <div className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-border/80 bg-card p-3 shadow-sm transition-all hover:border-border hover:shadow-md">
+    <div className="group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-background/70 p-3.5 transition-colors hover:bg-background/90">
       <div>
         <div className="flex items-center justify-between gap-2 pb-2">
           <div className="flex flex-wrap items-center gap-1">
