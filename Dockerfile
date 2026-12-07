@@ -24,6 +24,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     requests python-dotenv google-api-python-client google-auth-oauthlib
 
 COPY --chown=user:user src ./src
+COPY --chown=user:user utils ./utils
 COPY --chown=user:user assets ./assets
 COPY --chown=user:user scripts ./scripts
 

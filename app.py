@@ -3,6 +3,9 @@ Hugging Face Spaces (Gradio SDK) entrypoint.
 Mounts the FastAPI Artemis Studio backend on port 7860 with a minimal Gradio status landing page.
 """
 import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 import gradio as gr
 import uvicorn
 from src.web_studio.server import app

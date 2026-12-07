@@ -8,6 +8,7 @@ on:
       - "packages.txt"
       - "requirements.txt"
       - "src/**"
+      - "utils/**"
       - "assets/**"
       - "scripts/**"
       - ".github/workflows/sync-hf-space.yml"
@@ -35,7 +36,7 @@ jobs:
         run: |
           mkdir -p hf_bundle
           cp app.py packages.txt requirements.txt hf_bundle/
-          cp -r src assets scripts hf_bundle/
+          cp -r src utils assets scripts hf_bundle/
           hf upload shubhjn/artemis-backend ./hf_bundle . \
             --repo-type=space \
             --commit-message "Sync backend from GitHub Actions [skip ci]"
