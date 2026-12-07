@@ -11,7 +11,13 @@ import { UpgradeDialog, getUpgradeState } from "@/components/billing/upgrade-pro
 import { FeatureTourHost } from "@/components/feature-tour";
 import { WorkflowPicker } from "@/components/workflow-picker";
 import { VideoDownloadStatus } from "@/components/app/video-download-status";
-import { LivePreviewCard, StudioPageFrame } from "@/components/app/studio-primitives";
+import { LivePreviewCard } from "@/components/app/studio-primitives";
+import {
+  CollapsiblePanel,
+  InteractiveReply,
+  StudioPageHeader,
+} from "@/components/studio/studio-surface";
+import "@/styles/create.css";
 import { ReadyClipsVault } from "@/components/sniper/ready-clips-vault";
 import { StudioUploadDialog } from "@/components/sniper/studio-upload-dialog";
 import { useSniperState } from "@/components/sniper/use-sniper-state";
@@ -102,33 +108,43 @@ export default function HomeApp() {
 
   return (
     <AppShell>
-      <StudioPageFrame
-        title="Create Clips"
-        subtitle="Paste a link or drop a video to generate ready-to-post shorts."
-        maxWidth="6xl"
-        actions={
-          <div className="flex items-center gap-2">
-            <Link href="/sniper">
-              <Badge
-                variant="outline"
-                className="cursor-pointer border-border/70 bg-muted/40 px-2.5 py-1 text-xs font-medium hover:bg-accent"
-              >
-                <Radio className="mr-1.5 size-3 text-red-500" />
-                Live Sniper ({sniper.targets.length})
-              </Badge>
-            </Link>
-            <Link href="/voice">
-              <Badge
-                variant="outline"
-                className="cursor-pointer border-border/70 bg-muted/40 px-2.5 py-1 text-xs font-medium hover:bg-accent"
-              >
-                <Sparkles className="mr-1.5 size-3 text-brand" />
-                Voice Studio
-              </Badge>
-            </Link>
-          </div>
-        }
-      >
+      <main className="page-create flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-6xl px-4 py-8 space-y-6">
+          <StudioPageHeader
+            title="Create Clips"
+            subtitle="Paste a link or drop a video to generate ready-to-post shorts."
+            icon={<Sparkles className="size-5" />}
+            actions={
+              <div className="flex items-center gap-2">
+                <Link href="/sniper">
+                  <Badge
+                    variant="secondary"
+                    className="cursor-pointer border-0 bg-muted/50 px-3 py-1 text-xs font-medium hover:bg-muted"
+                  >
+                    <Radio className="mr-1.5 size-3 text-red-500" />
+                    Live Sniper ({sniper.targets.length})
+                  </Badge>
+                </Link>
+                <Link href="/voice">
+                  <Badge
+                    variant="secondary"
+                    className="cursor-pointer border-0 bg-muted/50 px-3 py-1 text-xs font-medium hover:bg-muted"
+                  >
+                    <Sparkles className="mr-1.5 size-3 text-brand" />
+                    Voice Studio
+                  </Badge>
+                </Link>
+              </div>
+            }
+          />
+
+          <InteractiveReply
+            running={state.isLoading}
+            progress={state.isLoading ? 60 : 0}
+            loadingLabel={state.statusMessage || "Preparing video pipeline..."}
+            reply={state.error ? { tone: "error", message: state.error } : null}
+            onDismiss={() => state.setError(null)}
+          />
         {state.billingSummary?.cancel_at && state.billingSummary.subscription_provider === "stripe" && (
           <SubscriptionCancelBanner
             cancelAt={state.billingSummary.cancel_at}
@@ -225,8 +241,13 @@ export default function HomeApp() {
           </div>
         </div>
 
-        {/* Ready Clips Vault */}
-        <div className="mt-8">
+        <CollapsiblePanel
+          title="Ready Clips Vault"
+          subtitle="Completed clips ready for quick download or upload"
+          badge={sniper.readyClips.length > 0 ? `${sniper.readyClips.length}` : undefined}
+          icon={<Activity className="size-4" />}
+          defaultOpen={sniper.readyClips.length > 0}
+        >
           <ReadyClipsVault
             clips={sniper.readyClips}
             onOpenUploadDialog={(clip) => {
@@ -236,12 +257,17 @@ export default function HomeApp() {
             onRefresh={sniper.fetchReadyClips}
             isLoading={sniper.isLoadingClips}
           />
-        </div>
+        </CollapsiblePanel>
 
-        {/* Recent Generations */}
-        <div className="mt-6">
+        <CollapsiblePanel
+          title="Recent Generations"
+          subtitle="Previously created projects and clip batches"
+          badge={(state.recent?.length ?? 0) > 0 ? `${state.recent?.length ?? 0}` : undefined}
+          icon={<Sparkles className="size-4" />}
+          defaultOpen={(state.recent?.length ?? 0) > 0}
+        >
           <RecentGenerations recent={state.recent} onDeleted={state.handleDeleteRecent} />
-        </div>
+        </CollapsiblePanel>
 
         <StudioUploadDialog
           open={sniper.isUploadDialogOpen}
@@ -259,7 +285,8 @@ export default function HomeApp() {
           billing={state.billingSummary}
           source="home"
         />
-      </StudioPageFrame>
+        </div>
+      </main>
     </AppShell>
   );
 }

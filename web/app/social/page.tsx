@@ -1,5 +1,11 @@
+import dynamic from "next/dynamic";
 import { AppShell } from "@/components/app/app-shell";
-import { SocialPageContent } from "@/components/social/social-page-content";
+import { PageSkeleton } from "@/components/studio/studio-surface";
+
+const SocialPageContent = dynamic(
+  () => import("@/components/social/social-page-content").then((m) => m.SocialPageContent),
+  { loading: () => <PageSkeleton variant="cards" cards={4} /> },
+);
 
 export const metadata = {
   title: "Social Automation & Scheduler | ArtemisStudio",

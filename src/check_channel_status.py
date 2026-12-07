@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.youtube_auth import get_authenticated_service
-from src.youtube_quota_manager import get_quota_status
+from src.youtube_quota_manager import get_daily_quota_tracker
 
 
 def check_status() -> None:
@@ -43,7 +43,7 @@ def check_status() -> None:
         print(f"    Privacy: {status.get('privacyStatus')}")
         print(f"    Long Uploads (>15 min): {status.get('longUploadsStatus', 'standard')}")
 
-        quota = get_quota_status()
+        quota = get_daily_quota_tracker()
         print("\n[*] Local Quota Status:")
         print(f"    Units Remaining: {quota['units_remaining']} / {quota['daily_limit_units']}")
         print(f"    Uploads Allowed Today: {quota['uploads_remaining']}")

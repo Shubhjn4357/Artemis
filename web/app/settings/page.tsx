@@ -1,26 +1,43 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Check, Clapperboard, CreditCard, Languages, Loader2, Share2, Sparkles, Tag, Type } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import {
+  Bot,
+  Check,
+  Clapperboard,
+  CreditCard,
+  Loader2,
+  Server,
+  Share2,
+  Sliders,
+  Sparkles,
+  Tag,
+  Type,
+} from "lucide-react";
 import { FontSelectOption, type FontOption } from "@/components/font-select-option";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { LanguageSwitcher } from "@/components/language-switcher";
-import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
 import { AISettings, type AIPreferences } from "@/components/settings/ai-settings";
 import { BackendConnectionSettings } from "@/components/settings/backend-connection-settings";
-import { CloudGpuModelsSettings } from "@/components/settings/cloud-gpu-models";
 import { BrandingSettings, type BrandingPreferences } from "@/components/settings/branding-settings";
+import { CloudGpuModelsSettings } from "@/components/settings/cloud-gpu-models";
 import { IntroOutroSettings, type IntroOutroPreferences } from "@/components/settings/intro-outro-settings";
 import {
   UploadPipelineSettings,
   type UploadPipelinePreferences,
 } from "@/components/settings/upload-pipeline-settings";
+import {
+  CollapsiblePanel,
+  InteractiveReply,
+  PageSkeleton,
+  StudioPageHeader,
+  StudioSurface,
+} from "@/components/studio/studio-surface";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
+import { useAsyncAction } from "@/hooks/use-async-action";
 import { getApiBase } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import "@/styles/settings.css";
 
 interface FullPreferences
   extends BrandingPreferences,
@@ -58,12 +75,9 @@ export default function SettingsPage() {
   const [prefs, setPrefs] = useState<FullPreferences>(DEFAULT_PREFS);
   const [savedSnapshot, setSavedSnapshot] = useState<string>(JSON.stringify(DEFAULT_PREFS));
   const [availableFonts, setAvailableFonts] = useState<FontOption[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
-  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
-    // 1. Fetch available fonts
     fetch(`${getApiBase()}/fonts`)
       .then((res) => (res.ok ? res.json() : { fonts: [] }))
       .then((data) => {
@@ -71,7 +85,6 @@ export default function SettingsPage() {
       })
       .catch(() => {});
 
-    // 2. Fetch persistent preferences
     fetch(`${getApiBase()}/preferences`)
       .then((res) => (res.ok ? res.json() : DEFAULT_PREFS))
       .then((data) => {
@@ -87,202 +100,205 @@ export default function SettingsPage() {
     setPrefs((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleSave = async () => {
-    setIsLoading(true);
-    try {
+  const saveAction = useAsyncAction(
+    async ({ setProgress }) => {
+      setProgress(40);
       const res = await fetch(`${getApiBase()}/preferences`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(prefs),
       });
-      if (res.ok) {
-        setSavedSnapshot(JSON.stringify(prefs));
-        setSuccess(true);
-        toast.success("ArtemisStudio preferences saved successfully!");
-        setTimeout(() => setSuccess(false), 2500);
-      } else {
-        toast.error("Failed to persist settings");
-      }
-    } catch {
-      toast.error("Network error while saving settings");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      if (!res.ok) throw new Error("Could not save studio preferences.");
+      setProgress(90);
+      setSavedSnapshot(JSON.stringify(prefs));
+    },
+    { successMessage: "All studio preferences saved.", autoClearMs: 4000 },
+  );
 
   const isDirty = savedSnapshot !== JSON.stringify(prefs);
 
+  if (isFetching) {
+    return <PageSkeleton variant="list" cards={5} />;
+  }
+
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-32 sm:px-8 md:pt-10">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Studio Settings</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Configure your local ArtemisStudio engine, AI models, brand watermarks, and auto-intro/outro.
-          </p>
-        </div>
-      </div>
+    <main className="page-settings mx-auto w-full max-w-4xl px-4 pt-8 pb-32 sm:px-8">
+      <div className="space-y-5">
+        <StudioPageHeader
+          title="Studio Settings"
+          subtitle="Configure your backend engine, cloud GPU models, AI brain, branding, and upload pipeline."
+          icon={<Sliders className="size-5" />}
+          actions={
+            isDirty ? (
+              <Button
+                size="sm"
+                onClick={() => void saveAction.run()}
+                disabled={saveAction.running}
+                className="gap-2"
+              >
+                {saveAction.running ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Check className="size-3.5" />
+                )}
+                Save Changes
+              </Button>
+            ) : null
+          }
+        />
 
-      <div className="mt-8 space-y-6">
-        {/* Section 0: Backend Connection (Cloudflare Quick Tunnel / Local URL) */}
-        <BackendConnectionSettings />
+        <InteractiveReply
+          running={saveAction.running}
+          progress={saveAction.progress}
+          loadingLabel="Saving studio preferences..."
+          reply={saveAction.reply}
+          onDismiss={saveAction.clearReply}
+        />
 
-        {/* Section 1: Default Branding, Watermark & Social Tags */}
-        <SettingsCard
-          icon={<Tag className="size-4 text-emerald-500" />}
-          title="Branding, Watermark & Default Tags"
-          description="Customize default brand watermark, logo overlay, and auto-appended social hashtags."
+        <CollapsiblePanel
+          title="Backend Connection"
+          subtitle="Connect your Hugging Face ZeroGPU Space or local FastAPI engine"
+          icon={<Server className="size-4 text-primary" />}
+          defaultOpen
         >
-          <BrandingSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
-        </SettingsCard>
+          <BackendConnectionSettings />
+        </CollapsiblePanel>
 
-        {/* Section 2: Upload Destination */}
-        <SettingsCard
-          icon={<Share2 className="size-4 text-sky-400" />}
-          title="Save & Upload Destination"
-          description="Choose whether finished clips save to Google Drive or upload straight to YouTube."
-        >
-          <UploadPipelineSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
-        </SettingsCard>
-
-        {/* Section 3: AI & Keys */}
-        <SettingsCard
-          icon={<Bot className="size-4 text-purple-500" />}
-          title="AI Model & Keys"
-          description="Pick your Gemini model, add your API key, and manage YouTube cookies."
-        >
-          <AISettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
-        </SettingsCard>
-
-        {/* Section 3B: Cloud GPU & Runtime Models */}
-        <SettingsCard
-          icon={<Sparkles className="size-4 text-emerald-500" />}
+        <CollapsiblePanel
           title="Cloud GPU & Local Models (/data Bucket)"
-          description="Download open video-editing & video-generation models at runtime to your Hugging Face storage bucket."
+          subtitle="Download open video-editing & video-generation models at runtime"
+          badge="RTX Pro 6000"
+          icon={<Sparkles className="size-4 text-emerald-500" />}
+          defaultOpen
         >
           <CloudGpuModelsSettings />
-        </SettingsCard>
+        </CollapsiblePanel>
 
-        {/* Section 4: Intro & Outro Clips */}
-        <SettingsCard
-          icon={<Clapperboard className="size-4 text-amber-500" />}
+        <CollapsiblePanel
+          title="AI Model & Keys"
+          subtitle="Pick your Gemini model, API key, and YouTube cookies"
+          icon={<Bot className="size-4 text-purple-500" />}
+        >
+          <AISettings prefs={prefs} onChange={updatePrefs} disabled={saveAction.running} />
+        </CollapsiblePanel>
+
+        <CollapsiblePanel
+          title="Save & Upload Destination"
+          subtitle="Choose Google Drive or direct YouTube upload for finished clips"
+          icon={<Share2 className="size-4 text-sky-400" />}
+        >
+          <UploadPipelineSettings
+            prefs={prefs}
+            onChange={updatePrefs}
+            disabled={saveAction.running}
+          />
+        </CollapsiblePanel>
+
+        <CollapsiblePanel
+          title="Branding, Watermark & Default Tags"
+          subtitle="Default watermark placement, brand name, and social hashtags"
+          icon={<Tag className="size-4 text-emerald-500" />}
+        >
+          <BrandingSettings prefs={prefs} onChange={updatePrefs} disabled={saveAction.running} />
+        </CollapsiblePanel>
+
+        <CollapsiblePanel
           title="Intro & Outro Clips"
-          description="Add a short opening or closing clip to every video you create."
+          subtitle="Automatically prepend or append branded clips to exports"
+          icon={<Clapperboard className="size-4 text-amber-500" />}
         >
-          <IntroOutroSettings prefs={prefs} onChange={updatePrefs} disabled={isLoading} />
-        </SettingsCard>
+          <IntroOutroSettings prefs={prefs} onChange={updatePrefs} disabled={saveAction.running} />
+        </CollapsiblePanel>
 
-        {/* Section 5: Subtitle Fonts & Styling */}
-        <SettingsCard
-          icon={<Type className="size-4 text-blue-500" />}
+        <CollapsiblePanel
           title="Default Subtitle & Caption Typography"
-          description="Set default caption font family, font size, and highlight colors."
+          subtitle="Default caption font family and font size"
+          icon={<Type className="size-4 text-blue-500" />}
         >
-          <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Default Font</Label>
-                <Select value={prefs.fontFamily} onValueChange={(v) => updatePrefs({ fontFamily: v })}>
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Select font" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableFonts.map((f) => (
-                      <FontSelectOption key={f.name} font={f} />
-                    ))}
-                    {availableFonts.length === 0 && (
-                      <FontSelectOption font={{ name: "TikTokSans-Bold", display_name: "TikTok Sans Bold", scope: "system" }} />
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
+          <div className="grid gap-4 sm:grid-cols-2 pt-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Default Font</Label>
+              <Select
+                value={prefs.fontFamily}
+                onValueChange={(v) => updatePrefs({ fontFamily: v })}
+              >
+                <SelectTrigger className="h-9 text-xs border-0 bg-background/70">
+                  <SelectValue placeholder="Select font" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableFonts.map((f) => (
+                    <FontSelectOption key={f.name} font={f} />
+                  ))}
+                  {availableFonts.length === 0 && (
+                    <FontSelectOption
+                      font={{
+                        name: "TikTokSans-Bold",
+                        display_name: "TikTok Sans Bold",
+                        scope: "system",
+                      }}
+                    />
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
 
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span>Font Size</span>
-                  <span className="tabular-nums text-muted-foreground">{prefs.fontSize}px</span>
-                </div>
-                <Slider
-                  min={14}
-                  max={48}
-                  step={2}
-                  value={[prefs.fontSize]}
-                  onValueChange={([v]) => updatePrefs({ fontSize: v })}
-                />
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs">
+                <span>Font Size</span>
+                <span className="tabular-nums text-muted-foreground">{prefs.fontSize}px</span>
               </div>
+              <Slider
+                min={14}
+                max={48}
+                step={2}
+                value={[prefs.fontSize]}
+                onValueChange={([v]) => updatePrefs({ fontSize: v })}
+              />
             </div>
           </div>
-        </SettingsCard>
+        </CollapsiblePanel>
 
-        {/* Section 5: Local Lifetime License */}
-        <SettingsCard
-          icon={<CreditCard className="size-4 text-emerald-400" />}
-          title="Local Engine License"
-          description="ArtemisStudio operates 100% locally with zero cloud subscription fees."
-        >
-          <div className="flex items-center justify-between rounded-xl bg-muted/40 p-4 border">
+        <StudioSurface className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex size-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
+              <CreditCard className="size-4" />
+            </span>
             <div>
-              <p className="text-sm font-semibold flex items-center gap-2">
-                ArtemisStudio Lifetime Local Pro
-                <span className="rounded bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-500">
-                  Active
-                </span>
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Unlimited processing on Windows 11 CPU / Intel Iris Xe · Hardware-accelerated QSV
+              <p className="text-sm font-semibold">ArtemisStudio Lifetime Pro</p>
+              <p className="text-xs text-muted-foreground">
+                Local &amp; ZeroGPU hybrid execution · Zero subscription fees
               </p>
             </div>
           </div>
-        </SettingsCard>
+          <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-500">
+            Active
+          </span>
+        </StudioSurface>
       </div>
 
-      {/* Floating Save Bar */}
-      {(isDirty || isLoading || success) && (
+      {(isDirty || saveAction.running) && (
         <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 pointer-events-none md:pl-64">
-          <div className="pointer-events-auto flex w-full max-w-3xl items-center justify-between gap-4 rounded-2xl border bg-background/95 px-5 py-3 shadow-2xl backdrop-blur">
+          <div className="pointer-events-auto flex w-full max-w-2xl items-center justify-between gap-4 rounded-2xl bg-background/95 px-5 py-3 shadow-2xl backdrop-blur">
             <p className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-              {success ? (
-                <>
-                  <Check className="size-4 text-emerald-500" /> Settings saved!
-                </>
-              ) : (
-                <>
-                  <span className="size-2 rounded-full bg-amber-500 animate-pulse" /> Unsaved changes
-                </>
-              )}
+              <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
+              Unsaved changes
             </p>
-            <Button size="sm" onClick={handleSave} disabled={isLoading} className="gap-2 text-xs">
-              {isLoading ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+            <Button
+              size="sm"
+              onClick={() => void saveAction.run()}
+              disabled={saveAction.running}
+              className="gap-2 text-xs"
+            >
+              {saveAction.running ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Check className="size-3.5" />
+              )}
               Save Preferences
             </Button>
           </div>
         </div>
       )}
     </main>
-  );
-}
-
-function SettingsCard({
-  icon,
-  title,
-  description,
-  children,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-2xl border bg-background overflow-hidden">
-      <div className="flex items-start gap-3 border-b px-5 py-4 bg-muted/20">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">{icon}</span>
-        <div>
-          <h2 className="text-sm font-semibold">{title}</h2>
-          <p className="text-xs text-muted-foreground">{description}</p>
-        </div>
-      </div>
-      <div className="p-5">{children}</div>
-    </section>
   );
 }

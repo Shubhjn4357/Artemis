@@ -1,0 +1,10 @@
+/* Dedicated styles for Social (/social) page */
+.page-social {
+  --social-surface: color-mix(in oklab, var(--muted) 35%, transparent);
+}
+
+.page-social .social-stat-card {
+  background: var(--social-surface);
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+}

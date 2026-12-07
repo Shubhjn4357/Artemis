@@ -1,0 +1,15 @@
+/* Dedicated styles for Create (/) page: borderless elevated surfaces & smooth transitions */
+.page-create {
+  --surface-soft: color-mix(in oklab, var(--muted) 42%, transparent);
+  --surface-hover: color-mix(in oklab, var(--muted) 58%, transparent);
+}
+
+.page-create .create-hero-surface {
+  background: var(--surface-soft);
+  border-radius: 1.25rem;
+  transition: background-color 180ms ease;
+}
+
+.page-create .create-hero-surface:hover {
+  background: var(--surface-hover);
+}

@@ -1,0 +1,9 @@
+/* Dedicated styles for Settings (/settings) page */
+.page-settings {
+  --settings-surface: color-mix(in oklab, var(--muted) 34%, transparent);
+}
+
+.page-settings .settings-pill-active {
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  color: var(--primary);
+}

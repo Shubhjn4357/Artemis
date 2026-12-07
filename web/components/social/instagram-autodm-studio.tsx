@@ -19,6 +19,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { StudioPageFrame, SectionPanel, HumanEmptyState } from "@/components/app/studio-primitives";
+import { InteractiveReply, PageSkeleton, StudioPageHeader } from "@/components/studio/studio-surface";
+import type { ActionReply } from "@/hooks/use-async-action";
+import "@/styles/autodm.css";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,6 +92,7 @@ export function InstagramAutoDmStudio() {
   const [logs, setLogs] = useState<AutoDmLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [actionReply, setActionReply] = useState<ActionReply | null>(null);
 
   // Builder state
   const [selectedMediaId, setSelectedMediaId] = useState<string>("ALL");
@@ -182,9 +186,12 @@ export function InstagramAutoDmStudio() {
         throw new Error(d.error || "Failed to save rule");
       }
       toast.success("AutoDM workflow saved");
+      setActionReply({ tone: "success", message: `Saved AutoDM workflow "${ruleName}"` });
       await loadAll();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to save rule");
+      const msg = err instanceof Error ? err.message : "Failed to save rule";
+      toast.error(msg);
+      setActionReply({ tone: "error", message: msg });
     } finally {
       setSaving(false);
     }
@@ -235,23 +242,38 @@ export function InstagramAutoDmStudio() {
       ? `${window.location.origin}/api/webhooks/instagram`
       : "https://artemis.aerotech.workers.dev/api/webhooks/instagram";
 
+  if (loading && !account && media.length === 0 && rules.length === 0) {
+    return <PageSkeleton variant="cards" cards={4} />;
+  }
+
   return (
-    <StudioPageFrame
-      title="Instagram Insights & AutoDM"
-      subtitle="Track reel performance and auto-reply to comments or DMs with optional follow verification."
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/social">
-            <Button variant="outline" size="sm">
-              <Link2 className="mr-1.5 size-3.5" /> Social Hub
+    <div className="page-autodm mx-auto w-full max-w-6xl px-4 py-8 space-y-6">
+      <StudioPageHeader
+        title="Instagram Insights & AutoDM"
+        subtitle="Track reel performance and auto-reply to comments or DMs with optional follow verification."
+        icon={<MessageCircle className="size-5" />}
+        actions={
+          <>
+            <Link href="/social">
+              <Button variant="ghost" size="sm">
+                <Link2 className="mr-1.5 size-3.5" /> Social Hub
+              </Button>
+            </Link>
+            <Button variant="ghost" size="sm" onClick={loadAll} disabled={loading}>
+              <RefreshCw className={`mr-1.5 size-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
             </Button>
-          </Link>
-          <Button variant="outline" size="sm" onClick={loadAll} disabled={loading}>
-            <RefreshCw className={`mr-1.5 size-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
-          </Button>
-        </div>
-      }
-    >
+          </>
+        }
+      />
+
+      <InteractiveReply
+        running={saving || connectingToken}
+        progress={saving ? 65 : connectingToken ? 55 : 0}
+        loadingLabel={saving ? "Saving AutoDM workflow..." : "Connecting Instagram token..."}
+        reply={actionReply}
+        onDismiss={() => setActionReply(null)}
+      />
+
       <div className="space-y-6">
         {/* Account Performance Summary */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -641,7 +663,7 @@ export function InstagramAutoDmStudio() {
           ) : (
             <div className="space-y-1.5 text-xs">
               {logs.map((l) => (
-                <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 px-3 py-2">
+                <div key={l.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/35 px-3 py-2">
                   <div className="flex items-center gap-2">
                     <Send className="size-3.5 text-muted-foreground" />
                     <span className="font-medium">{l.senderUsername || "IG User"}</span>
@@ -657,6 +679,6 @@ export function InstagramAutoDmStudio() {
           )}
         </SectionPanel>
       </div>
-    </StudioPageFrame>
+    </div>
   );
 }

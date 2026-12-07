@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { AppShell } from "@/components/app/app-shell";
-import { InstagramAutoDmStudio } from "@/components/social/instagram-autodm-studio";
+import { PageSkeleton } from "@/components/studio/studio-surface";
+
+const InstagramAutoDmStudio = dynamic(
+  () => import("@/components/social/instagram-autodm-studio").then((m) => m.InstagramAutoDmStudio),
+  { loading: () => <PageSkeleton variant="cards" cards={4} /> },
+);
 
 export const metadata: Metadata = {
   title: "Instagram Insights & AutoDM | Artemis Studio",

@@ -1,0 +1,14 @@
+/* Dedicated styles for Queue Automation (/schedule) page */
+.page-schedule {
+  --schedule-surface: color-mix(in oklab, var(--muted) 35%, transparent);
+}
+
+.page-schedule .schedule-task-row {
+  background: var(--schedule-surface);
+  border-radius: 1rem;
+  transition: background-color 160ms ease;
+}
+
+.page-schedule .schedule-task-row:hover {
+  background: color-mix(in oklab, var(--muted) 50%, transparent);
+}

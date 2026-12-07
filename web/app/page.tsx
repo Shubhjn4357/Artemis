@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import HomeApp from "@/components/home-app";
+import dynamic from "next/dynamic";
+import { PageSkeleton } from "@/components/studio/studio-surface";
+
+const HomeApp = dynamic(() => import("@/components/home-app"), {
+  loading: () => <PageSkeleton variant="form" cards={2} />,
+});
 
 export const metadata: Metadata = {
   title: "ArtemisStudio - Create Viral Shorts & Clips",
@@ -7,9 +12,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Root Creator Home Page
- * Renders the classic card composer with collapsible framing drawer,
- * stream sniper quick monitor, and production vault.
+ * Root Creator Home Page with dynamic streaming & skeleton loading.
  */
 export default function HomePage() {
   return <HomeApp />;

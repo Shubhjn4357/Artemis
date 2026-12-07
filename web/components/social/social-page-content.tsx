@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
-import { Calendar as CalendarIcon, Clock, List, Plus, Zap } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import {
+  Calendar as CalendarIcon,
+  Clock,
+  List,
+  Plus,
+  Share2,
+  Zap,
+} from "lucide-react";
 import {
   type ScheduledPostItem,
   type SocialPlatform,
@@ -14,71 +19,86 @@ import {
   publishPostNow,
   updateScheduledPost,
 } from "@/lib/api-social";
-import { StudioPageFrame } from "@/components/app/studio-primitives";
+import {
+  CollapsiblePanel,
+  InteractiveReply,
+  PageSkeleton,
+  StudioPageHeader,
+  StudioSurface,
+} from "@/components/studio/studio-surface";
+import { Button } from "@/components/ui/button";
+import { useAsyncAction } from "@/hooks/use-async-action";
+import { usePollingResource } from "@/hooks/use-polling-resource";
 import { CalendarView } from "./calendar-view";
 import { PostCard } from "./post-card";
 import { MetadataDialog } from "./metadata-dialog";
 import { AutomationDialog } from "./automation-drawer";
 import { SocialConnectHub } from "./social-connect-hub";
+import "@/styles/social.css";
 
 export function SocialPageContent() {
-  const [posts, setPosts] = useState<ScheduledPostItem[]>([]);
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
   const [platformFilter, setPlatformFilter] = useState<"all" | SocialPlatform>("all");
   const [editingPost, setEditingPost] = useState<Partial<ScheduledPostItem> | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [automationOpen, setAutomationOpen] = useState(false);
 
-  const loadPosts = async () => {
-    const list = await getScheduledPosts();
-    setPosts(list);
-  };
+  const fetchPosts = useCallback(async () => getScheduledPosts(), []);
+  const { data: postsData, loading, refresh } = usePollingResource(fetchPosts);
+  const posts = postsData ?? [];
 
-  useEffect(() => {
-    loadPosts();
-  }, []);
+  const publishAction = useAsyncAction(
+    async ({ setProgress }, id: string) => {
+      setProgress(35);
+      await publishPostNow(id);
+      setProgress(85);
+      await refresh(true);
+    },
+    { successMessage: "Published video to connected platforms.", autoClearMs: 4000 },
+  );
 
-  const handlePublishNow = async (id: string) => {
-    toast.promise(publishPostNow(id), {
-      loading: "Publishing short to connected platforms...",
-      success: "Successfully published video!",
-      error: "Failed to publish post",
-    });
-    await loadPosts();
-  };
+  const deleteAction = useAsyncAction(
+    async ({ setProgress }, id: string) => {
+      setProgress(50);
+      await deleteScheduledPost(id);
+      await refresh(true);
+    },
+    { successMessage: "Scheduled post removed.", autoClearMs: 3500 },
+  );
 
-  const handleDelete = async (id: string) => {
-    await deleteScheduledPost(id);
-    toast.success("Scheduled post removed");
-    await loadPosts();
-  };
+  const saveAction = useAsyncAction(
+    async ({ setProgress }, data: Partial<ScheduledPostItem>) => {
+      setProgress(40);
+      if (data.id) {
+        await updateScheduledPost(data as ScheduledPostItem);
+      } else {
+        await createScheduledPost({
+          title: data.title || "Untitled Viral Short",
+          caption: data.caption || "",
+          platforms: data.platforms || ["youtube"],
+          scheduled_for: data.scheduled_for || new Date().toISOString(),
+          status: "scheduled",
+          clip_id: data.clip_id || "clip-custom",
+          thumbnail: data.thumbnail || "/banner.png",
+          virality_score: 85,
+          youtube_meta: data.youtube_meta,
+          tiktok_meta: data.tiktok_meta,
+          instagram_meta: data.instagram_meta,
+        });
+      }
+      setProgress(85);
+      await refresh(true);
+      return Boolean(data.id);
+    },
+    {
+      successMessage: (updated) => (updated ? "Post metadata updated." : "Post scheduled."),
+      autoClearMs: 4000,
+    },
+  );
 
   const handleEdit = (post: ScheduledPostItem) => {
     setEditingPost(post);
     setDialogOpen(true);
-  };
-
-  const handleSaveMetadata = async (data: Partial<ScheduledPostItem>) => {
-    if (data.id) {
-      await updateScheduledPost(data as ScheduledPostItem);
-      toast.success("Post metadata updated!");
-    } else {
-      await createScheduledPost({
-        title: data.title || "Untitled Viral Short",
-        caption: data.caption || "",
-        platforms: data.platforms || ["youtube"],
-        scheduled_for: data.scheduled_for || new Date().toISOString(),
-        status: "scheduled",
-        clip_id: data.clip_id || "clip-custom",
-        thumbnail: data.thumbnail || "/banner.png",
-        virality_score: 85,
-        youtube_meta: data.youtube_meta,
-        tiktok_meta: data.tiktok_meta,
-        instagram_meta: data.instagram_meta,
-      });
-      toast.success("Post scheduled successfully!");
-    }
-    await loadPosts();
   };
 
   const handleSelectDate = (date: Date) => {
@@ -94,124 +114,163 @@ export function SocialPageContent() {
     return p.platforms.includes(platformFilter);
   });
 
+  const activeRunning = publishAction.running || deleteAction.running || saveAction.running;
+  const activeProgress = publishAction.running
+    ? publishAction.progress
+    : deleteAction.running
+      ? deleteAction.progress
+      : saveAction.progress;
+  const activeReply = publishAction.reply || deleteAction.reply || saveAction.reply;
+
+  if (loading) {
+    return <PageSkeleton variant="cards" cards={4} />;
+  }
+
   return (
-    <StudioPageFrame
-      title="Social & Publishing"
-      subtitle="Connect accounts, schedule posts, and track automatic uploads."
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/social/autodm">
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <Zap className="size-3.5" /> AutoDM &amp; Insights
-            </Button>
-          </Link>
-          <Link href="/schedule">
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <Clock className="size-3.5" /> Auto-Retry Queue
-            </Button>
-          </Link>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setAutomationOpen(true)}
-            className="gap-1.5 text-xs"
-          >
-            <Zap className="size-3.5" /> Rules
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingPost(null);
-              setDialogOpen(true);
-            }}
-            className="gap-1.5 text-xs"
-          >
-            <Plus className="size-3.5" /> Schedule Post
-          </Button>
-        </div>
-      }
-    >
-      <div className="flex flex-col gap-6">
-        <SocialConnectHub />
-
-      {/* Control bar: Views & Platform filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant={viewMode === "calendar" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setViewMode("calendar")}
-            className="h-8 gap-1.5 text-xs"
-          >
-            <CalendarIcon className="size-3.5" /> Calendar
-          </Button>
-          <Button
-            variant={viewMode === "list" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setViewMode("list")}
-            className="h-8 gap-1.5 text-xs"
-          >
-            <List className="size-3.5" /> Queue ({filteredPosts.length})
-          </Button>
-        </div>
-
-        <div className="flex items-center gap-1">
-          {(["all", "youtube", "tiktok", "instagram"] as const).map((plat) => (
+    <div className="page-social mx-auto w-full max-w-6xl px-4 py-8 space-y-6">
+      <StudioPageHeader
+        title="Social & Publishing"
+        subtitle="Connect accounts, schedule posts, and track automatic uploads."
+        icon={<Share2 className="size-5" />}
+        actions={
+          <>
+            <Link href="/social/autodm">
+              <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
+                <Zap className="size-3.5" /> AutoDM &amp; Insights
+              </Button>
+            </Link>
+            <Link href="/schedule">
+              <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
+                <Clock className="size-3.5" /> Queue Automation
+              </Button>
+            </Link>
             <Button
-              key={plat}
-              variant={platformFilter === plat ? "default" : "outline"}
+              variant="ghost"
               size="sm"
-              onClick={() => setPlatformFilter(plat)}
-              className="h-7 px-2.5 text-xs capitalize"
+              onClick={() => setAutomationOpen(true)}
+              className="gap-1.5 text-xs"
             >
-              {plat}
+              <Zap className="size-3.5" /> Rules
             </Button>
-          ))}
-        </div>
-      </div>
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditingPost(null);
+                setDialogOpen(true);
+              }}
+              className="gap-1.5 text-xs"
+            >
+              <Plus className="size-3.5" /> Schedule Post
+            </Button>
+          </>
+        }
+      />
 
-      {/* Content View */}
-      {viewMode === "calendar" ? (
-        <CalendarView
-          posts={filteredPosts}
-          onSelectDate={handleSelectDate}
-          onPublishNow={handlePublishNow}
-          onDelete={handleDelete}
-          onEdit={handleEdit}
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {filteredPosts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              onPublishNow={handlePublishNow}
-              onDelete={handleDelete}
-              onEdit={handleEdit}
-            />
-          ))}
-          {filteredPosts.length === 0 && (
-            <div className="col-span-full py-12 text-center text-sm text-muted-foreground">
-              No scheduled posts found. Click &quot;Schedule Post&quot; or select a date on the calendar.
-            </div>
-          )}
-        </div>
-      )}
+      <InteractiveReply
+        running={activeRunning}
+        progress={activeProgress}
+        loadingLabel={
+          publishAction.running
+            ? "Publishing to connected platforms..."
+            : saveAction.running
+              ? "Saving schedule..."
+              : "Updating queue..."
+        }
+        reply={activeReply}
+        onDismiss={() => {
+          publishAction.clearReply();
+          deleteAction.clearReply();
+          saveAction.clearReply();
+        }}
+      />
 
-      {/* Modals */}
+      <CollapsiblePanel
+        title="Connected Accounts"
+        subtitle="Manage YouTube, Instagram, and TikTok publishing tokens"
+        icon={<Share2 className="size-4" />}
+        defaultOpen
+      >
+        <SocialConnectHub />
+      </CollapsiblePanel>
+
+      <StudioSurface className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant={viewMode === "calendar" ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setViewMode("calendar")}
+              className="h-8 gap-1.5 text-xs"
+            >
+              <CalendarIcon className="size-3.5" /> Calendar
+            </Button>
+            <Button
+              variant={viewMode === "list" ? "secondary" : "ghost"}
+              size="sm"
+              onClick={() => setViewMode("list")}
+              className="h-8 gap-1.5 text-xs"
+            >
+              <List className="size-3.5" /> Queue ({filteredPosts.length})
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-1">
+            {(["all", "youtube", "tiktok", "instagram"] as const).map((plat) => (
+              <Button
+                key={plat}
+                variant={platformFilter === plat ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setPlatformFilter(plat)}
+                className="h-7 px-2.5 text-xs capitalize"
+              >
+                {plat}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        {viewMode === "calendar" ? (
+          <CalendarView
+            posts={filteredPosts}
+            onSelectDate={handleSelectDate}
+            onPublishNow={(id) => void publishAction.run(id)}
+            onDelete={(id) => void deleteAction.run(id)}
+            onEdit={handleEdit}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            {filteredPosts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                onPublishNow={(id) => void publishAction.run(id)}
+                onDelete={(id) => void deleteAction.run(id)}
+                onEdit={handleEdit}
+              />
+            ))}
+            {filteredPosts.length === 0 && (
+              <div className="col-span-full py-12 text-center text-sm text-muted-foreground">
+                No scheduled posts found. Click &ldquo;Schedule Post&rdquo; or select a date on the calendar.
+              </div>
+            )}
+          </div>
+        )}
+      </StudioSurface>
+
       <MetadataDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         post={editingPost}
-        onSave={handleSaveMetadata}
+        onSave={async (data) => {
+          await saveAction.run(data);
+        }}
       />
 
       <AutomationDialog
         open={automationOpen}
         onOpenChange={setAutomationOpen}
-        onSettingsUpdated={loadPosts}
+        onSettingsUpdated={() => void refresh(true)}
       />
-      </div>
-    </StudioPageFrame>
+    </div>
   );
 }

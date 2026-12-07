@@ -1,0 +1,10 @@
+/* Dedicated styles for Instagram AutoDM (/social/autodm) page */
+.page-autodm {
+  --autodm-surface: color-mix(in oklab, var(--muted) 35%, transparent);
+}
+
+.page-autodm .autodm-metric-tile {
+  background: var(--autodm-surface);
+  border-radius: 1rem;
+  padding: 1rem;
+}

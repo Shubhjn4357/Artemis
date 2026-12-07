@@ -1,27 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   CalendarClock,
   CheckCircle2,
-  Cloud,
   HardDrive,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
   Server,
   Trash2,
   AlertTriangle,
-  Plus,
 } from "lucide-react";
-import { toast } from "sonner";
 import { AppShell } from "@/components/app/app-shell";
-import { StudioPageFrame } from "@/components/app/studio-primitives";
+import {
+  CollapsiblePanel,
+  InteractiveReply,
+  PageSkeleton,
+  StudioPageHeader,
+  StudioSurface,
+} from "@/components/studio/studio-surface";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { useAsyncAction } from "@/hooks/use-async-action";
+import { usePollingResource } from "@/hooks/use-polling-resource";
+import "@/styles/schedule.css";
 
 interface ScheduledTask {
   id: string;
@@ -45,7 +51,15 @@ interface SystemInfo {
   cronSchedule: string;
 }
 
-const STATUS_LABELS: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
+interface SchedulerResponse {
+  tasks: ScheduledTask[];
+  system: SystemInfo | null;
+}
+
+const STATUS_LABELS: Record<
+  string,
+  { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
+> = {
   pending: { label: "Waiting", variant: "secondary" },
   running: { label: "Running", variant: "default" },
   completed: { label: "Done", variant: "outline" },
@@ -54,44 +68,29 @@ const STATUS_LABELS: Record<string, { label: string; variant: "default" | "secon
 };
 
 export default function SchedulePage() {
-  const [tasks, setTasks] = useState<ScheduledTask[]>([]);
-  const [system, setSystem] = useState<SystemInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [runningCron, setRunningCron] = useState(false);
-
   const [title, setTitle] = useState("");
   const [taskType, setTaskType] = useState("upload_drive");
   const [storageProvider, setStorageProvider] = useState<"drive" | "backend">("drive");
   const [targetPlatform, setTargetPlatform] = useState("none");
   const [filePath, setFilePath] = useState("");
-  const [creating, setCreating] = useState(false);
 
-  const loadData = useCallback(async () => {
-    try {
-      const res = await fetch("/api/scheduler");
-      if (!res.ok) throw new Error("Failed to load tasks");
-      const data = await res.json();
-      setTasks(data.tasks || []);
-      setSystem(data.system || null);
-    } catch {
-      toast.error("Could not load your scheduled tasks");
-    } finally {
-      setLoading(false);
-    }
+  const fetchScheduler = useCallback(async (): Promise<SchedulerResponse> => {
+    const res = await fetch("/api/scheduler");
+    if (!res.ok) throw new Error("Could not load scheduled tasks.");
+    return res.json();
   }, []);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const { data, loading, refreshing, refresh } = usePollingResource(fetchScheduler, {
+    pollIntervalMs: 15000,
+  });
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) {
-      toast.error("Please give this task a simple name");
-      return;
-    }
-    setCreating(true);
-    try {
+  const tasks = data?.tasks ?? [];
+  const system = data?.system ?? null;
+
+  const createAction = useAsyncAction(
+    async ({ setProgress }) => {
+      if (!title.trim()) throw new Error("Please give this task a simple name.");
+      setProgress(45);
       const res = await fetch("/api/scheduler", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -103,254 +102,296 @@ export default function SchedulePage() {
           payload: { filePath: filePath.trim(), title: title.trim() },
         }),
       });
-      if (!res.ok) throw new Error("Failed to create task");
-      toast.success("Task added to your schedule");
+      if (!res.ok) throw new Error("Failed to add task to queue.");
+      setProgress(85);
       setTitle("");
       setFilePath("");
-      await loadData();
-    } catch {
-      toast.error("Could not add task");
-    } finally {
-      setCreating(false);
-    }
-  };
+      await refresh(true);
+    },
+    { successMessage: "Task added to automation queue.", autoClearMs: 4000 },
+  );
 
-  const handleRunDueNow = async () => {
-    setRunningCron(true);
-    try {
+  const dispatchAction = useAsyncAction(
+    async ({ setProgress }) => {
+      setProgress(40);
       const res = await fetch("/api/cron/dispatch", { method: "POST" });
-      const data = await res.json();
-      toast.success(
-        `Checked ${data.processed} task(s): ${data.completed} done, ${data.rescheduled} rescheduled`
-      );
-      await loadData();
-    } catch {
-      toast.error("Could not run tasks right now");
-    } finally {
-      setRunningCron(false);
-    }
-  };
+      if (!res.ok) throw new Error("Could not dispatch waiting tasks.");
+      const out = await res.json();
+      setProgress(90);
+      await refresh(true);
+      return out as { processed: number; completed: number; rescheduled: number };
+    },
+    {
+      successMessage: (out) =>
+        `Checked ${out.processed} task(s): ${out.completed} done, ${out.rescheduled} rescheduled.`,
+      autoClearMs: 5000,
+    },
+  );
 
-  const handleRetry = async (id: string) => {
-    await fetch("/api/scheduler", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, action: "retry" }),
-    });
-    toast.success("Task queued to run again");
-    await loadData();
-  };
+  const rowAction = useAsyncAction(
+    async ({ setProgress }, payload: { id: string; mode: "retry" | "delete" }) => {
+      setProgress(50);
+      if (payload.mode === "retry") {
+        await fetch("/api/scheduler", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: payload.id, action: "retry" }),
+        });
+      } else {
+        await fetch(`/api/scheduler?id=${encodeURIComponent(payload.id)}`, { method: "DELETE" });
+      }
+      await refresh(true);
+      return payload.mode;
+    },
+    {
+      successMessage: (mode) => (mode === "retry" ? "Task queued to retry." : "Task removed from queue."),
+      autoClearMs: 3500,
+    },
+  );
 
-  const handleDelete = async (id: string) => {
-    await fetch(`/api/scheduler?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    toast.success("Task removed");
-    await loadData();
-  };
+  const activeReply = dispatchAction.reply || rowAction.reply || createAction.reply;
+  const activeRunning = dispatchAction.running || rowAction.running || createAction.running;
+  const activeProgress = dispatchAction.running
+    ? dispatchAction.progress
+    : rowAction.running
+      ? rowAction.progress
+      : createAction.progress;
 
   return (
     <AppShell>
-      <StudioPageFrame
-        title="Schedule & Auto-Retry Queue"
-        subtitle="Background tasks run every 5 minutes. Failed tasks wait and retry automatically."
-        maxWidth="5xl"
-        actions={
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={loadData}>
-              <RefreshCw className="mr-2 h-4 w-4" />
-              Refresh
-            </Button>
-            <Button size="sm" onClick={handleRunDueNow} disabled={runningCron}>
-              <Play className="mr-2 h-4 w-4" />
-              {runningCron ? "Running..." : "Run Waiting Tasks"}
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-6">
-
-      {/* System Connection Status */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <Server className={`h-5 w-5 ${system?.backendOnline ? "text-emerald-500" : "text-amber-500"}`} />
-            <div>
-              <p className="text-sm font-medium">Local Studio</p>
-              <p className="text-xs text-muted-foreground">
-                {system?.backendOnline ? "Connected & Ready" : "Offline (will retry later)"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <Cloud className={`h-5 w-5 ${system?.driveConnected ? "text-emerald-500" : "text-muted-foreground"}`} />
-            <div>
-              <p className="text-sm font-medium">Google Drive</p>
-              <p className="text-xs text-muted-foreground">
-                {system?.driveConnected ? "Connected for Storage" : "Connect in Settings"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <CalendarClock className="h-5 w-5 text-primary" />
-            <div>
-              <p className="text-sm font-medium">Auto-Schedule</p>
-              <p className="text-xs text-muted-foreground">
-                {system?.cronSchedule || "Every 5 minutes"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Add New Task */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Add a New Task</CardTitle>
-          <CardDescription>
-            Choose what you want to do and where to save or publish it.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="task-title">Task Name</Label>
-              <Input
-                id="task-title"
-                placeholder="e.g. Upload my new reel to Drive"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="task-action">What should happen?</Label>
-              <select
-                id="task-action"
-                value={taskType}
-                onChange={(e) => setTaskType(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
-              >
-                <option value="upload_drive">Save Video to Google Drive</option>
-                <option value="publish_social">Post Video to Social Media</option>
-                <option value="sync_backend">Check & Sync Local Studio</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="storage-provider">Where to store?</Label>
-              <select
-                id="storage-provider"
-                value={storageProvider}
-                onChange={(e) => setStorageProvider(e.target.value as "drive" | "backend")}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
-              >
-                <option value="drive">Google Drive (Cloud)</option>
-                <option value="backend">Local Studio (This PC)</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="social-platform">Social Platform (Optional)</Label>
-              <select
-                id="social-platform"
-                value={targetPlatform}
-                onChange={(e) => setTargetPlatform(e.target.value)}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
-              >
-                <option value="none">Don&apos;t post yet</option>
-                <option value="youtube">YouTube Shorts</option>
-                <option value="instagram">Instagram Reels</option>
-                <option value="tiktok">TikTok</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="file-path">Video File Path (Optional)</Label>
-              <Input
-                id="file-path"
-                placeholder="e.g. output/my_video.mp4"
-                value={filePath}
-                onChange={(e) => setFilePath(e.target.value)}
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <Button type="submit" disabled={creating}>
-                <Plus className="mr-2 h-4 w-4" />
-                {creating ? "Adding..." : "Add to Schedule"}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* Task List */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Your Tasks ({tasks.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <p className="text-sm text-muted-foreground">Loading tasks...</p>
-          ) : tasks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No tasks scheduled yet. Add one above to get started.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {tasks.map((task) => {
-                const badge = STATUS_LABELS[task.status] || STATUS_LABELS.pending;
-                return (
-                  <div
-                    key={task.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
+      <main className="page-schedule flex-1 overflow-y-auto">
+        {loading ? (
+          <PageSkeleton variant="list" cards={4} />
+        ) : (
+          <div className="mx-auto w-full max-w-5xl px-4 py-8 space-y-6">
+            <StudioPageHeader
+              title="Queue Automation"
+              subtitle="Background tasks run every 5 minutes. Failed tasks wait and retry automatically."
+              icon={<CalendarClock className="size-5" />}
+              actions={
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void refresh()}
+                    disabled={refreshing}
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        {task.status === "completed" ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                        ) : task.status === "failed" ? (
-                          <AlertTriangle className="h-4 w-4 text-destructive" />
-                        ) : (
-                          <HardDrive className="h-4 w-4 text-muted-foreground" />
-                        )}
-                        <span className="font-medium text-sm">{task.title}</span>
-                        <Badge variant={badge.variant}>{badge.label}</Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Storage: {task.storageProvider === "drive" ? "Google Drive" : "Local Studio"}
-                        {task.targetPlatform !== "none" ? ` • Social: ${task.targetPlatform}` : ""}
-                        {task.retryCount > 0 ? ` • Retries: ${task.retryCount}/${task.maxRetries}` : ""}
-                      </p>
-                      {task.lastError && (
-                        <p className="text-xs text-amber-600 dark:text-amber-400">
-                          Last note: {task.lastError}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {(task.status === "failed" || task.status === "rescheduled") && (
-                        <Button variant="outline" size="sm" onClick={() => handleRetry(task.id)}>
-                          <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                          Retry
-                        </Button>
-                      )}
-                      <Button variant="ghost" size="icon" onClick={() => handleDelete(task.id)}>
-                        <Trash2 className="h-4 w-4 text-muted-foreground" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
+                    <RefreshCw className={`mr-1.5 size-4 ${refreshing ? "animate-spin" : ""}`} />
+                    Refresh
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => void dispatchAction.run()}
+                    disabled={dispatchAction.running}
+                  >
+                    <Play className="mr-1.5 size-4" />
+                    {dispatchAction.running ? "Running..." : "Run Waiting Tasks"}
+                  </Button>
+                </>
+              }
+            />
+
+            <InteractiveReply
+              running={activeRunning}
+              progress={activeProgress}
+              loadingLabel={
+                dispatchAction.running
+                  ? "Running due automation tasks..."
+                  : createAction.running
+                    ? "Adding task to queue..."
+                    : "Updating queue..."
+              }
+              reply={activeReply}
+              onDismiss={() => {
+                dispatchAction.clearReply();
+                rowAction.clearReply();
+                createAction.clearReply();
+              }}
+            />
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <StudioSurface className="flex items-center gap-3 py-4">
+                <Server
+                  className={`size-5 shrink-0 ${system?.backendOnline ? "text-emerald-500" : "text-amber-500"}`}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">Backend Engine</p>
+                  <p className="text-sm font-semibold truncate">
+                    {system?.backendOnline ? "Online" : "Offline (Auto-Retry Ready)"}
+                  </p>
+                </div>
+              </StudioSurface>
+
+              <StudioSurface className="flex items-center gap-3 py-4">
+                <HardDrive
+                  className={`size-5 shrink-0 ${system?.driveConnected ? "text-emerald-500" : "text-muted-foreground"}`}
+                />
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">Google Drive</p>
+                  <p className="text-sm font-semibold truncate">
+                    {system?.driveConnected ? "Connected" : "Not Connected"}
+                  </p>
+                </div>
+              </StudioSurface>
+
+              <StudioSurface className="flex items-center gap-3 py-4">
+                <CheckCircle2 className="size-5 shrink-0 text-primary" />
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">Cron Schedule</p>
+                  <p className="text-sm font-semibold truncate">
+                    {system?.cronSchedule || "Every 5 minutes"}
+                  </p>
+                </div>
+              </StudioSurface>
             </div>
-          )}
-        </CardContent>
-      </Card>
-        </div>
-      </StudioPageFrame>
+
+            <CollapsiblePanel
+              title="Add Task to Queue"
+              subtitle="Schedule a Drive upload, AI video job, or social post"
+              icon={<Plus className="size-4" />}
+              defaultOpen={tasks.length === 0}
+            >
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void createAction.run();
+                }}
+                className="grid gap-4 sm:grid-cols-2 pt-2"
+              >
+                <div className="space-y-1.5">
+                  <Label htmlFor="queue-title">Task Name</Label>
+                  <Input
+                    id="queue-title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Upload daily highlight reel"
+                    className="border-0 bg-background/70"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="queue-type">Action</Label>
+                  <select
+                    id="queue-type"
+                    value={taskType}
+                    onChange={(e) => setTaskType(e.target.value)}
+                    className="flex h-9 w-full rounded-md bg-background/70 px-3 text-sm outline-none"
+                  >
+                    <option value="upload_drive">Save Video to Google Drive</option>
+                    <option value="generate_video">Create AI Video</option>
+                    <option value="publish_social">Post to Social Media</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="queue-storage">Storage</Label>
+                  <select
+                    id="queue-storage"
+                    value={storageProvider}
+                    onChange={(e) => setStorageProvider(e.target.value as "drive" | "backend")}
+                    className="flex h-9 w-full rounded-md bg-background/70 px-3 text-sm outline-none"
+                  >
+                    <option value="drive">Google Drive</option>
+                    <option value="backend">Backend Workspace</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="queue-platform">Social Target</Label>
+                  <select
+                    id="queue-platform"
+                    value={targetPlatform}
+                    onChange={(e) => setTargetPlatform(e.target.value)}
+                    className="flex h-9 w-full rounded-md bg-background/70 px-3 text-sm outline-none"
+                  >
+                    <option value="none">None (Storage only)</option>
+                    <option value="youtube">YouTube Shorts</option>
+                    <option value="instagram">Instagram Reels</option>
+                    <option value="tiktok">TikTok</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="queue-path">Video File Path (Optional)</Label>
+                  <Input
+                    id="queue-path"
+                    value={filePath}
+                    onChange={(e) => setFilePath(e.target.value)}
+                    placeholder="output/ready_to_upload/my-short.mp4"
+                    className="border-0 bg-background/70"
+                  />
+                </div>
+                <div className="sm:col-span-2 flex justify-end">
+                  <Button type="submit" disabled={createAction.running}>
+                    <Plus className="mr-1.5 size-4" />
+                    {createAction.running ? "Adding..." : "Queue Task"}
+                  </Button>
+                </div>
+              </form>
+            </CollapsiblePanel>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Queued Tasks ({tasks.length})
+                </h2>
+              </div>
+
+              {tasks.length === 0 ? (
+                <StudioSurface className="py-10 text-center text-sm text-muted-foreground">
+                  No queued tasks yet. Expand &ldquo;Add Task to Queue&rdquo; above to schedule one.
+                </StudioSurface>
+              ) : (
+                <div className="space-y-2.5">
+                  {tasks.map((task) => {
+                    const st = STATUS_LABELS[task.status] || STATUS_LABELS.pending;
+                    return (
+                      <div
+                        key={task.id}
+                        className="schedule-task-row flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-sm truncate">{task.title}</span>
+                            <Badge variant={st.variant}>{st.label}</Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {task.taskType} • {task.storageProvider}
+                            {task.targetPlatform !== "none" ? ` → ${task.targetPlatform}` : ""} • Retries{" "}
+                            {task.retryCount}/{task.maxRetries}
+                          </p>
+                          {task.lastError && (
+                            <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                              <AlertTriangle className="size-3.5 shrink-0" />
+                              <span className="truncate">{task.lastError}</span>
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void rowAction.run({ id: task.id, mode: "retry" })}
+                            disabled={rowAction.running}
+                            title="Retry now"
+                          >
+                            <RotateCcw className="size-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void rowAction.run({ id: task.id, mode: "delete" })}
+                            disabled={rowAction.running}
+                            title="Remove"
+                          >
+                            <Trash2 className="size-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
     </AppShell>
   );
 }
