@@ -2,6 +2,7 @@
 Hugging Face Spaces (Gradio SDK) entrypoint.
 Mounts the FastAPI Artemis Studio backend on port 7860 with a minimal Gradio status landing page.
 """
+import inspect
 import os
 import socket
 import subprocess
@@ -9,6 +10,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# Disable Gradio 5+ Node SSR so it doesn't bind port 7860 and rewrite /api/* to /config?page=...
+os.environ["GRADIO_SSR_MODE"] = "False"
 
 if Path("/data").is_dir():
     os.environ.setdefault("HF_HOME", "/data/hf_cache")
@@ -28,7 +32,10 @@ from src.web_studio.server import app
 with gr.Blocks(title="Artemis Studio Backend") as status_ui:
     gr.Markdown("# Artemis Studio Backend\nFastAPI backend is running. Use `/api/status` or connect this Space URL in your frontend Settings.")
 
-mounted_app = gr.mount_gradio_app(app, status_ui, path="/hf-ui")
+mount_kwargs = {"path": "/hf-ui"}
+if "ssr_mode" in inspect.signature(gr.mount_gradio_app).parameters:
+    mount_kwargs["ssr_mode"] = False
+mounted_app = gr.mount_gradio_app(app, status_ui, **mount_kwargs)
 
 if __name__ == "__main__":
     raw_port = os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or "7860"

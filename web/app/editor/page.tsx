@@ -1,44 +1,52 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArtemisIcon } from "@/components/brand/artemis-icon";
-import { Button } from "@/components/ui/button";
-import { Film, Plus, Sparkles } from "lucide-react";
+import { LocalVideoEditor } from "@/components/editor/local-video-editor";
 
-/**
- * Artemis Studio Master Editor Route (/editor)
- * Automatically connects to the active task editor or routes to the studio creation workspace.
- */
-export default function EditorRootPage() {
+function EditorRootContent() {
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
-  const [noProjects, setNoProjects] = useState(false);
+  const searchParams = useSearchParams();
+  const forceLocal = searchParams.get("mode") === "local";
+  const [loading, setLoading] = useState(!forceLocal);
+  const [showLocalEditor, setShowLocalEditor] = useState(forceLocal);
 
   useEffect(() => {
+    if (forceLocal) {
+      setShowLocalEditor(true);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
     async function resolveActiveTask() {
       try {
         const res = await fetch("/api/tasks");
         if (res.ok) {
           const data = await res.json();
           const tasks = data.tasks || [];
-          const readyTask = tasks.find((t: any) => t.status === "ready" || t.status === "completed") || tasks[0];
-          if (readyTask) {
+          const readyTask = tasks.find(
+            (t: any) => t.status === "ready" || t.status === "completed",
+          );
+          if (readyTask && !cancelled) {
             router.replace(`/tasks/${readyTask.id}/edit`);
             return;
           }
         }
-        setNoProjects(true);
+        if (!cancelled) setShowLocalEditor(true);
       } catch {
-        setNoProjects(true);
+        if (!cancelled) setShowLocalEditor(true);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     resolveActiveTask();
-  }, [router]);
+    return () => {
+      cancelled = true;
+    };
+  }, [forceLocal, router]);
 
   if (loading) {
     return (
@@ -51,27 +59,28 @@ export default function EditorRootPage() {
     );
   }
 
+  if (showLocalEditor) {
+    return <LocalVideoEditor />;
+  }
+
+  return null;
+}
+
+/**
+ * Artemis Studio Master Editor Route (/editor)
+ * Opens the local video editor directly when no completed task exists (or ?mode=local),
+ * or routes to the active task timeline editor.
+ */
+export default function EditorRootPage() {
   return (
-    <div className="flex h-screen w-full flex-col items-center justify-center gap-4 bg-background px-4 text-center">
-      <ArtemisIcon size={52} />
-      <h1 className="font-display text-2xl font-bold tracking-tight">Timeline Editor Workspace</h1>
-      <p className="max-w-md text-sm text-muted-foreground">
-        No video reels have been generated yet. Paste a YouTube URL or upload a video in the Studio to generate viral clips and open them directly in the multi-track timeline editor.
-      </p>
-      <div className="flex items-center gap-3 pt-2">
-        <Button asChild className="bg-primary font-semibold text-primary-foreground shadow-md">
-          <Link href="/" className="flex items-center gap-2">
-            <Plus className="size-4" />
-            Create Video Reels
-          </Link>
-        </Button>
-        <Button asChild variant="outline">
-          <Link href="/library" className="flex items-center gap-2">
-            <Film className="size-4" />
-            Open Library
-          </Link>
-        </Button>
-      </div>
-    </div>
+    <Suspense
+      fallback={
+        <div className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-background">
+          <ArtemisIcon size={44} className="animate-pulse" />
+        </div>
+      }
+    >
+      <EditorRootContent />
+    </Suspense>
   );
 }

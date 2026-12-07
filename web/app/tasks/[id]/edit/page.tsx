@@ -93,9 +93,14 @@ export default function TaskEditPage() {
         <p className="text-sm text-muted-foreground">
           {t("editPage.readyWhenComplete")}
         </p>
-        <Button asChild>
-          <Link href={`/tasks/${id}`}>{t("editPage.back")}</Link>
-        </Button>
+        <div className="flex items-center justify-center gap-3">
+          <Button asChild>
+            <Link href={`/tasks/${id}`}>{t("editPage.back")}</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/editor?mode=local">Upload Local Video</Link>
+          </Button>
+        </div>
       </div>
     );
   return (

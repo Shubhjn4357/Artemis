@@ -1,4 +1,5 @@
 import { parseApiError, formatSupportMessage } from "@/lib/api-error";
+import { getClientBackendUrl } from "@/lib/backend-url-client";
 import { isYouTubeHost, youtubeVideoId } from "@/lib/youtube-url";
 
 /** Default upload cap: 4 GB. Matches the backend MAX_VIDEO_UPLOAD_BYTES default. */
@@ -237,16 +238,30 @@ export async function uploadVideoFileViaProxy(
 ): Promise<string> {
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("video", file);
 
-  const directBase = typeof window !== "undefined"
-    ? `http://${window.location.hostname || "127.0.0.1"}:8000/api`
-    : "";
+  const endpoints: string[] = [];
+  if (typeof window !== "undefined") {
+    const clientBackend = getClientBackendUrl();
+    const isHttpsPage = window.location.protocol === "https:";
+    const isLocalHost =
+      window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
 
-  const endpoints = directBase ? [`${directBase}/upload`, "/api/upload"] : ["/api/upload"];
+    if (clientBackend) {
+      const isMixedContent = isHttpsPage && clientBackend.startsWith("http://") && !clientBackend.includes("127.0.0.1") && !clientBackend.includes("localhost");
+      if (!isMixedContent) {
+        endpoints.push(`${clientBackend}/api/upload`);
+      }
+    }
+    if (!isHttpsPage || isLocalHost) {
+      endpoints.push(`http://${window.location.hostname || "127.0.0.1"}:8000/api/upload`);
+    }
+  }
+  endpoints.push("/api/upload");
+  const uniqueEndpoints = Array.from(new Set(endpoints));
+
   let lastError: Error | null = null;
 
-  for (const endpoint of endpoints) {
+  for (const endpoint of uniqueEndpoints) {
     try {
       const result = await new Promise<{ path?: string; video_path?: string }>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -269,7 +284,19 @@ export async function uploadVideoFileViaProxy(
               reject(new Error("Invalid JSON response from video upload endpoint."));
             }
           } else {
-            const msg = xhr.status === 413 ? uploadTooLargeMessage(maxBytes) : `Upload failed (${xhr.status})`;
+            let detail = "";
+            try {
+              const parsed = JSON.parse(xhr.responseText);
+              detail = parsed?.detail || parsed?.error || "";
+            } catch {
+              // ignore non-JSON error body
+            }
+            const msg =
+              xhr.status === 413
+                ? uploadTooLargeMessage(maxBytes)
+                : detail
+                  ? `Upload failed (${xhr.status}): ${detail}`
+                  : `Upload failed (${xhr.status})`;
             reject(new Error(msg));
           }
         };
