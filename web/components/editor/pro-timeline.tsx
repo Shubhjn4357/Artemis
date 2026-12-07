@@ -23,6 +23,7 @@ interface ProTimelineProps {
   currentTime: number;
   totalDuration: number;
   editSummary: string;
+  waveformBars?: number[];
   onSeek: (timeSec: number) => void;
   onSplitAtPlayhead: () => void;
 }
@@ -37,9 +38,11 @@ export function ProTimeline({
   currentTime,
   totalDuration,
   editSummary,
+  waveformBars,
   onSeek,
   onSplitAtPlayhead,
 }: ProTimelineProps) {
+  const bars = waveformBars && waveformBars.length > 0 ? waveformBars : WAVE_BARS;
   const progressPct = totalDuration > 0 ? Math.min(100, (currentTime / totalDuration) * 100) : 0;
 
   return (
@@ -136,7 +139,7 @@ export function ProTimeline({
               <Mic className="size-3" />
             </span>
             <div className="flex-1 flex items-center justify-between gap-1 h-4">
-              {WAVE_BARS.map((h, i) => (
+              {bars.map((h, i) => (
                 <span key={i} className="w-1 rounded-full bg-blue-400/80" style={{ height: `${h}%` }} />
               ))}
             </div>

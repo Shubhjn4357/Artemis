@@ -292,7 +292,11 @@ async def render_pro_editor(req: ProRenderRequest):
     cmd = ["ffmpeg", "-y", "-ss", str(max(0.0, req.trim_start))]
     if req.trim_end and req.trim_end > req.trim_start:
         cmd.extend(["-to", str(req.trim_end)])
-    cmd.extend(["-i", str(src), "-vf", vf_chain, "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "fast", str(out_file)])
+    cmd.extend(["-i", str(src), "-vf", vf_chain])
+    if abs(req.speed - 1.0) > 0.02:
+        atempo = max(0.5, min(2.0, req.speed))
+        cmd.extend(["-af", f"atempo={atempo:.3f}"])
+    cmd.extend(["-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "fast", str(out_file)])
 
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
     if proc.returncode != 0:

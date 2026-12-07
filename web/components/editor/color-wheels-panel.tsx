@@ -104,6 +104,7 @@ export function ColorWheelsPanel({ grade, onChange }: ColorWheelsPanelProps) {
           { key: "contrast" as const, label: "Contrast", min: 0.6, max: 1.8, step: 0.02 },
           { key: "saturation" as const, label: "Saturation", min: 0.0, max: 2.0, step: 0.02 },
           { key: "temperature" as const, label: "Temperature", min: -40, max: 40, step: 1 },
+          { key: "tint" as const, label: "Tint", min: -40, max: 40, step: 1 },
           { key: "vignette" as const, label: "Vignette", min: 0, max: 1, step: 0.02 },
           { key: "blur" as const, label: "Gaussian Blur", min: 0, max: 8, step: 0.2 },
           { key: "sharpen" as const, label: "Sharpen", min: 0, max: 2, step: 0.1 },

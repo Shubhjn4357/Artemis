@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ColorWheelsPanel } from "@/components/editor/color-wheels-panel";
+import { BrollSearchPanel } from "@/components/editor/broll-search-panel";
 import { LumaScope } from "@/components/editor/luma-scope";
 import { ProTimeline, type TimelineShot } from "@/components/editor/pro-timeline";
 import { InteractiveReply } from "@/components/studio/studio-surface";
@@ -55,7 +56,7 @@ interface HookVariant {
   };
 }
 
-type InspectorTab = "director" | "color" | "motion" | "virality";
+type InspectorTab = "director" | "color" | "motion" | "virality" | "broll";
 
 const INITIAL_SHOTS: TimelineShot[] = [
   { id: "shot-1", index: 1, start: 0, duration: 1.5, visual_prompt: "Opening hook establishing the glowing door", narration: "In this world, everyone gets a magical", caption: "In this world, everyone gets a magical", color: "#3b82f6" },
@@ -101,6 +102,8 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
   const [viralityVariants, setViralityVariants] = useState<HookVariant[]>([]);
   const [exported, setExported] = useState(false);
   const [scopeTick, setScopeTick] = useState(0);
+  const [waveformBars, setWaveformBars] = useState<number[] | undefined>(undefined);
+  const [publishPlatform, setPublishPlatform] = useState<"youtube" | "instagram" | "tiktok">("youtube");
   const [editSummary, setEditSummary] = useState("Editing 3 of 5 shots: more detail on the door · others stay as they are");
 
   const totalDuration = useMemo(() => {
@@ -131,6 +134,32 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
     setCurrentTime(0);
     setPlaying(false);
     toast.success(`Loaded "${file.name}" into Pro Editor`);
+
+    // Extract real audio waveform peaks via Web Audio API
+    void file.arrayBuffer().then(async (buf) => {
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const decoded = await ctx.decodeAudioData(buf);
+        const ch = decoded.getChannelData(0);
+        const buckets = 28;
+        const step = Math.max(1, Math.floor(ch.length / buckets));
+        const peaks: number[] = [];
+        for (let i = 0; i < buckets; i++) {
+          let peak = 0;
+          for (let j = 0; j < step; j += 16) {
+            const val = Math.abs(ch[i * step + j] || 0);
+            if (val > peak) peak = val;
+          }
+          peaks.push(Math.max(14, Math.min(100, Math.round(peak * 120))));
+        }
+        setWaveformBars(peaks);
+        void ctx.close();
+      } catch {
+        // Silent or unsupported audio codec
+      }
+    });
   };
 
   useEffect(() => {
@@ -364,13 +393,13 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
           title,
           taskType: "publish_social",
           storageProvider: "drive",
-          targetPlatform: "youtube",
+          targetPlatform: publishPlatform,
           payload: { filePath: lastRenderedPath || title, title },
         }),
       });
       if (!res.ok) throw new Error("Could not queue auto-publish task.");
     },
-    { successMessage: "Queued for automated YouTube/Social publishing.", autoClearMs: 4500 },
+    { successMessage: `Queued for automated ${publishPlatform} publishing.`, autoClearMs: 4500 },
   );
 
   const handleSplitAtPlayhead = () => {
@@ -466,6 +495,16 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
           >
             {aspectRatio}
           </Button>
+          <select
+            value={publishPlatform}
+            onChange={(e) => setPublishPlatform(e.target.value as "youtube" | "instagram" | "tiktok")}
+            aria-label="Target social platform"
+            className="h-8 rounded-md bg-white/8 px-2 text-xs text-slate-200 outline-none"
+          >
+            <option value="youtube" className="bg-slate-900">YouTube</option>
+            <option value="instagram" className="bg-slate-900">Instagram</option>
+            <option value="tiktok" className="bg-slate-900">TikTok</option>
+          </select>
           <Button
             size="sm"
             variant="ghost"
@@ -599,11 +638,12 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
         </section>
 
         <aside className="director-panel p-4 flex flex-col gap-3 max-h-[470px] overflow-y-auto">
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-white/5 p-1 text-[11px]">
+          <div className="grid grid-cols-5 gap-1 rounded-xl bg-white/5 p-1 text-[10px]">
             {[
               { id: "color" as const, label: "Color", icon: Palette },
               { id: "motion" as const, label: "Motion", icon: Layers },
               { id: "virality" as const, label: "Ranker", icon: Flame },
+              { id: "broll" as const, label: "B-Roll", icon: Sparkles },
               { id: "director" as const, label: "Shot", icon: Film },
             ].map((item) => (
               <button
@@ -665,13 +705,44 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
                       </span>
                     </div>
                     <p className="text-slate-200">{v.hook}</p>
-                    <p className="text-[10px] text-slate-400">
-                      Hook {v.metrics.hook_strength} · Pacing {v.metrics.pacing_score} · Retention {v.metrics.retention_score}
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] text-slate-400">
+                        Hook {v.metrics.hook_strength} · Pacing {v.metrics.pacing_score} · Retention {v.metrics.retention_score}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShots((prev) =>
+                            prev.map((s, idx) => (idx === 0 ? { ...s, narration: v.hook, caption: v.hook } : s)),
+                          );
+                          setTitle(v.hook.slice(0, 48));
+                          toast.success(`Applied Rank #${v.rank} hook to Shot 1`);
+                        }}
+                        className="rounded-full bg-blue-600 hover:bg-blue-500 px-2 py-0.5 text-[10px] font-semibold text-white"
+                      >
+                        Use Hook
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
             </div>
+          )}
+
+          {tab === "broll" && (
+            <BrollSearchPanel
+              onAttachBroll={(asset) => {
+                if (!activeShot) return;
+                setShots((prev) =>
+                  prev.map((s) =>
+                    s.id === activeShot.id
+                      ? { ...s, visual_prompt: `${s.visual_prompt} [B-Roll: ${asset.title || asset.url}]`, editing: true }
+                      : s,
+                  ),
+                );
+                toast.success(`Attached B-Roll to Shot ${activeShot.index}`);
+              }}
+            />
           )}
 
           {tab === "director" && activeShot && (
@@ -705,6 +776,7 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
         currentTime={currentTime}
         totalDuration={totalDuration}
         editSummary={editSummary}
+        waveformBars={waveformBars}
         onSeek={(t) => {
           setCurrentTime(t);
           if (videoRef.current) videoRef.current.currentTime = t;
