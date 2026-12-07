@@ -24,12 +24,19 @@ pysubs2>=1.7.0
 
 # Video, Vision & Face Tracking
 opencv-python-headless>=4.10.0
+pillow>=10.0.0
+playwright>=1.48.0
+mediapipe>=0.10.14
+noisereduce>=3.0.0
+librosa>=0.10.0
+rembg>=2.0.50
 onnxruntime-directml>=1.18.0; sys_platform == 'win32'
 onnxruntime>=1.18.0; sys_platform != 'win32'
 psutil>=5.9.0
 
 # Video Ingest & Scraping
 yt-dlp>=2024.08.0
+pytchat>=0.5.5
 
 # Testing
 pytest>=8.0.0
