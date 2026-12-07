@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import {
   Calendar,
-  Clapperboard,
   Film,
   Search,
   Settings,
@@ -36,7 +35,6 @@ type NavConfig = {
 
 const NAV: NavConfig[] = [
   { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" || p.startsWith("/ai-creator") },
-  { href: "/animation-studio", labelKey: "animation", icon: Clapperboard, match: (p) => p.startsWith("/animation-studio") },
   { href: "/editor", labelKey: "editor", icon: SlidersHorizontal, match: (p) => p.startsWith("/editor") || /^\/tasks\/[^/]+\/edit/.test(p) },
   { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || (p.startsWith("/tasks") && !p.endsWith("/edit")) },
   { href: "/social", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/social") || p.startsWith("/schedule") },
@@ -54,7 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const immersive = /^\/(tasks\/[^/]+\/edit|editor\/[^/]+|animation-studio)/.test(pathname);
+  const immersive = /^\/(tasks\/[^/]+\/edit|editor\/[^/]+)/.test(pathname);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

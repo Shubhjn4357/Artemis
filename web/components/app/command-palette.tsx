@@ -79,7 +79,6 @@ export function CommandPalette({
         href: `/?workflow=${shortcut.id}`,
         icon: shortcut.icon,
       })),
-      { id: "studio3d", label: "Studio 3D", hint: "3D scenes & Forma CAD", href: "/animation-studio", icon: Play },
       { id: "editor", label: "Timeline Editor", hint: "Edit clips, captions & audio", href: "/editor", icon: Film },
       { id: "library", label: "Library", hint: "Projects, clips & Google Drive", href: "/library", icon: Film },
       { id: "sniper", label: "Stream Sniper", hint: "Watch streams & auto-clip", href: "/sniper", icon: Target },
