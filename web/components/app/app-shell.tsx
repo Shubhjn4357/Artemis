@@ -36,8 +36,7 @@ type NavConfig = {
 
 const NAV: NavConfig[] = [
   { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" || p.startsWith("/ai-creator") },
-  { href: "/director", labelKey: "director", icon: Clapperboard, match: (p) => p.startsWith("/director") || p.startsWith("/makeable") },
-  { href: "/editor", labelKey: "editor", icon: SlidersHorizontal, match: (p) => p.startsWith("/editor") || /^\/tasks\/[^/]+\/edit/.test(p) },
+  { href: "/editor", labelKey: "editor", icon: SlidersHorizontal, match: (p) => p.startsWith("/editor") || p.startsWith("/director") || /^\/tasks\/[^/]+\/edit/.test(p) },
   { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || (p.startsWith("/tasks") && !p.endsWith("/edit")) },
   { href: "/social", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/social") || p.startsWith("/schedule") },
   { href: "/settings", labelKey: "settings", icon: Settings, match: (p) => p.startsWith("/settings") },
