@@ -23,11 +23,13 @@ import {
   Wand2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ColorWheelsPanel } from "@/components/editor/color-wheels-panel";
+import { MotionPreviewGrid, SubtitlePreviewGrid } from "@/components/editor/asset-preview-cards";
 import { BrollSearchPanel } from "@/components/editor/broll-search-panel";
+import { ColorWheelsPanel } from "@/components/editor/color-wheels-panel";
 import { LumaScope } from "@/components/editor/luma-scope";
 import { ProTimeline, type TimelineShot } from "@/components/editor/pro-timeline";
 import { InteractiveReply } from "@/components/studio/studio-surface";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAsyncAction } from "@/hooks/use-async-action";
@@ -38,7 +40,7 @@ import {
   drawVignetteAndTint,
   type ColorGradeState,
 } from "@/lib/editor/color-grading";
-import { MOTION_TEMPLATE_PRESETS, evaluateTransformAtTime } from "@/lib/editor/keyframe-engine";
+import { evaluateTransformAtTime, MOTION_TEMPLATE_PRESETS } from "@/lib/editor/keyframe-engine";
 import { maxVideoUploadBytes, uploadVideoFile } from "@/lib/video-upload";
 import "@/styles/makeable.css";
 
@@ -72,8 +74,8 @@ function fmtClock(sec: number): string {
 }
 
 /**
- * Unified Pro Video Editor combining AI Director, Custom Video Upload,
- * DaVinci Resolve Color Grading + Luma Scope, After Effects Keyframes, and Automated Viral Publishing.
+ * Theme-tokenized Unified Pro Video Editor combining AI Director, Custom Video Upload,
+ * Live Asset Previews (Motion, Subtitles, LUTs, B-Roll), DaVinci Color Grading, and Auto-Publish.
  */
 export function ProVideoEditor({ initialTab = "director" }: { initialTab?: InspectorTab }) {
   const [tab, setTab] = useState<InspectorTab>(initialTab);
@@ -97,6 +99,7 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
 
   const [colorGrade, setColorGrade] = useState<ColorGradeState>(DEFAULT_COLOR_GRADE);
   const [motionId, setMotionId] = useState<string>("kinetic-hook");
+  const [subtitleStyleId, setSubtitleStyleId] = useState<string>("hormozi");
   const [topicInput, setTopicInput] = useState("");
   const [shotFixInput, setShotFixInput] = useState("");
   const [viralityVariants, setViralityVariants] = useState<HookVariant[]>([]);
@@ -135,7 +138,6 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
     setPlaying(false);
     toast.success(`Loaded "${file.name}" into Pro Editor`);
 
-    // Extract real audio waveform peaks via Web Audio API
     void file.arrayBuffer().then(async (buf) => {
       try {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -237,19 +239,25 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
 
       if (showCaptions && activeShot?.caption) {
         ctx.save();
-        ctx.font = "700 14px system-ui, sans-serif";
+        ctx.font = subtitleStyleId === "hormozi" ? "800 15px system-ui, sans-serif" : "700 14px system-ui, sans-serif";
         ctx.textAlign = "center";
-        const padW = Math.min(w - 28, ctx.measureText(activeShot.caption).width + 28);
-        ctx.fillStyle = "rgba(0,0,0,0.72)";
+        const captionText = subtitleStyleId === "hormozi" ? activeShot.caption.toUpperCase() : activeShot.caption;
+        const padW = Math.min(w - 28, ctx.measureText(captionText).width + 28);
+        ctx.fillStyle =
+          subtitleStyleId === "cinema"
+            ? "rgba(245, 158, 11, 0.9)"
+            : subtitleStyleId === "karaoke"
+              ? "rgba(16, 185, 129, 0.9)"
+              : "rgba(0,0,0,0.74)";
         ctx.beginPath();
         ctx.roundRect(w / 2 - padW / 2, h * 0.82, padW, 32, 10);
         ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(activeShot.caption.slice(0, 42), w / 2, h * 0.82 + 21);
+        ctx.fillStyle = subtitleStyleId === "cinema" ? "#000000" : "#ffffff";
+        ctx.fillText(captionText.slice(0, 42), w / 2, h * 0.82 + 21);
         ctx.restore();
       }
     },
-    [activeShot, colorGrade, localVideoUrl, motionId, showCaptions],
+    [activeShot, colorGrade, localVideoUrl, motionId, showCaptions, subtitleStyleId],
   );
 
   useEffect(() => {
@@ -457,12 +465,12 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
 
       <header className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
-          <Link href="/">
-            <Button variant="ghost" size="sm" className="text-slate-300 hover:text-white hover:bg-white/10">
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/">
               <ArrowLeft className="size-4 mr-1.5" /> Studio
-            </Button>
-          </Link>
-          <span className="text-sm font-semibold text-white truncate max-w-[180px] sm:max-w-xs">{title}</span>
+            </Link>
+          </Button>
+          <span className="text-sm font-semibold text-foreground truncate max-w-[180px] sm:max-w-xs">{title}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -476,21 +484,21 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
               if (f) handleUploadLocal(f);
             }}
           />
-          <Button size="sm" variant="ghost" className="text-xs text-slate-200 bg-white/8 hover:bg-white/15" onClick={() => fileInputRef.current?.click()}>
+          <Button size="sm" variant="secondary" className="text-xs" onClick={() => fileInputRef.current?.click()}>
             <Upload className="size-3.5 mr-1.5" /> Upload Video
           </Button>
           <Button
             size="sm"
-            variant="ghost"
-            className="text-xs text-slate-200 bg-white/8 hover:bg-white/15"
+            variant="secondary"
+            className="text-xs"
             onClick={() => setSpeed((s) => (s === 1 ? 1.25 : s === 1.25 ? 1.5 : s === 1.5 ? 0.75 : 1))}
           >
             {speed}x
           </Button>
           <Button
             size="sm"
-            variant="ghost"
-            className="text-xs text-slate-200 bg-white/8 hover:bg-white/15"
+            variant="secondary"
+            className="text-xs"
             onClick={() => setAspectRatio((a) => (a === "9:16" ? "16:9" : a === "16:9" ? "1:1" : "9:16"))}
           >
             {aspectRatio}
@@ -499,18 +507,18 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
             value={publishPlatform}
             onChange={(e) => setPublishPlatform(e.target.value as "youtube" | "instagram" | "tiktok")}
             aria-label="Target social platform"
-            className="h-8 rounded-md bg-white/8 px-2 text-xs text-slate-200 outline-none"
+            className="h-8 rounded-md bg-muted px-2 text-xs text-foreground outline-none"
           >
-            <option value="youtube" className="bg-slate-900">YouTube</option>
-            <option value="instagram" className="bg-slate-900">Instagram</option>
-            <option value="tiktok" className="bg-slate-900">TikTok</option>
+            <option value="youtube">YouTube</option>
+            <option value="instagram">Instagram</option>
+            <option value="tiktok">TikTok</option>
           </select>
           <Button
             size="sm"
-            variant="ghost"
+            variant="secondary"
             onClick={() => void publishAction.run()}
             disabled={publishAction.running}
-            className="text-xs text-sky-300 bg-sky-500/15 hover:bg-sky-500/25"
+            className="text-xs"
           >
             <Send className="size-3.5 mr-1.5" /> Queue Publish
           </Button>
@@ -518,7 +526,7 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
             type="button"
             onClick={() => void exportAction.run()}
             disabled={exportAction.running}
-            className="director-export-btn rounded-full px-4 py-1.5 text-xs font-semibold text-white"
+            className="director-export-btn rounded-full px-4 py-1.5 text-xs font-semibold"
           >
             {exportAction.running ? "Rendering..." : "Export"}
           </button>
@@ -538,22 +546,22 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
         }}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr_310px] gap-3">
+      <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr_320px] gap-3">
         <aside className="director-panel p-4 flex flex-col justify-between gap-4">
           <div className="space-y-4">
             <div className="relative pl-6 space-y-4">
-              <div className="absolute left-[9px] top-2 bottom-2 w-0.5 bg-blue-500/40" />
+              <div className="absolute left-[9px] top-2 bottom-2 w-0.5 bg-primary/40" />
               {["Storyboard written", "Scenes built", "Music and effects"].map((step) => (
-                <div key={step} className="relative flex items-center gap-2.5 text-xs text-slate-200">
-                  <span className="absolute -left-6 inline-flex size-4 items-center justify-center rounded-full bg-blue-500 text-white">
+                <div key={step} className="relative flex items-center gap-2.5 text-xs text-foreground">
+                  <span className="absolute -left-6 inline-flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <Check className="size-2.5 stroke-[3]" />
                   </span>
                   {step}
                 </div>
               ))}
-              <div className="relative flex items-center justify-between rounded-xl bg-white/6 px-3 py-2 text-xs">
-                <span className={`absolute -left-6 inline-flex size-4 items-center justify-center rounded-full border-2 ${exported ? "border-blue-500 bg-blue-500" : "border-white/70 bg-[#12141a]"}`} />
-                <span className="font-medium text-white">Video exported</span>
+              <div className="relative flex items-center justify-between rounded-xl bg-background/70 px-3 py-2 text-xs">
+                <span className={`absolute -left-6 inline-flex size-4 items-center justify-center rounded-full border-2 ${exported ? "border-primary bg-primary" : "border-foreground/60 bg-background"}`} />
+                <span className="font-medium text-foreground">Video exported</span>
               </div>
             </div>
 
@@ -562,18 +570,18 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
                 e.preventDefault();
                 void autoViralAction.run();
               }}
-              className="space-y-2 pt-2 border-t border-white/10"
+              className="space-y-2 pt-2"
             >
-              <label className="text-[11px] font-semibold text-sky-300 flex items-center gap-1.5">
+              <label className="text-[11px] font-semibold text-primary flex items-center gap-1.5">
                 <Sparkles className="size-3.5" /> Auto-Viral Script &amp; Hook Ranker
               </label>
               <Input
                 value={topicInput}
                 onChange={(e) => setTopicInput(e.target.value)}
                 placeholder="Topic or reel idea..."
-                className="h-8 border-0 bg-white/8 text-xs text-white placeholder:text-slate-500"
+                className="h-8 border-0 bg-background/70 text-xs"
               />
-              <Button type="submit" size="sm" className="w-full h-8 text-xs bg-blue-600 hover:bg-blue-500" disabled={autoViralAction.running}>
+              <Button type="submit" size="sm" className="w-full h-8 text-xs" disabled={autoViralAction.running}>
                 {autoViralAction.running ? <Loader2 className="size-3.5 animate-spin mr-1.5" /> : <Flame className="size-3.5 mr-1.5" />}
                 {autoViralAction.running ? "Writing & Ranking..." : "Generate & Rank Viral Reel"}
               </Button>
@@ -584,17 +592,17 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
                 e.preventDefault();
                 void fixShotAction.run();
               }}
-              className="space-y-1.5 pt-2 border-t border-white/10"
+              className="space-y-1.5 pt-2"
             >
-              <label className="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
-                <Wand2 className="size-3 text-blue-400" /> Fix Shot {activeShot?.index ?? 1} only
+              <label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                <Wand2 className="size-3 text-primary" /> Fix Shot {activeShot?.index ?? 1} only
               </label>
               <div className="flex gap-1.5">
                 <Input
                   value={shotFixInput}
                   onChange={(e) => setShotFixInput(e.target.value)}
                   placeholder="e.g. more detail on the door"
-                  className="h-8 border-0 bg-white/8 text-xs text-white placeholder:text-slate-500"
+                  className="h-8 border-0 bg-background/70 text-xs"
                 />
                 <Button type="submit" size="sm" variant="secondary" className="h-8 px-3 text-xs" disabled={fixShotAction.running}>
                   Fix
@@ -611,34 +619,34 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
               width={aspectRatio === "9:16" ? 360 : aspectRatio === "1:1" ? 420 : 640}
               height={aspectRatio === "9:16" ? 480 : aspectRatio === "1:1" ? 420 : 360}
               onClick={() => setPlaying((p) => !p)}
-              className="max-h-[340px] sm:max-h-[380px] w-auto rounded-2xl shadow-2xl cursor-pointer"
+              className="max-h-[340px] sm:max-h-[380px] w-auto rounded-2xl shadow-2xl cursor-pointer bg-black"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 rounded-full bg-[#1b1e27] px-5 py-2 shadow-xl">
-            <button type="button" onClick={() => setCurrentTime(Math.max(0, (activeShot?.start ?? 0) - 0.1))} className="text-slate-300 hover:text-white">
+          <div className="flex flex-wrap items-center justify-center gap-3 rounded-full bg-background/90 px-5 py-2 shadow-lg">
+            <Button size="icon" variant="ghost" className="size-7" onClick={() => setCurrentTime(Math.max(0, (activeShot?.start ?? 0) - 0.1))}>
               <SkipBack className="size-4" />
-            </button>
-            <button type="button" onClick={() => setPlaying((p) => !p)} className="inline-flex size-10 items-center justify-center rounded-full bg-white text-black shadow-md">
+            </Button>
+            <Button size="icon" className="size-9 rounded-full" onClick={() => setPlaying((p) => !p)}>
               {playing ? <Pause className="size-4 fill-current" /> : <Play className="size-4 fill-current ml-0.5" />}
-            </button>
-            <button type="button" onClick={() => setCurrentTime(Math.min(totalDuration, (activeShot?.start ?? 0) + (activeShot?.duration ?? 1)))} className="text-slate-300 hover:text-white">
+            </Button>
+            <Button size="icon" variant="ghost" className="size-7" onClick={() => setCurrentTime(Math.min(totalDuration, (activeShot?.start ?? 0) + (activeShot?.duration ?? 1)))}>
               <SkipForward className="size-4" />
-            </button>
-            <span className="text-xs font-mono text-slate-200 tabular-nums">
+            </Button>
+            <span className="text-xs font-mono text-foreground tabular-nums">
               {fmtClock(currentTime)} / {fmtClock(totalDuration)} · Shot {activeShot?.index ?? 1}
             </span>
-            <button type="button" onClick={() => setShowCaptions((c) => !c)} className={showCaptions ? "text-blue-400" : "text-slate-400"}>
-              <Captions className="size-4" />
-            </button>
-            <button type="button" onClick={() => setMuted((m) => !m)} className="text-slate-300 hover:text-white">
+            <Button size="icon" variant="ghost" className="size-7" onClick={() => setShowCaptions((c) => !c)}>
+              <Captions className={`size-4 ${showCaptions ? "text-primary" : "text-muted-foreground"}`} />
+            </Button>
+            <Button size="icon" variant="ghost" className="size-7" onClick={() => setMuted((m) => !m)}>
               {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-            </button>
+            </Button>
           </div>
         </section>
 
-        <aside className="director-panel p-4 flex flex-col gap-3 max-h-[470px] overflow-y-auto">
-          <div className="grid grid-cols-5 gap-1 rounded-xl bg-white/5 p-1 text-[10px]">
+        <aside className="director-panel p-4 flex flex-col gap-3 max-h-[490px] overflow-y-auto">
+          <div className="grid grid-cols-5 gap-1 rounded-xl bg-background/60 p-1 text-[10px]">
             {[
               { id: "color" as const, label: "Color", icon: Palette },
               { id: "motion" as const, label: "Motion", icon: Layers },
@@ -651,7 +659,7 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
                 type="button"
                 onClick={() => setTab(item.id)}
                 className={`flex items-center justify-center gap-1 rounded-lg py-1.5 font-medium transition-colors ${
-                  tab === item.id ? "bg-blue-600 text-white" : "text-slate-300 hover:text-white"
+                  tab === item.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <item.icon className="size-3" />
@@ -668,49 +676,40 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
           )}
 
           {tab === "motion" && (
-            <div className="space-y-2.5 text-xs">
-              <p className="font-semibold text-white">After Effects Motion Templates</p>
-              {MOTION_TEMPLATE_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setMotionId(preset.id)}
-                  className={`w-full rounded-xl p-3 text-left transition-colors ${
-                    motionId === preset.id ? "bg-blue-600 text-white" : "bg-white/6 text-slate-200 hover:bg-white/12"
-                  }`}
-                >
-                  <div className="flex items-center justify-between font-semibold">
-                    <span>{preset.name}</span>
-                    <span className="text-[10px] opacity-80">{preset.easing}</span>
-                  </div>
-                </button>
-              ))}
+            <div className="space-y-4 text-xs">
+              <div className="space-y-2">
+                <p className="font-semibold text-foreground">Motion Templates (Live Preview)</p>
+                <MotionPreviewGrid selectedId={motionId} onSelect={setMotionId} />
+              </div>
+              <div className="space-y-2">
+                <p className="font-semibold text-foreground">Subtitle Styles (Live Preview)</p>
+                <SubtitlePreviewGrid selectedId={subtitleStyleId} onSelect={setSubtitleStyleId} />
+              </div>
             </div>
           )}
 
           {tab === "virality" && (
             <div className="space-y-2.5 text-xs">
-              <p className="font-semibold text-white">Virality Hook Ranker</p>
+              <p className="font-semibold text-foreground">Virality Hook Ranker</p>
               {viralityVariants.length === 0 ? (
-                <p className="text-slate-400">
+                <p className="text-muted-foreground">
                   Enter a topic in &ldquo;Auto-Viral Script &amp; Hook Ranker&rdquo; to generate and rank 4 hook angles.
                 </p>
               ) : (
                 viralityVariants.map((v) => (
-                  <div key={v.id} className="rounded-xl bg-white/6 p-3 space-y-1.5">
+                  <div key={v.id} className="rounded-xl bg-muted/40 p-3 space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sky-300">#{v.rank} {v.angle}</span>
-                      <span className="rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5 font-bold">
-                        {v.metrics.overall_score}/100
-                      </span>
+                      <span className="font-semibold text-primary">#{v.rank} {v.angle}</span>
+                      <Badge variant="secondary">{v.metrics.overall_score}/100</Badge>
                     </div>
-                    <p className="text-slate-200">{v.hook}</p>
+                    <p className="text-foreground">{v.hook}</p>
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[10px] text-muted-foreground">
                         Hook {v.metrics.hook_strength} · Pacing {v.metrics.pacing_score} · Retention {v.metrics.retention_score}
                       </p>
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
+                        className="h-6 px-2.5 text-[10px]"
                         onClick={() => {
                           setShots((prev) =>
                             prev.map((s, idx) => (idx === 0 ? { ...s, narration: v.hook, caption: v.hook } : s)),
@@ -718,10 +717,9 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
                           setTitle(v.hook.slice(0, 48));
                           toast.success(`Applied Rank #${v.rank} hook to Shot 1`);
                         }}
-                        className="rounded-full bg-blue-600 hover:bg-blue-500 px-2 py-0.5 text-[10px] font-semibold text-white"
                       >
                         Use Hook
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ))
@@ -747,13 +745,13 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
 
           {tab === "director" && activeShot && (
             <div className="space-y-3 text-xs">
-              <p className="font-semibold text-white">Shot {activeShot.index} Inspector</p>
+              <p className="font-semibold text-foreground">Shot {activeShot.index} Inspector</p>
               <div className="space-y-1">
-                <span className="text-slate-400">Visual Prompt</span>
-                <p className="rounded-xl bg-white/6 p-2.5 text-slate-200">{activeShot.visual_prompt}</p>
+                <span className="text-muted-foreground">Visual Prompt</span>
+                <p className="rounded-xl bg-muted/40 p-2.5 text-foreground">{activeShot.visual_prompt}</p>
               </div>
               <div className="space-y-1">
-                <span className="text-slate-400">Narration &amp; Caption</span>
+                <span className="text-muted-foreground">Narration &amp; Caption</span>
                 <Input
                   value={activeShot.narration}
                   onChange={(e) => {
@@ -762,7 +760,7 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
                       prev.map((s) => (s.id === activeShot.id ? { ...s, narration: val, caption: val } : s)),
                     );
                   }}
-                  className="h-8 border-0 bg-white/8 text-xs text-white"
+                  className="h-8 border-0 bg-background/70 text-xs"
                 />
               </div>
             </div>

@@ -1,4 +1,4 @@
-/* Dedicated styles for Makeable Landing (#pricing) and Makeable Dark AI Director Editor */
+/* Dedicated styles for Artemis Plans & Theme-Tokenized Pro Video Editor */
 .makeable-landing {
   --mk-ink: #101e32;
   --mk-muted: #43566a;
@@ -17,36 +17,71 @@
   z-index: 20;
 }
 
-/* Dark AI Director & Multi-Track Shot Editor */
+/* Theme-tokenized Pro Video Editor & Director */
 .director-shell {
-  --dir-bg: #0a0b0e;
-  --dir-panel: #12141a;
-  --dir-panel-soft: #181b23;
-  --dir-blue: #3b82f6;
-  --dir-sky: #008bf0;
-  background: var(--dir-bg);
-  color: #f4f6fb;
+  background: var(--background);
+  color: var(--foreground);
 }
 
 .director-panel {
-  background: var(--dir-panel);
+  background: color-mix(in oklab, var(--muted) 42%, var(--background));
   border-radius: 1.125rem;
 }
 
 .director-export-btn {
-  background: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.45), rgba(37, 99, 235, 0.16));
-  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.45), 0 0 22px rgba(59, 130, 246, 0.35);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 0 20px color-mix(in oklab, var(--primary) 38%, transparent);
+  transition: transform 150ms ease, filter 150ms ease;
 }
 
 .director-export-btn:hover {
-  box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.75), 0 0 28px rgba(59, 130, 246, 0.55);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
 }
 
 .director-shot-active {
-  box-shadow: 0 0 0 2px #ffffff;
+  box-shadow: 0 0 0 2px var(--primary);
 }
 
 .director-narration-pill {
-  background: linear-gradient(180deg, #4b8ff8 0%, #3575df 100%);
-  color: #ffffff;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Live Asset Preview Keyframes */
+@keyframes artemis-kinetic-pop {
+  0%, 100% { transform: scale(0.86); opacity: 0.7; }
+  40%, 70% { transform: scale(1.04); opacity: 1; }
+}
+
+@keyframes artemis-beat-zoom {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+@keyframes artemis-lower-third {
+  0%, 100% { transform: translateX(-14px); opacity: 0.55; }
+  45%, 80% { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes artemis-word-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+.preview-anim-kinetic {
+  animation: artemis-kinetic-pop 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.preview-anim-zoom {
+  animation: artemis-beat-zoom 1.8s ease-in-out infinite;
+}
+
+.preview-anim-lower {
+  animation: artemis-lower-third 2.4s ease-out infinite;
+}
+
+.preview-anim-word {
+  animation: artemis-word-pulse 1.2s ease-in-out infinite;
 }

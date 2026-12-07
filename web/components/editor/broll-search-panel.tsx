@@ -14,7 +14,7 @@ export interface BrollAsset {
 }
 
 /**
- * Real B-Roll Search Panel wired to /api/broll/search.
+ * Theme-tokenized B-Roll Search Panel with live video/image card previews.
  */
 export function BrollSearchPanel({
   onAttachBroll,
@@ -49,21 +49,21 @@ export function BrollSearchPanel({
 
   return (
     <div className="space-y-3 text-xs">
-      <p className="font-semibold text-white">B-Roll Library</p>
+      <p className="font-semibold text-foreground">B-Roll Library</p>
       <form onSubmit={handleSearch} className="flex gap-1.5">
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search stock B-roll (e.g. neon city)..."
-          className="h-8 border-0 bg-white/8 text-xs text-white placeholder:text-slate-500"
+          className="h-8 border-0 bg-background/70 text-xs"
         />
-        <Button type="submit" size="sm" className="h-8 px-2.5 bg-blue-600 hover:bg-blue-500" disabled={loading}>
+        <Button type="submit" size="sm" className="h-8 px-2.5" disabled={loading}>
           {loading ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
         </Button>
       </form>
 
       {searched && results.length === 0 && !loading && (
-        <p className="text-slate-400">No B-roll clips returned for &ldquo;{query}&rdquo;.</p>
+        <p className="text-muted-foreground">No B-roll clips returned for &ldquo;{query}&rdquo;.</p>
       )}
 
       <div className="grid grid-cols-2 gap-2">
@@ -72,16 +72,26 @@ export function BrollSearchPanel({
             key={item.id || idx}
             type="button"
             onClick={() => onAttachBroll(item)}
-            className="rounded-xl bg-white/6 hover:bg-white/12 p-2 text-left space-y-1 transition-colors"
+            className="group rounded-xl bg-muted/40 hover:bg-muted/65 p-2 text-left space-y-1.5 transition-colors"
           >
-            <div className="aspect-video rounded-lg bg-black/50 flex items-center justify-center overflow-hidden">
-              {item.preview ? (
+            <div className="aspect-video rounded-lg bg-background/80 flex items-center justify-center overflow-hidden">
+              {item.url && /\.(mp4|webm|mov)$/i.test(item.url) ? (
+                <video
+                  src={item.url}
+                  muted
+                  loop
+                  playsInline
+                  onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})}
+                  onMouseLeave={(e) => e.currentTarget.pause()}
+                  className="w-full h-full object-cover"
+                />
+              ) : item.preview ? (
                 <img src={item.preview} alt={item.title || "B-roll"} className="w-full h-full object-cover" />
               ) : (
-                <Film className="size-4 text-slate-400" />
+                <Film className="size-4 text-muted-foreground" />
               )}
             </div>
-            <p className="truncate text-[11px] font-medium text-slate-200">{item.title || `Clip ${idx + 1}`}</p>
+            <p className="truncate text-[11px] font-medium text-foreground">{item.title || `Clip ${idx + 1}`}</p>
           </button>
         ))}
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Captions, Film, Mic, Scissors } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export interface TimelineShot {
@@ -29,8 +30,7 @@ interface ProTimelineProps {
 }
 
 /**
- * Reusable 4-track NLE Timeline (Shots, Narration, Audio Waveform, Captions)
- * with scrubbable playhead and real shot splitting.
+ * Reusable theme-tokenized 4-track NLE Timeline.
  */
 export function ProTimeline({
   shots,
@@ -49,23 +49,18 @@ export function ProTimeline({
     <section className="director-panel p-4 space-y-2.5 overflow-x-auto">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="font-semibold text-white">Timeline</span>
-          <span className="size-2 rounded-full bg-blue-400 shrink-0" />
-          <span className="text-slate-300 truncate">{editSummary}</span>
+          <span className="font-semibold text-foreground">Timeline</span>
+          <span className="size-2 rounded-full bg-primary shrink-0" />
+          <span className="text-muted-foreground truncate">{editSummary}</span>
         </div>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={onSplitAtPlayhead}
-          className="h-7 px-2.5 text-[11px] text-slate-200 bg-white/8 hover:bg-white/15"
-        >
+        <Button size="sm" variant="secondary" onClick={onSplitAtPlayhead} className="h-7 px-2.5 text-[11px]">
           <Scissors className="size-3 mr-1" /> Split Shot
         </Button>
       </div>
 
       <div className="min-w-[680px] relative space-y-2 pt-1">
         <div
-          className="grid grid-cols-[88px_1fr] items-center text-[11px] text-slate-400 font-mono cursor-pointer"
+          className="grid grid-cols-[88px_1fr] items-center text-[11px] text-muted-foreground font-mono cursor-pointer"
           onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left - 88) / Math.max(1, rect.width - 88)));
@@ -83,14 +78,14 @@ export function ProTimeline({
         <div className="grid grid-cols-[88px_1fr] pointer-events-none absolute inset-x-0 top-5 bottom-0 z-20">
           <div />
           <div className="relative">
-            <div className="absolute top-0 bottom-0 w-0.5 bg-white" style={{ left: `${progressPct}%` }}>
-              <span className="absolute -top-1 -left-[5px] size-3 rounded-full bg-white" />
+            <div className="absolute top-0 bottom-0 w-0.5 bg-primary" style={{ left: `${progressPct}%` }}>
+              <span className="absolute -top-1 -left-[5px] size-3 rounded-full bg-primary" />
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-[88px_1fr] items-center gap-2">
-          <span className="text-xs text-slate-400 flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Film className="size-3.5" /> Shots
           </span>
           <div className="flex gap-1.5">
@@ -108,9 +103,7 @@ export function ProTimeline({
                   {shot.index}
                 </span>
                 {shot.editing && (
-                  <span className="ml-1 rounded-full bg-blue-500 px-1.5 py-0.5 text-[9px] text-white">
-                    Editing
-                  </span>
+                  <Badge className="ml-1 px-1.5 py-0 text-[9px]">Editing</Badge>
                 )}
               </button>
             ))}
@@ -118,7 +111,7 @@ export function ProTimeline({
         </div>
 
         <div className="grid grid-cols-[88px_1fr] items-center gap-2">
-          <span className="text-xs text-slate-400">≡ Narration</span>
+          <span className="text-xs text-muted-foreground">≡ Narration</span>
           <div className="flex gap-1.5">
             {shots.map((shot) => (
               <div
@@ -133,21 +126,21 @@ export function ProTimeline({
         </div>
 
         <div className="grid grid-cols-[88px_1fr] items-center gap-2">
-          <span className="text-xs text-slate-400">小 Audio</span>
-          <div className="flex items-center gap-2 h-8 rounded-full bg-[#181b24] px-2.5 border border-blue-500/30">
-            <span className="inline-flex size-5 items-center justify-center rounded-full bg-blue-500 text-white">
+          <span className="text-xs text-muted-foreground">小 Audio</span>
+          <div className="flex items-center gap-2 h-8 rounded-full bg-background/70 px-2.5">
+            <span className="inline-flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
               <Mic className="size-3" />
             </span>
             <div className="flex-1 flex items-center justify-between gap-1 h-4">
               {bars.map((h, i) => (
-                <span key={i} className="w-1 rounded-full bg-blue-400/80" style={{ height: `${h}%` }} />
+                <span key={i} className="w-1 rounded-full bg-primary/75" style={{ height: `${h}%` }} />
               ))}
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-[88px_1fr] items-center gap-2">
-          <span className="text-xs text-slate-400 flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Captions className="size-3.5" /> Captions
           </span>
           <div className="flex gap-1.5">
@@ -155,7 +148,7 @@ export function ProTimeline({
               <div
                 key={shot.id}
                 style={{ flex: shot.duration }}
-                className="h-6 rounded-md bg-white/5 px-2 text-[10px] text-slate-300 flex items-center truncate"
+                className="h-6 rounded-md bg-background/60 px-2 text-[10px] text-foreground flex items-center truncate"
               >
                 {shot.caption}
               </div>

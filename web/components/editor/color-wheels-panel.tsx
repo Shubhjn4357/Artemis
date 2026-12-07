@@ -1,6 +1,8 @@
 "use client";
 
 import { RotateCcw } from "lucide-react";
+import { LutPreviewGrid } from "@/components/editor/asset-preview-cards";
+import { CollapsiblePanel } from "@/components/studio/studio-surface";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -25,17 +27,17 @@ function WheelControl({
   onChange: (next: ColorWheelRGB) => void;
 }) {
   return (
-    <div className="rounded-xl bg-white/5 p-2.5 space-y-2">
+    <div className="rounded-xl bg-muted/40 p-2.5 space-y-2">
       <div className="flex items-center justify-between text-[11px]">
-        <span className="font-semibold text-slate-200">{label}</span>
-        <span className="font-mono text-slate-400">
+        <span className="font-semibold text-foreground">{label}</span>
+        <span className="font-mono text-muted-foreground">
           {value.r.toFixed(2)} / {value.g.toFixed(2)} / {value.b.toFixed(2)}
         </span>
       </div>
       <div className="grid grid-cols-3 gap-2 text-[10px]">
         {(["r", "g", "b"] as const).map((ch) => (
           <div key={ch} className="space-y-1">
-            <span className="uppercase text-slate-400">{ch}</span>
+            <span className="uppercase text-muted-foreground">{ch}</span>
             <Slider
               min={-0.3}
               max={0.3}
@@ -51,7 +53,7 @@ function WheelControl({
 }
 
 /**
- * DaVinci Resolve-style Color Grading Inspector with LUTs, Lift/Gamma/Gain wheels, and primary sliders.
+ * Theme-tokenized DaVinci Resolve Color Grading Inspector with live LUT preview cards.
  */
 export function ColorWheelsPanel({ grade, onChange }: ColorWheelsPanelProps) {
   const applyLut = (lutId: string) => {
@@ -70,33 +72,18 @@ export function ColorWheelsPanel({ grade, onChange }: ColorWheelsPanelProps) {
   return (
     <div className="space-y-4 text-xs">
       <div className="flex items-center justify-between">
-        <span className="font-semibold text-white">LUT &amp; Film Presets</span>
+        <span className="font-semibold text-foreground">LUT &amp; Film Looks</span>
         <Button
           size="sm"
           variant="ghost"
-          className="h-7 px-2 text-[11px] text-slate-300 hover:text-white"
+          className="h-7 px-2 text-[11px]"
           onClick={() => onChange(DEFAULT_COLOR_GRADE)}
         >
           <RotateCcw className="size-3 mr-1" /> Reset
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {LUT_PRESETS.map((lut) => (
-          <button
-            key={lut.id}
-            type="button"
-            onClick={() => applyLut(lut.id)}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
-              grade.lutId === lut.id
-                ? "bg-blue-500 text-white"
-                : "bg-white/8 text-slate-300 hover:bg-white/15"
-            }`}
-          >
-            {lut.name}
-          </button>
-        ))}
-      </div>
+      <LutPreviewGrid selectedId={grade.lutId} onSelect={applyLut} />
 
       <div className="space-y-2.5 pt-1">
         {[
@@ -111,8 +98,8 @@ export function ColorWheelsPanel({ grade, onChange }: ColorWheelsPanelProps) {
         ].map((ctrl) => (
           <div key={ctrl.key} className="space-y-1">
             <div className="flex justify-between text-[11px]">
-              <span className="text-slate-300">{ctrl.label}</span>
-              <span className="font-mono text-slate-400">{grade[ctrl.key].toFixed(2)}</span>
+              <span className="text-muted-foreground">{ctrl.label}</span>
+              <span className="font-mono text-foreground">{grade[ctrl.key].toFixed(2)}</span>
             </div>
             <Slider
               min={ctrl.min}
@@ -125,12 +112,13 @@ export function ColorWheelsPanel({ grade, onChange }: ColorWheelsPanelProps) {
         ))}
       </div>
 
-      <div className="space-y-2 pt-1">
-        <span className="font-semibold text-white block">Color Wheels (Lift / Gamma / Gain)</span>
-        <WheelControl label="Lift (Shadows)" value={grade.lift} onChange={(lift) => onChange({ ...grade, lift })} />
-        <WheelControl label="Gamma (Midtones)" value={grade.gamma} onChange={(gamma) => onChange({ ...grade, gamma })} />
-        <WheelControl label="Gain (Highlights)" value={grade.gain} onChange={(gain) => onChange({ ...grade, gain })} />
-      </div>
+      <CollapsiblePanel title="Color Wheels (Lift / Gamma / Gain)" subtitle="Shadows, midtones & highlights">
+        <div className="space-y-2">
+          <WheelControl label="Lift (Shadows)" value={grade.lift} onChange={(lift) => onChange({ ...grade, lift })} />
+          <WheelControl label="Gamma (Midtones)" value={grade.gamma} onChange={(gamma) => onChange({ ...grade, gamma })} />
+          <WheelControl label="Gain (Highlights)" value={grade.gain} onChange={(gain) => onChange({ ...grade, gain })} />
+        </div>
+      </CollapsiblePanel>
     </div>
   );
 }

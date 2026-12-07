@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /**
- * Real-time Luma Waveform Histogram sampled directly from the active preview canvas.
+ * Real-time theme-tokenized Luma Waveform Histogram sampled from the preview canvas.
  */
 export function LumaScope({
   canvasRef,
@@ -20,10 +20,8 @@ export function LumaScope({
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
     try {
-      const w = canvas.width;
-      const h = canvas.height;
-      const sampleW = Math.min(w, 96);
-      const sampleH = Math.min(h, 96);
+      const sampleW = Math.min(canvas.width, 96);
+      const sampleH = Math.min(canvas.height, 96);
       const data = ctx.getImageData(0, 0, sampleW, sampleH).data;
       const counts = new Array<number>(24).fill(0);
       for (let i = 0; i < data.length; i += 16) {
@@ -34,13 +32,13 @@ export function LumaScope({
       const peak = Math.max(1, ...counts);
       setBins(counts.map((c) => Math.max(6, Math.round((c / peak) * 100))));
     } catch {
-      // Ignore cross-origin canvas taint if external media is loaded
+      // Ignore cross-origin canvas taint
     }
   }, [canvasRef, tick]);
 
   return (
-    <div className="rounded-xl bg-black/50 p-2.5 space-y-1.5">
-      <div className="flex items-center justify-between text-[10px] text-slate-400">
+    <div className="rounded-xl bg-background/70 p-2.5 space-y-1.5">
+      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
         <span>Luma Scope (Live)</span>
         <span>0 — 100 IRE</span>
       </div>
@@ -48,7 +46,7 @@ export function LumaScope({
         {bins.map((pct, i) => (
           <span
             key={i}
-            className="flex-1 rounded-t bg-sky-400/80 transition-all duration-150"
+            className="flex-1 rounded-t bg-primary/80 transition-all duration-150"
             style={{ height: `${pct}%` }}
           />
         ))}
