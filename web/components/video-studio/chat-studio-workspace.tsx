@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import type {
+  CaptionStyleItem,
   ChatMessageItem,
   StoryPlanPreview,
   StyleTemplateItem,
@@ -61,6 +62,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const [versions, setVersions] = useState<VideoVersionItem[]>([]);
   const [voices, setVoices] = useState<VoiceOption[]>([]);
   const [styles, setStyles] = useState<StyleTemplateItem[]>([]);
+  const [captionStyles, setCaptionStyles] = useState<CaptionStyleItem[]>([]);
   const [draftConfig, setDraftConfig] = useState<VideoProductionConfig>({
     ...DEFAULT_CONFIG,
     visual_style: { template_id: initialStyle || "cinematic_documentary" },
@@ -91,13 +93,15 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   }, []);
 
   const loadRegistries = useCallback(async () => {
-    const [vRes, sRes, pRes] = await Promise.all([
+    const [vRes, sRes, cRes, pRes] = await Promise.all([
       fetch("/api/voices/registry", { cache: "no-store" }),
       fetch("/api/styles/registry", { cache: "no-store" }),
+      fetch("/api/captions/registry", { cache: "no-store" }),
       fetch("/api/video-projects", { cache: "no-store" }),
     ]);
     if (vRes.ok) setVoices(((await vRes.json()) as { voices?: VoiceOption[] }).voices ?? []);
     if (sRes.ok) setStyles(((await sRes.json()) as { styles?: StyleTemplateItem[] }).styles ?? []);
+    if (cRes.ok) setCaptionStyles(((await cRes.json()) as { captions?: CaptionStyleItem[] }).captions ?? []);
     if (pRes.ok) {
       const list = ((await pRes.json()) as { projects?: VideoProjectItem[] }).projects ?? [];
       setProjects(list);
@@ -559,6 +563,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
           config={draftConfig}
           voices={voices}
           styles={styles}
+          captionStyles={captionStyles}
           onChange={handleConfigChange}
           disabled={busy || isGenerating}
         />

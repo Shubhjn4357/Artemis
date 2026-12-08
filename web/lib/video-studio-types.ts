@@ -33,6 +33,7 @@ export interface SubtitleConfig {
   enabled: boolean;
   language: string;
   mode: "burned_in" | "separate" | "none";
+  caption_style_id?: string;
 }
 
 export interface VideoProductionConfig {
@@ -128,12 +129,24 @@ export interface VideoProjectItem {
 export interface VoiceOption {
   voice_id: string;
   name: string;
+  initials?: string;
+  avatar_color?: string;
   gender: string;
   language: string;
   accent: string;
   style: string;
   description: string;
   available: boolean;
+}
+
+export interface CaptionStyleItem {
+  id: string;
+  name: string;
+  category: string;
+  primary_color: string;
+  highlight_color: string;
+  bg_color: string;
+  uppercase: boolean;
 }
 
 export interface StyleTemplateItem {

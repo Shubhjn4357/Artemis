@@ -20,11 +20,11 @@ from src.video_studio.generation_and_export import (
 )
 from src.video_studio.intent_and_config import (
     STYLE_TEMPLATES,
-    VOICE_REGISTRY,
     get_model_capability_registry,
     parse_chat_intent,
     recommend_styles_for_prompt,
 )
+from src.video_studio.registries import CAPTION_STYLES, VOICE_REGISTRY
 from src.video_studio.schemas import AttachmentRef, RevisionScope, VideoProductionConfig
 from src.video_studio.store import get_video_studio_store
 
@@ -298,3 +298,8 @@ async def save_project_as_autopilot_profile(project_id: str, x_user_id: Optional
         "languages": [proj.config.voice.language],
     })
     return {"ok": True, "autopilot_config": updated_cfg}
+
+
+@studio_router.get("/captions/registry")
+async def list_captions_registry():
+    return {"ok": True, "captions": CAPTION_STYLES}

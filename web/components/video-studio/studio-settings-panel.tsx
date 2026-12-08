@@ -3,17 +3,19 @@
 import { useRef, useState } from "react";
 import { Play, Square, Volume2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import type { StyleTemplateItem, VideoProductionConfig, VoiceOption } from "@/lib/video-studio-types";
+import { CaptionStylePicker } from "@/components/video-studio/caption-style-picker";
+import { VoicePickerDialog } from "@/components/video-studio/voice-picker-dialog";
+import type { CaptionStyleItem, StyleTemplateItem, VideoProductionConfig, VoiceOption } from "@/lib/video-studio-types";
 
 interface StudioSettingsPanelProps {
   config: VideoProductionConfig;
   voices: VoiceOption[];
   styles: StyleTemplateItem[];
+  captionStyles?: CaptionStyleItem[];
   onChange: (next: VideoProductionConfig) => void;
   disabled?: boolean;
 }
@@ -22,6 +24,7 @@ export function StudioSettingsPanel({
   config,
   voices,
   styles,
+  captionStyles = [],
   onChange,
   disabled = false,
 }: StudioSettingsPanelProps) {
@@ -188,42 +191,31 @@ export function StudioSettingsPanel({
 
       {/* Voice Selector & Live Preview */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Narration Voice</Label>
-          <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs gap-1" onClick={playVoiceSample}>
-            {previewPlaying ? <Square className="size-3" /> : <Play className="size-3" />}
-            {previewPlaying ? "Stop" : "Sample"}
-          </Button>
-        </div>
-        <Select
+        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Narration Voice</Label>
+        <VoicePickerDialog
+          voices={voices}
+          selectedVoiceId={config.voice.voice_id}
           disabled={disabled}
-          value={config.voice.voice_id}
-          onValueChange={(v) => {
-            const match = voices.find((item) => item.voice_id === v);
-            onChange({
-              ...config,
-              voice: { ...config.voice, voice_id: v, language: match?.language ?? config.voice.language },
-            });
-          }}
-        >
-          <SelectTrigger className="bg-background border-border">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {voices.map((v) => (
-              <SelectItem key={v.voice_id} value={v.voice_id}>
-                {v.name} ({v.language})
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {selectedVoice && (
-          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <Volume2 className="size-3.5 shrink-0" />
-            <span>{selectedVoice.description}</span>
-          </p>
-        )}
+          onSelect={(v) =>
+            onChange({ ...config, voice: { ...config.voice, voice_id: v.voice_id, language: v.language } })
+          }
+        />
       </div>
+
+      {/* Caption Style Selector */}
+      {captionStyles.length > 0 && (
+        <div className="space-y-2">
+          <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Caption Style</Label>
+          <CaptionStylePicker
+            styles={captionStyles}
+            selectedId={config.subtitles.caption_style_id ?? "kinetic_yellow_pop"}
+            disabled={disabled}
+            onSelect={(st) =>
+              onChange({ ...config, subtitles: { ...config.subtitles, enabled: true, caption_style_id: st.id } })
+            }
+          />
+        </div>
+      )}
 
       {/* Toggles */}
       <div className="space-y-3 border-t border-border pt-3">

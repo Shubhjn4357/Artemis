@@ -41,6 +41,7 @@ class SubtitleConfig(BaseModel):
     enabled: bool = True
     language: str = "English"
     mode: Literal["burned_in", "separate", "none"] = "burned_in"
+    caption_style_id: str = "kinetic_yellow_pop"
 
 
 class VideoProductionConfig(BaseModel):
