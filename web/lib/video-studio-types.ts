@@ -87,6 +87,10 @@ export interface StoryPlanPreview {
   aspect_ratio: string;
   language?: string;
   voice_id?: string;
+  caption_style_id?: string;
+  character_profile?: string;
+  environment_context?: string;
+  generation_backend?: string;
   winning_hook: string;
   total_duration_sec: number;
   scenes: StorySceneItem[];
@@ -153,6 +157,7 @@ export interface StyleTemplateItem {
   template_id: string;
   name: string;
   category: string;
+  motion_archetype?: string;
   description: string;
   camera_movement: string;
   animation_behavior: string;
@@ -161,6 +166,8 @@ export interface StyleTemplateItem {
   recommended_categories: string[];
   supported_ratios: string[];
   preview_gradient: string;
+  prompt_style?: string;
+  sample_caption?: string;
 }
 
 export interface ExportJobItem {

@@ -6,146 +6,30 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.reference_engine.model_orchestrator import benchmark_magi2_preview
+from src.video_studio.registries import VOICE_REGISTRY
 from src.video_studio.schemas import RevisionScope, VideoProductionConfig
-
-
-VOICE_REGISTRY: List[Dict[str, Any]] = [
-    {
-        "voice_id": "en-US-AndrewMultilingualNeural",
-        "name": "Andrew (Natural Documentary)",
-        "gender": "male",
-        "language": "English",
-        "accent": "American Neutral",
-        "style": "documentary",
-        "description": "Warm, articulate storytelling tone ideal for explainers and documentaries.",
-        "available": True,
-        "provider": "edge-tts",
-    },
-    {
-        "voice_id": "en-US-AvaMultilingualNeural",
-        "name": "Ava (Calm Narrator)",
-        "gender": "female",
-        "language": "English",
-        "accent": "American Warm",
-        "style": "calm",
-        "description": "Clear, calm female narrator for educational and essay-style stories.",
-        "available": True,
-        "provider": "edge-tts",
-    },
-    {
-        "voice_id": "en-IN-PrabhatNeural",
-        "name": "Prabhat (Hinglish & Indian English)",
-        "gender": "male",
-        "language": "Hinglish",
-        "accent": "Indian English / Hindi blend",
-        "style": "conversational",
-        "description": "Natural conversational delivery suited for Hinglish and Indian reels.",
-        "available": True,
-        "provider": "edge-tts",
-    },
-    {
-        "voice_id": "hi-IN-SwaraNeural",
-        "name": "Swara (Hinglish Storytelling)",
-        "gender": "female",
-        "language": "Hinglish",
-        "accent": "Hindi / Hinglish",
-        "style": "energetic",
-        "description": "Expressive female narrator for dynamic Hinglish storytelling.",
-        "available": True,
-        "provider": "edge-tts",
-    },
-    {
-        "voice_id": "en-GB-RyanNeural",
-        "name": "Ryan (British Documentary)",
-        "gender": "male",
-        "language": "English",
-        "accent": "British",
-        "style": "cinematic",
-        "description": "Deep, measured documentary voice for history and science essays.",
-        "available": True,
-        "provider": "edge-tts",
-    },
-]
-
-
-STYLE_TEMPLATES: List[Dict[str, Any]] = [
-    {
-        "template_id": "cinematic_documentary",
-        "name": "Cinematic Documentary",
-        "category": "Documentary",
-        "description": "Measured dolly-ins, dark moody slate palette, warm rim contrast, and subtle editorial typography.",
-        "camera_movement": "dolly_in + slow_orbit",
-        "animation_behavior": "Smooth push-in camera paths with deliberate cut rhythm",
-        "palette": ["#0F172A", "#1E293B", "#38BDF8", "#F8FAFC"],
-        "subtitle_treatment": "Bottom safe-zone balanced 2-3 word highlights",
-        "recommended_categories": ["History", "Space", "Documentary", "Science"],
-        "supported_ratios": ["16:9", "9:16", "1:1"],
-        "preview_gradient": "linear-gradient(135deg, #0f172a 0%, #1d4ed8 60%, #0ea5e9 100%)",
-    },
-    {
-        "template_id": "realistic_3d_animation",
-        "name": "Realistic 3D Visualization",
-        "category": "3D Animation",
-        "description": "High-depth 3D environment shots with Wan 2.1 diffusion motion or Three.js studio lighting.",
-        "camera_movement": "tracking + crane + orbit",
-        "animation_behavior": "Spatial 3D parallax & character continuity",
-        "palette": ["#111827", "#312E81", "#60A5FA", "#FDE047"],
-        "subtitle_treatment": "High-contrast yellow karaoke focus beats",
-        "recommended_categories": ["Space", "Medical", "Engineering", "Biology"],
-        "supported_ratios": ["16:9", "9:16"],
-        "preview_gradient": "linear-gradient(135deg, #111827 0%, #312e81 55%, #3b82f6 100%)",
-    },
-    {
-        "template_id": "stylized_3d_cartoon",
-        "name": "Stylized 3D Story & Character",
-        "category": "3D Cartoon",
-        "description": "Expressive character staging, playful lighting, and dynamic cutaways across beats.",
-        "camera_movement": "medium_to_close + whip_pan",
-        "animation_behavior": "Character pose & prop motion",
-        "palette": ["#1E1B4B", "#7C3AED", "#EC4899", "#FEF08A"],
-        "subtitle_treatment": "Chunked pop-in kinetic words",
-        "recommended_categories": ["Storytelling", "What-If", "Psychology"],
-        "supported_ratios": ["9:16", "16:9", "1:1"],
-        "preview_gradient": "linear-gradient(135deg, #1e1b4b 0%, #7c3aed 50%, #ec4899 100%)",
-    },
-    {
-        "template_id": "2d_explainer",
-        "name": "2D Kinetic Explainer",
-        "category": "2D Explainer",
-        "description": "Structured visual diagram panels, progress sweeps, and sharp vector contrast for fast clarity.",
-        "camera_movement": "push_in + smooth_pan",
-        "animation_behavior": "Animated diagram reveals and progress sweep bars",
-        "palette": ["#022C22", "#065F46", "#10B981", "#ECFDF5"],
-        "subtitle_treatment": "Clean geometric sans-serif beat highlights",
-        "recommended_categories": ["Productivity", "Coding", "Finance", "Education"],
-        "supported_ratios": ["9:16", "16:9", "1:1", "4:5"],
-        "preview_gradient": "linear-gradient(135deg, #022c22 0%, #059669 65%, #34d399 100%)",
-    },
-    {
-        "template_id": "viral_story_shorts",
-        "name": "High-Retention Story Shorts",
-        "category": "Shorts",
-        "description": "Fast 0-2s visual hook, dynamic blur-back full-frame B-roll cards, and crisp rhythmic pacing.",
-        "camera_movement": "punch_in + dynamic_pan",
-        "animation_behavior": "Quick scene cuts every 2.5-4.5s",
-        "palette": ["#18181B", "#DC2626", "#F59E0B", "#FFFFFF"],
-        "subtitle_treatment": "Word-by-word highlighted kinetic captions",
-        "recommended_categories": ["Mysteries", "Facts", "Reels", "Creator Economy"],
-        "supported_ratios": ["9:16", "4:5", "1:1"],
-        "preview_gradient": "linear-gradient(135deg, #18181b 0%, #b91c1c 60%, #f59e0b 100%)",
-    },
-]
+from src.video_studio.template_recipes import STYLE_TEMPLATES
 
 
 def recommend_styles_for_prompt(prompt: str) -> List[str]:
     low = prompt.lower()
-    if any(k in low for k in ("heart", "brain", "space", "black hole", "planet", "physics", "3d")):
-        return ["realistic_3d_animation", "cinematic_documentary", "2d_explainer"]
+    if any(k in low for k in ("heart", "brain", "medical", "cell", "bio", "neuro")):
+        return ["medical_atlas", "realistic_3d_animation", "cinematic_documentary"]
+    if any(k in low for k in ("cyber", "ai ", "hack", "neon", "gpu", "futur")):
+        return ["neon_cyberpunk", "isometric_tech", "retro_pc98"]
+    if any(k in low for k in ("data", "chart", "stock", "gdp", "percent", "market", "finance")):
+        return ["data_journalism", "swiss_grid", "golden_luxury"]
+    if any(k in low for k in ("comic", "funny", "meme", "laugh", "superpower", "joke")):
+        return ["risograph_comic", "stylized_3d_cartoon", "viral_story_shorts"]
+    if any(k in low for k in ("code", "terminal", "linux", "server", "python", "retro")):
+        return ["retro_pc98", "isometric_tech", "2d_explainer"]
+    if any(k in low for k in ("space", "black hole", "planet", "physics", "3d")):
+        return ["realistic_3d_animation", "cinematic_documentary", "liquid_gradient"]
     if any(k in low for k in ("cartoon", "story", "character", "what if")):
-        return ["stylized_3d_cartoon", "viral_story_shorts", "2d_explainer"]
-    if any(k in low for k in ("documentary", "history", "minute")):
-        return ["cinematic_documentary", "realistic_3d_animation", "2d_explainer"]
-    return ["viral_story_shorts", "2d_explainer", "cinematic_documentary"]
+        return ["stylized_3d_cartoon", "paper_collage", "viral_story_shorts"]
+    if any(k in low for k in ("documentary", "history", "minute", "noir", "crime")):
+        return ["cinematic_documentary", "minimal_monochrome", "paper_collage"]
+    return ["viral_story_shorts", "liquid_gradient", "2d_explainer"]
 
 
 def parse_chat_intent(

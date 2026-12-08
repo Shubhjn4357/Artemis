@@ -1,26 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  Download,
-  History,
-  Link2,
-  Loader2,
-  MessageSquarePlus,
-  Paperclip,
-  Send,
-  Settings2,
-  Sparkles,
-  Upload,
-} from "lucide-react";
+import { Clock, Download, Globe, History, Link2, Loader2, MessageSquarePlus, Paperclip, Send, Settings2, Sparkles, Upload } from "lucide-react";
 import { ExportCenterDialog } from "@/components/video-studio/export-center-dialog";
 import { ProductionPlanCard } from "@/components/video-studio/production-plan-card";
 import { StudioSettingsPanel } from "@/components/video-studio/studio-settings-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { DEFAULT_CAPTION_STYLES, DEFAULT_STYLES, DEFAULT_VOICES } from "@/lib/studio-registries-fallback";
 import type {
   CaptionStyleItem,
   ChatMessageItem,
@@ -60,9 +51,9 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const [activeProject, setActiveProject] = useState<VideoProjectItem | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [versions, setVersions] = useState<VideoVersionItem[]>([]);
-  const [voices, setVoices] = useState<VoiceOption[]>([]);
-  const [styles, setStyles] = useState<StyleTemplateItem[]>([]);
-  const [captionStyles, setCaptionStyles] = useState<CaptionStyleItem[]>([]);
+  const [voices, setVoices] = useState<VoiceOption[]>(DEFAULT_VOICES);
+  const [styles, setStyles] = useState<StyleTemplateItem[]>(DEFAULT_STYLES);
+  const [captionStyles, setCaptionStyles] = useState<CaptionStyleItem[]>(DEFAULT_CAPTION_STYLES);
   const [draftConfig, setDraftConfig] = useState<VideoProductionConfig>({
     ...DEFAULT_CONFIG,
     visual_style: { template_id: initialStyle || "cinematic_documentary" },
@@ -86,30 +77,77 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
       setDraftConfig(data.project.config);
       if (typeof window !== "undefined") {
         localStorage.setItem("artemis_active_studio_project", data.project.id);
+        try {
+          localStorage.setItem(
+            "artemis_studio_snapshot",
+            JSON.stringify({
+              project: data.project,
+              messages: data.messages ?? [],
+              versions: data.versions ?? [],
+            })
+          );
+        } catch {
+          // ignore storage quota errors
+        }
       }
     }
     setMessages(data.messages ?? []);
     setVersions(data.versions ?? []);
   }, []);
 
-  const loadRegistries = useCallback(async () => {
-    const [vRes, sRes, cRes, pRes] = await Promise.all([
-      fetch("/api/voices/registry", { cache: "no-store" }),
-      fetch("/api/styles/registry", { cache: "no-store" }),
-      fetch("/api/captions/registry", { cache: "no-store" }),
-      fetch("/api/video-projects", { cache: "no-store" }),
-    ]);
-    if (vRes.ok) setVoices(((await vRes.json()) as { voices?: VoiceOption[] }).voices ?? []);
-    if (sRes.ok) setStyles(((await sRes.json()) as { styles?: StyleTemplateItem[] }).styles ?? []);
-    if (cRes.ok) setCaptionStyles(((await cRes.json()) as { captions?: CaptionStyleItem[] }).captions ?? []);
-    if (pRes.ok) {
-      const list = ((await pRes.json()) as { projects?: VideoProjectItem[] }).projects ?? [];
-      setProjects(list);
-      const savedId = typeof window !== "undefined" ? localStorage.getItem("artemis_active_studio_project") : null;
-      const target = list.find((p) => p.id === savedId) ?? list[0];
-      if (target) {
-        void loadProject(target.id);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const snapRaw = localStorage.getItem("artemis_studio_snapshot");
+      if (snapRaw) {
+        const snap = JSON.parse(snapRaw) as {
+          project?: VideoProjectItem;
+          messages?: ChatMessageItem[];
+          versions?: VideoVersionItem[];
+        };
+        if (snap.project) {
+          setActiveProject(snap.project);
+          setDraftConfig(snap.project.config);
+          setMessages(snap.messages ?? []);
+          setVersions(snap.versions ?? []);
+        }
       }
+    } catch {
+      // ignore invalid cache
+    }
+  }, []);
+
+  const loadRegistries = useCallback(async () => {
+    try {
+      const [vRes, sRes, cRes, pRes] = await Promise.all([
+        fetch("/api/voices/registry", { cache: "no-store" }),
+        fetch("/api/styles/registry", { cache: "no-store" }),
+        fetch("/api/captions/registry", { cache: "no-store" }),
+        fetch("/api/video-projects", { cache: "no-store" }),
+      ]);
+      if (vRes.ok) {
+        const list = ((await vRes.json()) as { voices?: VoiceOption[] }).voices ?? [];
+        if (list.length > 0) setVoices(list);
+      }
+      if (sRes.ok) {
+        const list = ((await sRes.json()) as { styles?: StyleTemplateItem[] }).styles ?? [];
+        if (list.length > 0) setStyles(list);
+      }
+      if (cRes.ok) {
+        const list = ((await cRes.json()) as { captions?: CaptionStyleItem[] }).captions ?? [];
+        if (list.length > 0) setCaptionStyles(list);
+      }
+      if (pRes.ok) {
+        const list = ((await pRes.json()) as { projects?: VideoProjectItem[] }).projects ?? [];
+        setProjects(list);
+        const savedId = typeof window !== "undefined" ? localStorage.getItem("artemis_active_studio_project") : null;
+        const target = list.find((p) => p.id === savedId) ?? list[0];
+        if (target) {
+          void loadProject(target.id);
+        }
+      }
+    } catch {
+      // Retain built-in DEFAULT_VOICES, DEFAULT_STYLES, DEFAULT_CAPTION_STYLES when backend is warming up
     }
   }, [loadProject]);
 
@@ -514,6 +552,82 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
                 </label>
               </div>
             )}
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1">
+                <Globe className="size-3.5 text-muted-foreground shrink-0" />
+                <span className="text-[11px] text-muted-foreground hidden sm:inline">Script:</span>
+                <Select
+                  disabled={busy || isGenerating}
+                  value={draftConfig.voice.language}
+                  onValueChange={(lang) => {
+                    const matched = voices.find((v) => v.language.toLowerCase().includes(lang.toLowerCase()));
+                    void handleConfigChange({
+                      ...draftConfig,
+                      voice: {
+                        ...draftConfig.voice,
+                        language: lang,
+                        voice_id: matched ? matched.voice_id : draftConfig.voice.voice_id,
+                      },
+                      subtitles: { ...draftConfig.subtitles, language: lang },
+                    });
+                  }}
+                >
+                  <SelectTrigger className="h-6 border-0 bg-transparent px-1 py-0 text-[11px] font-medium shadow-none focus:ring-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {["English", "Hinglish", "Hindi", "Spanish", "French", "German", "Japanese"].map((lang) => (
+                      <SelectItem key={lang} value={lang}>
+                        {lang}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1">
+                <Clock className="size-3.5 text-muted-foreground shrink-0" />
+                <span className="text-[11px] text-muted-foreground hidden sm:inline">Length:</span>
+                <Select
+                  disabled={busy || isGenerating}
+                  value={
+                    draftConfig.duration.mode === "custom"
+                      ? String(draftConfig.duration.seconds ?? 45)
+                      : draftConfig.duration.mode === "auto"
+                        ? "auto"
+                        : draftConfig.duration.preset ?? "standard"
+                  }
+                  onValueChange={(val) => {
+                    if (val === "auto") {
+                      void handleConfigChange({ ...draftConfig, duration: { mode: "auto", seconds: null, preset: null } });
+                    } else if (/^\d+$/.test(val)) {
+                      const secs = Number(val);
+                      void handleConfigChange({ ...draftConfig, duration: { mode: "custom", seconds: secs, preset: null } });
+                    } else {
+                      void handleConfigChange({
+                        ...draftConfig,
+                        duration: { mode: "preset", preset: val as "short" | "standard" | "extended_short" | "long_form", seconds: null },
+                      });
+                    }
+                  }}
+                >
+                  <SelectTrigger className="h-6 border-0 bg-transparent px-1 py-0 text-[11px] font-medium shadow-none focus:ring-0">
+                    <SelectValue placeholder="Length" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Auto</SelectItem>
+                    <SelectItem value="15">15s Reel</SelectItem>
+                    <SelectItem value="30">30s Short</SelectItem>
+                    <SelectItem value="45">45s Standard</SelectItem>
+                    <SelectItem value="60">60s Short</SelectItem>
+                    <SelectItem value="120">2m Explainer</SelectItem>
+                    <SelectItem value="300">5m Documentary</SelectItem>
+                    <SelectItem value="long_form">Long-Form (5m+)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
 
             <div className="flex items-end gap-2">
               {activeProject && (

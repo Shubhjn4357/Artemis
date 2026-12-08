@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { CaptionStylePicker } from "@/components/video-studio/caption-style-picker";
+import { StyleRecipePicker } from "@/components/video-studio/style-recipe-picker";
+import { TemplateMotionPreview } from "@/components/video-studio/template-motion-preview";
 import { VoicePickerDialog } from "@/components/video-studio/voice-picker-dialog";
 import type { CaptionStyleItem, StyleTemplateItem, VideoProductionConfig, VoiceOption } from "@/lib/video-studio-types";
 
@@ -67,6 +69,38 @@ export function StudioSettingsPanel({
 
   return (
     <div className="space-y-5 text-sm text-foreground">
+      {/* Script Language & Character Continuity */}
+      <div className="space-y-2">
+        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Script Language</Label>
+        <Select
+          disabled={disabled}
+          value={config.voice.language}
+          onValueChange={(lang) => {
+            const matched = voices.find((v) => v.language.toLowerCase().includes(lang.toLowerCase()));
+            onChange({
+              ...config,
+              voice: {
+                ...config.voice,
+                language: lang,
+                voice_id: matched ? matched.voice_id : config.voice.voice_id,
+              },
+              subtitles: { ...config.subtitles, language: lang },
+            });
+          }}
+        >
+          <SelectTrigger className="bg-background border-border">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {["English", "Hinglish", "Hindi", "Spanish", "French", "German", "Japanese"].map((lang) => (
+              <SelectItem key={lang} value={lang}>
+                {lang}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       {/* Duration */}
       <div className="space-y-2">
         <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Duration</Label>
@@ -160,26 +194,16 @@ export function StudioSettingsPanel({
 
       {/* Style Template Preview */}
       <div className="space-y-2">
-        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Visual Style</Label>
-        <Select
+        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Visual Style Recipe</Label>
+        <StyleRecipePicker
+          styles={styles}
+          selectedId={config.visual_style.template_id}
           disabled={disabled}
-          value={config.visual_style.template_id}
-          onValueChange={(v) => onChange({ ...config, visual_style: { ...config.visual_style, template_id: v } })}
-        >
-          <SelectTrigger className="bg-background border-border">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {styles.map((s) => (
-              <SelectItem key={s.template_id} value={s.template_id}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onSelect={(v) => onChange({ ...config, visual_style: { ...config.visual_style, template_id: v } })}
+        />
         {selectedStyle && (
           <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2">
-            <div className="h-14 w-full rounded-lg border border-border/60" style={{ background: selectedStyle.preview_gradient }} />
+            <TemplateMotionPreview template={selectedStyle} compact />
             <p className="text-xs text-muted-foreground leading-relaxed">{selectedStyle.description}</p>
             <div className="flex flex-wrap gap-1.5">
               <Badge variant="outline" className="text-[10px]">{selectedStyle.camera_movement}</Badge>
@@ -187,6 +211,15 @@ export function StudioSettingsPanel({
             </div>
           </div>
         )}
+        <Input
+          disabled={disabled}
+          placeholder="Optional character look & setting notes (e.g. young inventor in blue jacket)..."
+          value={config.visual_style.custom_direction ?? ""}
+          onChange={(e) =>
+            onChange({ ...config, visual_style: { ...config.visual_style, custom_direction: e.target.value } })
+          }
+          className="h-8 text-xs bg-background border-border"
+        />
       </div>
 
       {/* Voice Selector & Live Preview */}

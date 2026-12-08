@@ -42,19 +42,23 @@ export function TTSPanel() {
     });
   }, [selectedVoiceId]);
 
+  const matchesLang = (v: VoiceProfile, langCode: string) => {
+    if (langCode === "all") return true;
+    const low = v.language.toLowerCase();
+    const idLow = (v.id || "").toLowerCase();
+    return low.startsWith(langCode.toLowerCase()) || idLow.startsWith(`${langCode.toLowerCase()}-`);
+  };
+
   useEffect(() => {
     if (selectedLanguage !== "all" && voices.length > 0) {
-      const match = voices.find((v) => v.language.toLowerCase().startsWith(selectedLanguage.toLowerCase()));
+      const match = voices.find((v) => matchesLang(v, selectedLanguage));
       if (match) {
         setSelectedVoiceId(match.id);
       }
     }
   }, [selectedLanguage, voices]);
 
-  const filteredVoices = voices.filter((v) => {
-    if (selectedLanguage === "all") return true;
-    return v.language.toLowerCase().startsWith(selectedLanguage.toLowerCase());
-  });
+  const filteredVoices = voices.filter((v) => matchesLang(v, selectedLanguage));
 
   const selectedVoice = voices.find((v) => v.id === selectedVoiceId) || voices[0];
 

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
+import random
 import tempfile
 import uuid
 from pathlib import Path
@@ -81,7 +83,7 @@ async def create_video_project(req: CreateProjectRequest, x_user_id: Optional[st
 
     proj = store.create_project(req.prompt, parsed_cfg, user_id=uid, title=req.title)
     store.add_message(proj.id, "user", req.prompt)
-    preview = build_preview_storyboard(proj)
+    preview = await asyncio.to_thread(build_preview_storyboard, proj)
     proj = store.update_project(proj.id, status="preview_ready", preview_plan=preview) or proj
     store.add_message(
         proj.id,
@@ -145,7 +147,7 @@ async def post_project_message(
         return {"ok": True, "project": store.get_project(project_id).model_dump(), "version": ver.model_dump(), "messages": [m.model_dump() for m in store.list_messages(project_id)]}
 
     updated = store.update_project(project_id, config=new_cfg, references=all_refs) or proj
-    preview = build_preview_storyboard(updated)
+    preview = await asyncio.to_thread(build_preview_storyboard, updated)
     updated = store.update_project(project_id, status="preview_ready", preview_plan=preview) or updated
     reply = f"Updated production configuration ({summary}) and refreshed the storyboard preview."
     store.add_message(project_id, "assistant", reply)
@@ -158,9 +160,18 @@ async def patch_project_settings(project_id: str, req: UpdateSettingsRequest, x_
     proj = store.get_project(project_id, user_id=_actor_id(x_user_id))
     if not proj:
         raise HTTPException(status_code=404, detail="Video project not found")
+    dur_changed = req.config.duration.model_dump() != proj.config.duration.model_dump()
+    style_changed = req.config.visual_style.template_id != proj.config.visual_style.template_id
+    lang_changed = req.config.voice.language != proj.config.voice.language
     updated = store.update_project(project_id, config=req.config, preview_plan=req.preview_plan) or proj
     if req.preview_plan is None:
-        preview = build_preview_storyboard(updated)
+        if not proj.preview_plan or dur_changed or style_changed or lang_changed:
+            preview = await asyncio.to_thread(build_preview_storyboard, updated)
+        else:
+            preview = dict(proj.preview_plan)
+            preview["aspect_ratio"] = req.config.aspect_ratio
+            preview["voice_id"] = req.config.voice.voice_id
+            preview["caption_style_id"] = req.config.subtitles.caption_style_id
         updated = store.update_project(project_id, preview_plan=preview, status="preview_ready") or updated
     return {"ok": True, "project": updated.model_dump()}
 
@@ -171,8 +182,7 @@ async def regenerate_project_preview(project_id: str, x_user_id: Optional[str] =
     proj = store.get_project(project_id, user_id=_actor_id(x_user_id))
     if not proj:
         raise HTTPException(status_code=404, detail="Video project not found")
-    import random
-    preview = build_preview_storyboard(proj, variation_seed=random.randint(1, 999))
+    preview = await asyncio.to_thread(build_preview_storyboard, proj, random.randint(1, 999))
     updated = store.update_project(project_id, status="preview_ready", preview_plan=preview) or proj
     return {"ok": True, "project": updated.model_dump()}
 

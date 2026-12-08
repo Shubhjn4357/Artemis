@@ -9,8 +9,14 @@ from typing import Any, Dict
 from src.reference_engine.schemas import Magi2BenchmarkReport
 
 
+_MAGI2_CACHE: Magi2BenchmarkReport | None = None
+
+
 def benchmark_magi2_preview() -> Magi2BenchmarkReport:
-    """Inspects host RAM/VRAM and /data/hf_cache to verify Magi-2 Preview feasibility before routing."""
+    """Inspects host RAM/VRAM and /data/hf_cache to verify Magi-2 Preview feasibility (cached in-process)."""
+    global _MAGI2_CACHE
+    if _MAGI2_CACHE is not None:
+        return _MAGI2_CACHE
     base_cache = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
     cache_dir = base_cache / "sand-ai--MAGI-2-preview"
     hub_dir = base_cache / "hub" / "models--sand-ai--MAGI-2-preview"
@@ -39,7 +45,7 @@ def benchmark_magi2_preview() -> Magi2BenchmarkReport:
         f"Cached={cached}, RAM={sys_ram_gb}GB, CUDA={cuda_avail} (VRAM={vram_gb}GB). "
         "Magi-2 Preview stays optional fallback behind Wan 2.1 unless >=80GB VRAM or >=128GB offload RAM is present."
     )
-    return Magi2BenchmarkReport(
+    _MAGI2_CACHE = Magi2BenchmarkReport(
         cached_in_storage=cached,
         system_ram_gb=sys_ram_gb,
         cuda_available=cuda_avail,
@@ -48,6 +54,7 @@ def benchmark_magi2_preview() -> Magi2BenchmarkReport:
         feasible_on_current_host=feasible,
         notes=note,
     )
+    return _MAGI2_CACHE
 
 
 def select_best_engine_for_task(task: str, magi2_report: Magi2BenchmarkReport | None = None) -> Dict[str, Any]:

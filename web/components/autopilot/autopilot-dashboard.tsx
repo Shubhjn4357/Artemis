@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { Activity, Bot, CheckCircle2, Flame, Power, RefreshCw, Sparkles } from "lucide-react";
+import { AutopilotCustomizationCard } from "@/components/autopilot/autopilot-customization-card";
 import { AutopilotFlowSvg } from "@/components/autopilot/autopilot-flow-svg";
 import {
   CollapsiblePanel,
@@ -167,6 +168,12 @@ export function AutopilotDashboard() {
         loadingLabel="Updating Autopilot Master Switch..."
         reply={toggleAction.reply}
         onDismiss={toggleAction.clearReply}
+      />
+
+      <AutopilotCustomizationCard
+        config={st?.config}
+        cycleRunning={isRunning}
+        onRefresh={() => refresh(true)}
       />
 
       {/* Flow + Next Concept + Storage */}

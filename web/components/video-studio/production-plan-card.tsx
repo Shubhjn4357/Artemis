@@ -48,10 +48,26 @@ export function ProductionPlanCard({
           <Badge variant="outline" className="text-[11px] gap-1">
             <Clock className="size-3" /> {totalSec}s
           </Badge>
+          {plan.language && <Badge variant="outline" className="text-[11px]">{plan.language}</Badge>}
           <Badge variant="secondary" className="text-[11px]">{config.aspect_ratio}</Badge>
           <Badge variant="secondary" className="text-[11px]">{config.quality}</Badge>
         </div>
       </div>
+
+      {(plan.character_profile || plan.environment_context) && (
+        <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs space-y-1">
+          {plan.character_profile && (
+            <p className="text-foreground">
+              <strong className="font-semibold">Character Continuity:</strong> {plan.character_profile}
+            </p>
+          )}
+          {plan.environment_context && (
+            <p className="text-muted-foreground">
+              <strong className="font-semibold text-foreground">Scene Context:</strong> {plan.environment_context}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Storyboard Scenes */}
       <div className="space-y-2.5">

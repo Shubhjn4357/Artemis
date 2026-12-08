@@ -14,6 +14,11 @@ export interface AutomationConfig {
   video_format: string;
   target_duration_seconds: number;
   maximum_duration_seconds: number;
+  visual_style_id?: string;
+  voice_id?: string;
+  caption_style_id?: string;
+  custom_niche_prompt?: string;
+  character_guidance?: string;
   platforms: { youtube: boolean; instagram: boolean };
   source_policy: string;
   resume_failed_jobs: boolean;

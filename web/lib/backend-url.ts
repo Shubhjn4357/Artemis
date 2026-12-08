@@ -12,6 +12,10 @@ export { BACKEND_URL_COOKIE, DEFAULT_BACKEND_URL, validateBackendUrl };
 
 export const BACKEND_URL_SETTING_KEY = "backend_url";
 
+let _cachedDbBackendUrl: string | null = null;
+let _cachedDbBackendTs = 0;
+const BACKEND_CACHE_TTL_MS = 30_000;
+
 function parseCookieHeader(cookieHeader: string | null, name: string): string | null {
   if (!cookieHeader) return null;
   const parts = cookieHeader.split(";");
@@ -54,6 +58,10 @@ export async function resolveBackendUrl(req?: NextRequest | Request): Promise<st
     }
   }
 
+  if (_cachedDbBackendUrl && Date.now() - _cachedDbBackendTs < BACKEND_CACHE_TTL_MS) {
+    return _cachedDbBackendUrl;
+  }
+
   try {
     await ensureDatabase();
     const { systemSettings } = activeSchema;
@@ -66,7 +74,11 @@ export async function resolveBackendUrl(req?: NextRequest | Request): Promise<st
       .limit(1);
     if (rows?.[0]?.value) {
       const check = validateBackendUrl(rows[0].value);
-      if (check.valid) return check.url;
+      if (check.valid) {
+        _cachedDbBackendUrl = check.url;
+        _cachedDbBackendTs = Date.now();
+        return check.url;
+      }
     }
   } catch {
     // DB may be unavailable in some edge/test contexts; fall through to env
@@ -79,8 +91,14 @@ export async function resolveBackendUrl(req?: NextRequest | Request): Promise<st
     process.env.NEXT_PUBLIC_API_URL;
   if (envUrl) {
     const check = validateBackendUrl(envUrl);
-    if (check.valid) return check.url;
+    if (check.valid) {
+      _cachedDbBackendUrl = check.url;
+      _cachedDbBackendTs = Date.now();
+      return check.url;
+    }
   }
 
+  _cachedDbBackendUrl = DEFAULT_BACKEND_URL;
+  _cachedDbBackendTs = Date.now();
   return DEFAULT_BACKEND_URL;
 }

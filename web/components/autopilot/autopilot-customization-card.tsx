@@ -1,0 +1,261 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Play, Save, Sliders } from "lucide-react";
+import { toast } from "sonner";
+import { StudioSurface } from "@/components/studio/studio-surface";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import type { AutomationConfig } from "@/lib/automation-types";
+import { DEFAULT_CAPTION_STYLES, DEFAULT_STYLES, DEFAULT_VOICES } from "@/lib/studio-registries-fallback";
+
+interface AutopilotCustomizationCardProps {
+  config?: AutomationConfig;
+  cycleRunning: boolean;
+  onRefresh: () => Promise<unknown>;
+}
+
+export function AutopilotCustomizationCard({
+  config,
+  cycleRunning,
+  onRefresh,
+}: AutopilotCustomizationCardProps) {
+  const [language, setLanguage] = useState("English");
+  const [videoFormat, setVideoFormat] = useState("9:16");
+  const [durationSec, setDurationSec] = useState(45);
+  const [visualStyleId, setVisualStyleId] = useState("auto");
+  const [voiceId, setVoiceId] = useState("auto");
+  const [captionStyleId, setCaptionStyleId] = useState("kinetic_yellow_pop");
+  const [customTopic, setCustomTopic] = useState("");
+  const [characterGuidance, setCharacterGuidance] = useState("");
+  const [autoPublish, setAutoPublish] = useState(true);
+  const [publishYoutube, setPublishYoutube] = useState(true);
+  const [publishInstagram, setPublishInstagram] = useState(true);
+  const [dailyLimit, setDailyLimit] = useState(1);
+  const [saving, setSaving] = useState(false);
+  const [runningOnce, setRunningOnce] = useState(false);
+
+  useEffect(() => {
+    if (!config) return;
+    setLanguage(config.languages?.[0] ?? "English");
+    setVideoFormat(config.video_format ?? "9:16");
+    setDurationSec(config.target_duration_seconds ?? 45);
+    setVisualStyleId(config.visual_style_id ?? "auto");
+    setVoiceId(config.voice_id ?? "auto");
+    setCaptionStyleId(config.caption_style_id ?? "kinetic_yellow_pop");
+    setCustomTopic(config.custom_niche_prompt ?? "");
+    setCharacterGuidance(config.character_guidance ?? "");
+    setAutoPublish(Boolean(config.auto_publish));
+    setPublishYoutube(config.platforms?.youtube ?? true);
+    setPublishInstagram(config.platforms?.instagram ?? true);
+    setDailyLimit(config.daily_publish_limit ?? 1);
+  }, [config]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/automation/config", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          languages: [language],
+          video_format: videoFormat,
+          target_duration_seconds: Math.max(15, Math.min(600, Number(durationSec) || 45)),
+          visual_style_id: visualStyleId,
+          voice_id: voiceId,
+          caption_style_id: captionStyleId,
+          custom_niche_prompt: customTopic,
+          character_guidance: characterGuidance,
+          auto_publish: autoPublish,
+          daily_publish_limit: Math.max(1, Math.min(10, Number(dailyLimit) || 1)),
+          platforms: { youtube: publishYoutube, instagram: publishInstagram },
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to save Autopilot settings");
+      toast.success("Autopilot pipeline customization saved.");
+      await onRefresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save settings");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRunOnce = async () => {
+    setRunningOnce(true);
+    try {
+      await handleSave();
+      const res = await fetch("/api/automation/run-once", { method: "POST" });
+      if (!res.ok) throw new Error("Failed to trigger Autopilot cycle");
+      toast.success("Triggered end-to-end Autopilot generation & QA cycle.");
+      await onRefresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Cycle launch failed");
+    } finally {
+      setRunningOnce(false);
+    }
+  };
+
+  return (
+    <StudioSurface className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold flex items-center gap-2">
+            <Sliders className="size-4 text-primary" />
+            Autopilot Model, Scripting &amp; Publishing Customization
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Runs the exact same LLM + Character Bible + 16-Recipe + Wan 2.1 + Edge TTS pipeline as Chat Studio.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="text-[11px]">{language} · {durationSec}s · {videoFormat}</Badge>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Script Language</Label>
+          <Select value={language} onValueChange={setLanguage}>
+            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {["English", "Hinglish", "Hindi", "Spanish", "French", "German", "Japanese"].map((l) => (
+                <SelectItem key={l} value={l}>{l}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Aspect Ratio</Label>
+          <Select value={videoFormat} onValueChange={setVideoFormat}>
+            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="9:16">9:16 Vertical Shorts/Reels</SelectItem>
+              <SelectItem value="16:9">16:9 Landscape YouTube</SelectItem>
+              <SelectItem value="1:1">1:1 Square</SelectItem>
+              <SelectItem value="4:5">4:5 Portrait</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Target Length (Seconds)</Label>
+          <Select value={String(durationSec)} onValueChange={(v) => setDurationSec(Number(v))}>
+            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="15">15s Fast Reel</SelectItem>
+              <SelectItem value="30">30s Short</SelectItem>
+              <SelectItem value="45">45s Standard</SelectItem>
+              <SelectItem value="60">60s Deep Short</SelectItem>
+              <SelectItem value="120">120s (2m Explainer)</SelectItem>
+              <SelectItem value="300">300s (5m Documentary)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Visual Style Recipe (16)</Label>
+          <Select value={visualStyleId} onValueChange={setVisualStyleId}>
+            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Auto-Match Trend Topic</SelectItem>
+              {DEFAULT_STYLES.map((st) => (
+                <SelectItem key={st.template_id} value={st.template_id}>{st.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Narration Voice (24)</Label>
+          <Select value={voiceId} onValueChange={setVoiceId}>
+            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Auto-Match Language</SelectItem>
+              {DEFAULT_VOICES.map((v) => (
+                <SelectItem key={v.voice_id} value={v.voice_id}>{v.name} ({v.language})</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Caption Style Preset</Label>
+          <Select value={captionStyleId} onValueChange={setCaptionStyleId}>
+            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {DEFAULT_CAPTION_STYLES.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Custom Topic / Niche Override (Optional)</Label>
+          <Input
+            placeholder="Leave blank for trend tournament, or set e.g. What if humans didn't need sleep..."
+            value={customTopic}
+            onChange={(e) => setCustomTopic(e.target.value)}
+            className="text-xs bg-background border-border"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Character &amp; Setting Direction (Optional)</Label>
+          <Input
+            placeholder="e.g. Curious inventor in neon hoodie inside futuristic workshop..."
+            value={characterGuidance}
+            onChange={(e) => setCharacterGuidance(e.target.value)}
+            className="text-xs bg-background border-border"
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-3 text-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Switch checked={autoPublish} onCheckedChange={setAutoPublish} />
+            <span>Auto-Publish</span>
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Switch checked={publishYoutube} onCheckedChange={setPublishYoutube} />
+            <span>YouTube</span>
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Switch checked={publishInstagram} onCheckedChange={setPublishInstagram} />
+            <span>Instagram</span>
+          </label>
+          <div className="flex items-center gap-1.5">
+            <span className="text-muted-foreground">Daily Limit:</span>
+            <Input
+              type="number"
+              min={1}
+              max={10}
+              value={dailyLimit}
+              onChange={(e) => setDailyLimit(Number(e.target.value) || 1)}
+              className="h-7 w-14 text-xs bg-background border-border"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => void handleSave()}>
+            <Save className="size-3.5 mr-1.5" />
+            {saving ? "Saving..." : "Save Settings"}
+          </Button>
+          <Button type="button" size="sm" disabled={runningOnce || cycleRunning} onClick={() => void handleRunOnce()}>
+            <Play className="size-3.5 mr-1.5" />
+            {cycleRunning || runningOnce ? "Running Cycle..." : "Create & Post 1 Video Now"}
+          </Button>
+        </div>
+      </div>
+    </StudioSurface>
+  );
+}

@@ -123,8 +123,35 @@ VOICE_CATALOG = [
 
 
 def get_available_voices() -> List[Dict[str, Any]]:
-    """Returns catalog of supported neural voices across multiple languages."""
-    return VOICE_CATALOG
+    """Returns full catalog of 24 supported neural voices across multiple languages."""
+    from src.video_studio.registries import VOICE_REGISTRY
+
+    mapped: List[Dict[str, Any]] = []
+    for v in VOICE_REGISTRY:
+        vid = v["voice_id"]
+        locale = "-".join(vid.split("-")[:2])
+        lang_label = f"{v['language']} ({v['accent']})"
+        mapped.append({
+            "id": vid,
+            "voice_id": vid,
+            "name": f"{v['name']} ({v['accent']})",
+            "language": lang_label,
+            "language_name": lang_label,
+            "locale": locale,
+            "gender": str(v.get("gender", "neutral")).capitalize(),
+            "style": str(v.get("style", "conversational")).capitalize(),
+            "styles": [v.get("style", "conversational")],
+            "initials": v.get("initials"),
+            "avatar_color": v.get("avatar_color"),
+            "description": v.get("description"),
+            "sample": (
+                "Namaste creator, dekho kaise yeh story natural aur fast lagti hai!"
+                if "hinglish" in v["language"].lower()
+                else f"Hi, I am {v['name']}. Here is how your next video will sound."
+            ),
+            "provider": "edge_tts",
+        })
+    return mapped or VOICE_CATALOG
 
 
 def _get_audio_duration(file_path: Path) -> float:

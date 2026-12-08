@@ -44,18 +44,13 @@ def _build_detailed_visual_prompt(
         "walking briskly across the scene, legs in natural stride, arms gesturing mid-thought, warm rim light on face",
         "reacting with a knowing half-smile, shoulders relaxed, close-up framing on eyes, nose, and expressive lip movement",
     ]
-    lighting_map = {
-        "realistic_3d_animation": "volumetric 3D studio lighting, soft rim light, deep slate & cyan color scheme",
-        "stylized_3d_cartoon": "vibrant Pixar-style 3-point lighting, saturated violet & amber accents, expressive silhouette",
-        "cinematic_documentary": "moody 35mm documentary lighting, high-contrast key light, cool teal shadows",
-        "2d_explainer": "clean vector stage lighting, crisp emerald & white contrast, sharp foreground focus",
-    }
+    from src.video_studio.template_recipes import get_template_recipe
+    recipe = get_template_recipe(style_id)
     stance = stances[scene_idx % len(stances)]
-    light = lighting_map.get(style_id, "cinematic studio lighting, balanced contrast")
     return (
         f"Scene {scene_idx} ({purpose}) for '{topic[:60]}': main character {stance}; "
-        f"environment: detailed {style_id.replace('_', ' ')} world illustrating '{narration[:70]}'; "
-        f"lighting & palette: {light}; camera: {camera_move} with smooth easing."
+        f"environment & look: {recipe['prompt_style']} illustrating '{narration[:70]}'; "
+        f"camera: {camera_move} ({recipe['camera_movement']}) with smooth easing."
     )
 
 
@@ -64,7 +59,7 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
     cfg = project.config
     _, target_mins = _config_to_duration_depth(cfg)
     duration_sec = int(cfg.duration.seconds or max(24, round(target_mins * 60)))
-    lang = "hinglish" if "hinglish" in cfg.voice.language.lower() or "hindi" in cfg.voice.language.lower() else "english"
+    lang = (cfg.voice.language or "English").strip()
 
     from src.web_studio.llm_script_writer import generate_real_video_script
 
@@ -76,6 +71,7 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
         duration_sec=duration_sec,
         tone="engaging",
         variation_seed=variation_seed,
+        character_guidance=cfg.visual_style.custom_direction or "",
     )
 
     raw_scenes = generated.get("scenes") or []
@@ -131,6 +127,9 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
         "aspect_ratio": cfg.aspect_ratio if cfg.aspect_ratio != "4:5" else "9:16",
         "language": lang,
         "voice_id": cfg.voice.voice_id,
+        "caption_style_id": cfg.subtitles.caption_style_id,
+        "character_profile": generated.get("character_profile", ""),
+        "environment_context": generated.get("environment_context", ""),
         "winning_hook": hook,
         "generation_backend": generated.get("generation_backend", "live_research_synthesis"),
         "research_sources": research_notes,
@@ -182,6 +181,11 @@ def execute_project_version_render(
     studio_store.update_project(project_id, status="generating")
     try:
         plan = dict(ver.story_plan)
+        plan["format_type"] = ver.config.visual_style.template_id
+        plan["caption_style_id"] = ver.config.subtitles.caption_style_id
+        plan["subtitles_enabled"] = ver.config.subtitles.enabled
+        plan["voice_id"] = ver.config.voice.voice_id
+        plan["music_enabled"] = ver.config.music_enabled
         if scope != "full_video" and instruction:
             plan = _reapply_revision_to_plan(plan, scope, instruction, ver.config, scene_num=scene_num)
 

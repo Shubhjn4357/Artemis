@@ -57,7 +57,8 @@ def synthesize_story_voiceover(
         full_script = str(story_plan.get("winning_hook") or story_plan.get("topic") or "Welcome to Artemis Studio.")
 
     lang = detect_narration_language(full_script, preferred_languages)
-    voice = select_neural_voice(lang)
+    explicit_voice = str(story_plan.get("voice_id") or "").strip()
+    voice = explicit_voice if (explicit_voice and explicit_voice.lower() != "auto") else select_neural_voice(lang)
     out_audio_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_mp3 = out_audio_path.with_suffix(".mp3")
 
@@ -79,6 +80,7 @@ def synthesize_story_voiceover(
                     beats,
                     out_audio_path,
                     hinglish=(lang in ("hinglish", "en-in")),
+                    voice_override=voice,
                 )
                 if nat_res.get("ok") and out_audio_path.exists():
                     return {

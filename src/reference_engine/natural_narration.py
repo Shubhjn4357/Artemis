@@ -206,10 +206,13 @@ def synthesize_natural_narration(
     user_authorized: bool = False,
     reference_wav: Optional[str] = None,
     hinglish: bool = False,
+    voice_override: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Synthesizes multi-paced natural narration with intentional pauses and FFmpeg mastering."""
     auth = authorize_voice_clone_profile(voice_mode, user_authorized=user_authorized, reference_wav=reference_wav)
-    if hinglish:
+    if voice_override and voice_override.strip() and voice_override.strip().lower() != "auto":
+        voice_id = voice_override.strip()
+    elif hinglish:
         voice_id = "hi-IN-SwaraNeural" if "Swara" in str(auth.get("voice_id", "")) or "Ava" in str(auth.get("voice_id", "")) else "hi-IN-MadhurNeural"
     else:
         voice_id = auth.get("voice_id", "en-US-AndrewMultilingualNeural")

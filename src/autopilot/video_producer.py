@@ -27,14 +27,30 @@ def _ass_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{rem:02d}"
 
 
+def _hex_to_ass_bgr(hex_color: str, alpha: str = "00") -> str:
+    h = (hex_color or "#FFFFFF").strip().lstrip("#")
+    if len(h) != 6:
+        h = "FFFFFF"
+    r, g, b = h[0:2], h[2:4], h[4:6]
+    return f"&H{alpha}{b}{g}{r}".upper()
+
+
 def build_animated_ass_subtitles(
     scenes: List[Dict[str, Any]],
     out_ass: Path,
     play_res_x: int = 1080,
     play_res_y: int = 1920,
     max_words_per_beat: int = 3,
+    caption_style_id: str = "kinetic_yellow_pop",
 ) -> Path:
-    """Writes overflow-safe kinetic ASS subtitles chunked into 2-4 word rhythmic beats."""
+    """Writes overflow-safe kinetic ASS subtitles styled from CAPTION_STYLES registry."""
+    from src.video_studio.registries import CAPTION_STYLES
+
+    cap_style = next((c for c in CAPTION_STYLES if c["id"] == caption_style_id), CAPTION_STYLES[0])
+    primary_ass = _hex_to_ass_bgr(cap_style["highlight_color"])
+    secondary_ass = _hex_to_ass_bgr(cap_style["primary_color"])
+    uppercase = bool(cap_style.get("uppercase", False))
+
     font_size = max(40, min(54, int(play_res_x * 0.05)))
     margin_lr = max(90, int(play_res_x * 0.11))
     margin_v = max(140, int(play_res_y * 0.15))
@@ -48,7 +64,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: HookStyle,Arial,{font_size},&H0000E5FF,&H00FFFFFF,&H000F172A,&HA0000000,-1,0,0,0,100,100,0,0,1,4,2,2,{margin_lr},{margin_lr},{margin_v},1
+Style: HookStyle,Arial,{font_size},{primary_ass},{secondary_ass},&H000F172A,&HA0000000,-1,0,0,0,100,100,0,0,1,4,2,2,{margin_lr},{margin_lr},{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -60,6 +76,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         text = str(sc.get("caption_text") or sc.get("narration") or "").replace("\n", " ").strip()
         if not text:
             continue
+        if uppercase:
+            text = text.upper()
         words = text.split()
         # Split into clean 2-3 word kinetic beats so lines never overflow horizontally
         chunks = [
@@ -95,8 +113,9 @@ def generate_scene_clips_with_continuity(
     work_tmp: Path,
     job_id: str,
     character_seed: int = 42,
+    prompt_style: str = "",
 ) -> List[str]:
-    """Generate per-scene Wan 2.1 clips with shared character_seed and camera-move prompts when cached & GPU is available."""
+    """Generate per-scene Wan 2.1 clips with shared character_seed and template style prompts when cached & GPU is available."""
     import os
     cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
     slug = "Wan-AI--Wan2.1-T2V-1.3B-Diffusers"
@@ -105,7 +124,6 @@ def generate_scene_clips_with_continuity(
     from src.web_studio.hf_gpu_service import run_gpu_video_generation
 
     clips: List[str] = []
-    # Generate key hero AI shots (first 3 scenes) so generation finishes fast & smoothly without stalling
     for idx, scene in enumerate(scenes[:3]):
         desc = str(
             scene.get("visual_direction")
@@ -115,8 +133,8 @@ def generate_scene_clips_with_continuity(
             or ""
         ).strip()
         cam_obj = scene.get("camera") or {}
-        cam = str((cam_obj.get("movement") if isinstance(cam_obj, dict) else "") or scene.get("camera_move") or "smooth cinematic camera pan, character continuity, studio lighting")
-        prompt = f"{desc}, camera {cam}, cinematic lighting, high detail".strip(", ")
+        cam = str((cam_obj.get("movement") if isinstance(cam_obj, dict) else "") or scene.get("camera_move") or "smooth cinematic camera pan, character continuity")
+        prompt = f"{desc}, {prompt_style}, camera {cam}, high detail".strip(", ")
         out_clip = str(work_tmp / f"{job_id}_scene_{idx}.mp4")
         res = run_gpu_video_generation(
             prompt=prompt,
@@ -138,26 +156,32 @@ def _build_multiscene_visual_track(
     job_id: str,
     target_w: int,
     target_h: int,
+    template_id: str = "cinematic_documentary",
 ) -> Path | None:
-    """Renders per-scene animated/B-roll segments with distinct framing/palettes and stitches them via concat."""
+    """Renders per-scene animated/B-roll segments driven by the chosen template recipe and stitches via concat."""
     if not scenes:
         return None
+    from src.video_studio.template_recipes import get_template_recipe
+
+    recipe = get_template_recipe(template_id)
+    fx = recipe.get("ffmpeg_fx", {})
+    c_bg = fx.get("bg", "0x0f172a")
+    c_card = fx.get("card", "0x1d4ed8")
+    c_accent = fx.get("accent", "0x38bdf8")
+    eq_expr = fx.get("eq", "contrast=1.06:saturation=1.08")
+    vig_expr = fx.get("vignette", "PI/6")
+    use_letterbox = bool(fx.get("letterbox"))
+    use_scanline = bool(fx.get("scanline"))
+    archetype = recipe.get("motion_archetype", "dolly_letterbox")
+
     ffmpeg_cmd, ffprobe_cmd = get_ffmpeg_paths()
-    palettes = [
-        ("0x0f172a", "0x1d4ed8"),
-        ("0x1e1b4b", "0x7c3aed"),
-        ("0x022c22", "0x059669"),
-        ("0x2e1065", "0xdb2777"),
-        ("0x172554", "0x0284c7"),
-        ("0x18181b", "0xd97706"),
-    ]
     dst_ratio = target_w / max(1, target_h)
     is_landscape = dst_ratio > 1.2
     fg_w = int(target_w * (0.72 if is_landscape else 0.94))
     fg_h = int(target_h * (0.90 if is_landscape else 0.72))
     y_offset = 0 if is_landscape else -50
 
-    wan_clips = generate_scene_clips_with_continuity(scenes, work_tmp, job_id)
+    wan_clips = generate_scene_clips_with_continuity(scenes, work_tmp, job_id, prompt_style=recipe.get("prompt_style", ""))
     scene_paths: List[Path] = []
     for idx, sc in enumerate(scenes):
         sc_dur = max(1.5, float(sc.get("duration_sec", sc.get("duration", 4.0)) or 4.0))
@@ -167,7 +191,20 @@ def _build_multiscene_visual_track(
         src_path = wan_clip or (broll["local_path"] if broll else None)
         is_image = (not wan_clip) and bool(broll and broll.get("category") == "broll_image")
 
-        progress_bar = f"drawbox=x=0:y=0:w={target_w}:h=8:color=0x38bdf8@0.85:t=fill"
+        extras: List[str] = [f"eq={eq_expr}"]
+        if vig_expr and vig_expr != "0":
+            extras.append(f"vignette={vig_expr}")
+        if use_letterbox:
+            bar_h = int(target_h * 0.085)
+            extras.append(f"drawbox=x=0:y=0:w={target_w}:h={bar_h}:color=black:t=fill")
+            extras.append(f"drawbox=x=0:y={target_h - bar_h}:w={target_w}:h={bar_h}:color=black:t=fill")
+        if use_scanline:
+            extras.append(f"drawgrid=width=0:height=8:thickness=1:color={c_accent}@0.12")
+        if archetype in ("swiss_snap", "isometric_tech", "iso_cube"):
+            extras.append(f"drawgrid=width={int(target_w/4)}:height={int(target_h/6)}:thickness=1:color={c_accent}@0.14")
+        extras.append(f"drawbox=x=0:y=0:w={target_w}:h=10:color={c_accent}@0.90:t=fill")
+        fx_chain = ",".join(extras)
+
         rendered_ok = False
         if src_path and Path(src_path).exists():
             src_ratio = dst_ratio
@@ -185,13 +222,13 @@ def _build_multiscene_visual_track(
 
             inp = ["-loop", "1", "-framerate", "30", "-i", str(src_path)] if is_image else ["-stream_loop", "-1", "-i", str(src_path)]
             if abs(src_ratio - dst_ratio) <= 0.25:
-                vf = f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},setsar=1,fps=30,vignette=PI/6,{progress_bar}[v]"
+                vf = f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},setsar=1,fps=30,{fx_chain}[v]"
             else:
                 vf = (
                     f"[0:v]split=2[bg][fg];"
                     f"[bg]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},boxblur=26:4,eq=brightness=-0.16[bgb];"
                     f"[fg]scale={fg_w}:{fg_h}:force_original_aspect_ratio=decrease[fgf];"
-                    f"[bgb][fgf]overlay=(W-w)/2:(H-h)/2{y_offset:+d},setsar=1,fps=30,vignette=PI/6,{progress_bar}[v]"
+                    f"[bgb][fgf]overlay=(W-w)/2:(H-h)/2{y_offset:+d},setsar=1,fps=30,{fx_chain}[v]"
                 )
             p = subprocess.run(
                 [ffmpeg_cmd, "-y", "-t", f"{sc_dur:.2f}", *inp, "-filter_complex", vf, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out_seg)],
@@ -200,20 +237,18 @@ def _build_multiscene_visual_track(
             rendered_ok = p.returncode == 0 and out_seg.exists()
 
         if not rendered_ok:
-            c0, c1 = palettes[idx % len(palettes)]
-            box_w = int(target_w * 0.86)
-            box_h = int(target_h * 0.56)
+            box_w = int(target_w * 0.84)
+            box_h = int(target_h * 0.54)
             box_x = int((target_w - box_w) / 2)
             box_y = int((target_h - box_h) / 2 - (0 if is_landscape else 60))
-            # Universal FFmpeg filter graph (compatible with FFmpeg 4/5/6/7/8) using split+overlay sliding bar
             vf_proc = (
-                f"[0:v]drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color={c1}@0.78:t=fill,"
-                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color=0x38bdf8@0.95:t=6[base];"
-                f"color=c=0xfacc15:s=180x14:r=30:d={sc_dur:.2f}[bar];"
+                f"[0:v]drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color={c_card}@0.82:t=fill,"
+                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color={c_accent}@0.95:t=6,{fx_chain}[base];"
+                f"color=c={c_accent}:s=180x14:r=30:d={sc_dur:.2f}[bar];"
                 f"[base][bar]overlay=x='mod(t*260,{target_w})':y={box_y+26}:shortest=1[v]"
             )
             p2 = subprocess.run(
-                [ffmpeg_cmd, "-y", "-f", "lavfi", "-i", f"color=c={c0}:s={target_w}x{target_h}:r=30:d={sc_dur:.2f}", "-filter_complex", vf_proc, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out_seg)],
+                [ffmpeg_cmd, "-y", "-f", "lavfi", "-i", f"color=c={c_bg}:s={target_w}x{target_h}:r=30:d={sc_dur:.2f}", "-filter_complex", vf_proc, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out_seg)],
                 capture_output=True, text=True, timeout=45,
             )
             if p2.returncode == 0 and out_seg.exists():
@@ -241,7 +276,7 @@ def produce_vertical_reel(
     story_plan: Dict[str, Any],
     job_id: str,
 ) -> Dict[str, Any]:
-    """Produces a 1080x1920 30fps H.264/AAC MP4 video for a validated StoryPlan."""
+    """Produces a template-styled 30fps H.264/AAC MP4 video for a validated StoryPlan."""
     assets = prepare_story_assets(store, story_plan)
     asset_ids = [a["asset_id"] for a in assets["sfx"].values()] + [b["asset_id"] for b in assets["broll"]]
     if not validate_assets_licensed(store, asset_ids):
@@ -257,12 +292,16 @@ def produce_vertical_reel(
     total_dur = max(4.0, float(story_plan.get("total_duration_sec") or scenes_dur or 30.0))
     target_w, target_h = resolve_aspect_dimensions(str(story_plan.get("aspect_ratio", "9:16")))
     max_words = int(story_plan.get("max_words_per_beat", 3))
+    template_id = str(story_plan.get("format_type") or "cinematic_documentary")
+    caption_style_id = str(story_plan.get("caption_style_id") or "kinetic_yellow_pop")
+
     ass_path = build_animated_ass_subtitles(
         scenes,
         work_tmp / f"{job_id}_captions.ass",
         play_res_x=target_w,
         play_res_y=target_h,
         max_words_per_beat=max_words,
+        caption_style_id=caption_style_id,
     )
     out_mp4 = OUTPUT_DIR / f"nexus_{job_id}.mp4"
 
@@ -278,8 +317,10 @@ def produce_vertical_reel(
     # Escape path for FFmpeg subtitles filter on Windows/Linux
     ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
 
-    # Build multi-scene animated visual track (distinct B-roll, Wan 2.1, or procedural motion cards per scene)
-    stitched_visual = _build_multiscene_visual_track(scenes, broll_list, work_tmp, job_id, target_w, target_h)
+    # Build multi-scene animated visual track driven by the chosen template recipe
+    stitched_visual = _build_multiscene_visual_track(
+        scenes, broll_list, work_tmp, job_id, target_w, target_h, template_id=template_id
+    )
     if stitched_visual and stitched_visual.exists():
         bg_input = ["-stream_loop", "-1", "-i", str(stitched_visual)]
         video_base = f"[0:v]fps=30,setsar=1"
@@ -292,12 +333,17 @@ def produce_vertical_reel(
         ]
         video_base = "[0:v]fps=30,setsar=1"
 
+    subs_enabled = story_plan.get("subtitles_enabled", True) is not False
+    music_enabled = story_plan.get("music_enabled", True) is not False
+    video_chain = f"{video_base},subtitles='{ass_escaped}'[vout];" if subs_enabled else f"{video_base}[vout];"
+    sfx_vol = "0.22" if music_enabled else "0.0"
+
     # Build fallback-safe video filter in case FFmpeg build lacks gradients source
     try:
         filter_complex = (
-            f"{video_base},subtitles='{ass_escaped}'[vout];"
+            f"{video_chain}"
             f"[1:a]atrim=0:{total_dur:.2f},volume=1.0[voice];"
-            f"[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume=0.22[sfx];"
+            f"[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume={sfx_vol}[sfx];"
             f"[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2[aout]"
         )
         cmd = [

@@ -23,16 +23,25 @@ export function VoicePickerDialog({
 }: VoicePickerDialogProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [langFilter, setLangFilter] = useState<string>("All");
   const [playingId, setPlayingId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const selected = voices.find((v) => v.voice_id === selectedVoiceId) ?? voices[0];
-  const filtered = voices.filter(
-    (v) =>
-      v.name.toLowerCase().includes(query.toLowerCase()) ||
-      v.language.toLowerCase().includes(query.toLowerCase()) ||
-      v.style.toLowerCase().includes(query.toLowerCase())
-  );
+  const filtered = voices.filter((v) => {
+    const q = query.trim().toLowerCase();
+    const matchQ =
+      !q ||
+      v.name.toLowerCase().includes(q) ||
+      v.language.toLowerCase().includes(q) ||
+      v.accent.toLowerCase().includes(q) ||
+      v.style.toLowerCase().includes(q);
+    if (!matchQ) return false;
+    if (langFilter === "All") return true;
+    if (langFilter === "English") return v.language.toLowerCase().includes("english");
+    if (langFilter === "Hinglish") return v.language.toLowerCase().includes("hinglish") || v.voice_id.startsWith("hi-");
+    return !v.language.toLowerCase().includes("english") && !v.language.toLowerCase().includes("hinglish");
+  });
 
   const togglePlay = async (v: VoiceOption) => {
     if (playingId === v.voice_id && audioRef.current) {
@@ -41,17 +50,22 @@ export function VoicePickerDialog({
       return;
     }
     if (audioRef.current) audioRef.current.pause();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    const sampleText =
+      v.language.toLowerCase().includes("hinglish")
+        ? "Namaste creator, dekho kaise yeh story natural aur fast lagti hai."
+        : `Hi, I am ${v.name}. Here is how your story will sound.`;
     try {
       setPlayingId(v.voice_id);
       const res = await fetch("/api/voice/synthesize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          text:
-            v.language === "Hinglish"
-              ? "Namaste creator, dekho kaise yeh story natural lagti hai."
-              : `Hi, I am ${v.name}. Here is how your story will sound.`,
+          text: sampleText,
           voice: v.voice_id,
+          voice_id: v.voice_id,
         }),
       });
       const data = (await res.json()) as { audio_url?: string };
@@ -61,7 +75,14 @@ export function VoicePickerDialog({
       el.onended = () => setPlayingId(null);
       await el.play();
     } catch {
-      setPlayingId(null);
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        const utter = new SpeechSynthesisUtterance(sampleText);
+        utter.onend = () => setPlayingId(null);
+        utter.onerror = () => setPlayingId(null);
+        window.speechSynthesis.speak(utter);
+      } else {
+        setPlayingId(null);
+      }
     }
   };
 
@@ -96,14 +117,30 @@ export function VoicePickerDialog({
           <DialogTitle>Narration Voice Library ({voices.length} Voices)</DialogTitle>
         </DialogHeader>
 
-        <div className="relative">
-          <Search className="size-4 text-muted-foreground absolute left-3 top-2.5" />
-          <Input
-            placeholder="Search by name, language, accent, or style..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="pl-9 bg-background border-border text-sm"
-          />
+        <div className="space-y-2.5">
+          <div className="relative">
+            <Search className="size-4 text-muted-foreground absolute left-3 top-2.5" />
+            <Input
+              placeholder="Search by name, language, accent, or style..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="pl-9 bg-background border-border text-sm"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {["All", "English", "Hinglish", "Global"].map((tab) => (
+              <Button
+                key={tab}
+                type="button"
+                size="sm"
+                variant={langFilter === tab ? "default" : "outline"}
+                className="h-7 px-2.5 text-[11px]"
+                onClick={() => setLangFilter(tab)}
+              >
+                {tab}
+              </Button>
+            ))}
+          </div>
         </div>
 
         <div className="max-h-[55vh] overflow-y-auto space-y-2 pr-1">

@@ -70,68 +70,128 @@ def generate_and_score_hooks(topic: str, niche_name: str) -> List[Dict[str, Any]
 
 
 def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_duration: int = 42) -> Dict[str, Any]:
-    """Builds a Pydantic-validated dynamic storyboard with natural spoken beats, rotating style/language, and camera paths."""
-    topic = opportunity["topic"]
+    """Builds a Pydantic-validated dynamic storyboard using the unified LLM + Character/Context + Template pipeline."""
+    cfg = store.get_config()
+    topic = str(cfg.get("custom_niche_prompt") or "").strip() or opportunity["topic"]
     niche = opportunity["niche_name"]
-    fmt = opportunity["selected_format"]
+    aspect_ratio = str(cfg.get("video_format") or "9:16")
+    dur_sec = int(cfg.get("target_duration_seconds") or target_duration or 45)
 
     hooks = generate_and_score_hooks(topic, niche)
     best_hook = hooks[0]
 
     with store._conn() as conn:
         prior_count = conn.execute("SELECT COUNT(*) FROM story_plans").fetchone()[0]
-    styles = ("3d_cartoon", "2d_motion", "cinematic_broll")
-    visual_style = styles[prior_count % len(styles)]
-    lang_choice = "hinglish" if (prior_count % 2 == 1) else "english"
 
-    beats = write_conversational_beats(topic, niche, best_hook["text"], depth="detailed", language=lang_choice)
-    cameras = analyze_camera_direction({"aspect_preference": "9:16"})
-    plan_id = f"story-{uuid.uuid4().hex[:8]}"
-    dyn = assemble_dynamic_scene_plan(
-        story_id=plan_id,
+    from src.animation_studio.script_tracker import is_repetitive, record_script
+    from src.video_studio.intent_and_config import recommend_styles_for_prompt
+    from src.video_studio.registries import VOICE_REGISTRY
+    from src.web_studio.llm_script_writer import generate_real_video_script
+
+    # Guard against repeating an already-published Autopilot topic if custom override isn't forced
+    if not str(cfg.get("custom_niche_prompt") or "").strip():
+        rep_topic, _ = is_repetitive(topic, [])
+        if rep_topic and isinstance(opportunity.get("alternatives"), list):
+            for alt in opportunity["alternatives"]:
+                alt_title = str(alt.get("topic") or alt.get("title") or "").strip()
+                if alt_title and not is_repetitive(alt_title, [])[0]:
+                    topic = alt_title
+                    break
+
+    configured_style = str(cfg.get("visual_style_id") or "auto")
+    if configured_style in ("", "auto"):
+        rec_styles = recommend_styles_for_prompt(topic)
+        template_id = rec_styles[prior_count % len(rec_styles)]
+    else:
+        template_id = configured_style
+
+    langs = cfg.get("languages") or ["English", "Hinglish"]
+    if isinstance(langs, list) and langs:
+        lang_choice = str(langs[prior_count % len(langs)])
+    else:
+        lang_choice = str(langs or "English")
+
+    configured_voice = str(cfg.get("voice_id") or "auto")
+    if configured_voice in ("", "auto"):
+        matched_v = next((v["voice_id"] for v in VOICE_REGISTRY if lang_choice.lower() in v["language"].lower()), "en-US-AndrewMultilingualNeural")
+        voice_id = matched_v
+    else:
+        voice_id = configured_voice
+
+    caption_style_id = str(cfg.get("caption_style_id") or "kinetic_yellow_pop")
+    char_guidance = str(cfg.get("character_guidance") or "")
+
+    generated = generate_real_video_script(
         topic=topic,
-        niche_name=niche,
-        beats=beats,
-        camera_cycle=cameras,
-        aspect_ratio="9:16",
-        profile_type="shorts",
+        aspect_ratio=aspect_ratio,
+        style_id=template_id,
+        language=lang_choice,
+        duration_sec=dur_sec,
+        tone="engaging",
+        variation_seed=prior_count,
+        character_guidance=char_guidance,
     )
 
-    # Ensure shorts duration comfortably lands above 25s minimum without artificial stretching of short dialogues
-    raw_total = dyn.total_duration_seconds
-    scale = max(1.0, min(1.4, 27.0 / max(1.0, raw_total))) if raw_total < 26.0 else 1.0
+    raw_scenes = generated.get("scenes") or []
+    cameras = analyze_camera_direction({"aspect_preference": aspect_ratio})
+    plan_id = f"story-{uuid.uuid4().hex[:8]}"
 
     scenes: List[StoryScene] = []
     cursor = 0.0
-    for idx, sc in enumerate(dyn.scenes):
-        seg_dur = round(sc.duration * scale, 2)
-        sfx = sc.sound[0] if sc.sound else "whoosh"
-        cam_move = sc.camera.movement
+    for idx, sc in enumerate(raw_scenes):
+        if not isinstance(sc, dict):
+            continue
+        narration = str(sc.get("narration") or sc.get("caption") or "").strip()
+        if not narration:
+            continue
+        seg_dur = round(max(3.0, float(sc.get("duration_sec") or 6.0)), 2)
+        cam_spec = cameras[idx % len(cameras)] if cameras else None
+        cam_move = cam_spec.movement if cam_spec else "dolly_in"
         zoom = "ken_burns" if cam_move in ("orbit", "parallax") else ("punch_out" if cam_move == "pull_back" else "punch_in")
+        sfx = str(sc.get("sfx_cue") or "whoosh")
         scenes.append(
             StoryScene(
-                scene_index=idx + 1,
+                scene_index=len(scenes) + 1,
                 start_sec=round(cursor, 2),
                 duration_sec=seg_dur,
-                purpose=sc.purpose,
-                narration=sc.narration,
-                visual_direction=sc.visual,
-                caption_text=sc.caption_text or sc.narration,
+                purpose=str(sc.get("purpose") or ("hook" if idx == 0 else "beat")),
+                narration=narration,
+                visual_direction=str(sc.get("visual_direction") or sc.get("visual") or narration),
+                caption_text=narration,
                 sfx_cue=sfx,
                 sfx_volume=0.55 if sfx == "cinematic_hit" else 0.4,
                 zoom_mode=zoom,
-                camera=sc.camera.model_dump(),
-                delivery=sc.delivery.model_dump(),
+                camera=cam_spec.model_dump() if cam_spec else {"movement": cam_move, "easing": "ease_in_out"},
+                delivery={"emotion": "curious" if idx == 0 else "conversational", "pace": "brisk", "energy": "high"},
             )
         )
         cursor += seg_dur
+
+    # Guarantee at least 4 scenes for StoryPlanSchema compatibility
+    while len(scenes) < 4:
+        base = scenes[-1] if scenes else StoryScene(
+            scene_index=1, start_sec=0.0, duration_sec=6.0, purpose="hook",
+            narration=best_hook["text"], visual_direction=topic, caption_text=best_hook["text"],
+        )
+        scenes.append(
+            StoryScene(
+                scene_index=len(scenes) + 1,
+                start_sec=round(cursor, 2),
+                duration_sec=5.0,
+                purpose="escalation",
+                narration=base.narration,
+                visual_direction=base.visual_direction,
+                caption_text=base.caption_text,
+            )
+        )
+        cursor += 5.0
 
     plan = StoryPlanSchema(
         opportunity_id=opportunity["id"],
         niche_name=niche,
         topic=topic,
-        format_type=fmt,
-        winning_hook=best_hook["text"],
+        format_type=template_id,
+        winning_hook=str(generated.get("hook") or best_hook["text"]),
         hook_score=best_hook["score"],
         total_duration_sec=round(cursor, 2),
         scenes=scenes,
@@ -139,8 +199,16 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
 
     payload = {
         "id": plan_id,
-        "visual_style": visual_style,
+        "visual_style": template_id,
+        "format_type": template_id,
+        "aspect_ratio": aspect_ratio,
         "language": lang_choice,
+        "voice_id": voice_id,
+        "caption_style_id": caption_style_id,
+        "character_profile": generated.get("character_profile", ""),
+        "environment_context": generated.get("environment_context", ""),
+        "generation_backend": generated.get("generation_backend", "live_research_synthesis"),
+        "research_sources": generated.get("research_sources", []),
         **plan.model_dump(),
     }
     with store._conn() as conn:

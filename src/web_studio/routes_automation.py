@@ -43,7 +43,7 @@ def _run_cycle_bg(
             if continuous and not cfg.get("enabled", False):
                 break
             try:
-                res = run_autopilot_cycle(store, offline_research=offline_research, skip_publish=skip_publish)
+                res = run_autopilot_cycle(store, offline_research=offline_research, skip_publish=skip_publish, force_run=(not continuous))
                 if res.get("status") in ("paused", "blocked_storage"):
                     break
             except Exception as exc:
@@ -82,6 +82,14 @@ class ConfigPatchRequest(BaseModel):
     auto_publish: Optional[bool] = None
     daily_publish_limit: Optional[int] = None
     target_duration_seconds: Optional[int] = None
+    video_format: Optional[str] = None
+    languages: Optional[List[str]] = None
+    visual_style_id: Optional[str] = None
+    voice_id: Optional[str] = None
+    caption_style_id: Optional[str] = None
+    custom_niche_prompt: Optional[str] = None
+    character_guidance: Optional[str] = None
+    research_interval_hours: Optional[int] = None
     platforms: Optional[Dict[str, bool]] = None
 
 
@@ -192,6 +200,15 @@ async def post_cron_tick(background_tasks: BackgroundTasks):
         background_tasks.add_task(_run_cycle_bg, False, False)
         return api_success({"status": "triggered", "ran": True})
     return api_success({"status": "already_running", "ran": False})
+
+
+@automation_router.post("/run-once")
+async def post_run_once_cycle(background_tasks: BackgroundTasks):
+    """Triggers a single end-to-end Research -> Character Script -> Render -> QA -> Publish cycle using current config."""
+    if _cycle_running:
+        return api_success({"status": "already_running", "triggered": False})
+    background_tasks.add_task(_run_cycle_bg, False, False, False)
+    return api_success({"status": "triggered", "triggered": True})
 
 
 @automation_router.get("/research/latest")
