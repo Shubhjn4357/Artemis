@@ -31,12 +31,71 @@ def _config_to_duration_depth(cfg: VideoProductionConfig) -> tuple[str, float]:
     return "detailed", 0.7
 
 
-def build_preview_storyboard(project: VideoProjectModel) -> Dict[str, Any]:
-    """Builds a structured script + storyboard preview without running expensive generation yet."""
+def _build_detailed_visual_prompt(
+    topic: str,
+    style_id: str,
+    purpose: str,
+    camera_move: str,
+    narration: str,
+    scene_idx: int,
+) -> str:
+    """Builds a rich character, facial-expression, limb, lighting, and camera-direction prompt for Wan 2.1 / 3D."""
+    stances = [
+        "standing center-frame with expressive open hand gestures, eyes wide with curiosity, eyebrows raised, lips synced to dialogue",
+        "leaning forward slightly, one hand pointing toward a glowing floating diagram, focused gaze, subtle head nod",
+        "walking briskly across the scene, legs in natural stride, arms gesturing mid-thought, warm rim light on face",
+        "reacting with a knowing half-smile, shoulders relaxed, close-up framing on eyes, nose, and expressive lip movement",
+    ]
+    lighting_map = {
+        "realistic_3d_animation": "volumetric 3D studio lighting, soft rim light, deep slate & cyan color scheme",
+        "stylized_3d_cartoon": "vibrant Pixar-style 3-point lighting, saturated violet & amber accents, expressive silhouette",
+        "cinematic_documentary": "moody 35mm documentary lighting, high-contrast key light, cool teal shadows",
+        "2d_explainer": "clean vector stage lighting, crisp emerald & white contrast, sharp foreground focus",
+    }
+    stance = stances[scene_idx % len(stances)]
+    light = lighting_map.get(style_id, "cinematic studio lighting, balanced contrast")
+    return (
+        f"Scene {scene_idx} ({purpose}) for '{topic[:60]}': main character {stance}; "
+        f"environment: detailed {style_id.replace('_', ' ')} world illustrating '{narration[:70]}'; "
+        f"lighting & palette: {light}; camera: {camera_move} with smooth easing."
+    )
+
+
+def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0) -> Dict[str, Any]:
+    """Builds a topic-specific, research-grounded script + detailed storyboard using Qwen 2.5 1.5B when cached."""
     cfg = project.config
     depth, target_mins = _config_to_duration_depth(cfg)
     lang = "hinglish" if "hinglish" in cfg.voice.language.lower() or "hindi" in cfg.voice.language.lower() else "english"
-    hook = project.prompt.strip().rstrip(".") + "?"
+
+    # 1. Ground in live web research when available
+    research_notes: List[str] = []
+    try:
+        from src.autopilot.research_connectors import fetch_google_news_and_trends
+        hits = fetch_google_news_and_trends(project.prompt[:60], limit=2)
+        research_notes = [h["title"] for h in hits if h.get("title")]
+    except Exception:
+        research_notes = []
+
+    # 2. Try Qwen 2.5 1.5B Instruct on HF /data server for bespoke script & scene breakdown
+    qwen_scenes: List[Dict[str, Any]] = []
+    qwen_hook = ""
+    if Path("/data").is_dir():
+        try:
+            from src.web_studio.hf_gpu_service import run_gpu_edit_plan
+            prompt_ctx = (
+                f"Create a {cfg.aspect_ratio} {cfg.visual_style.template_id} video script in {lang} about: {project.prompt}. "
+                f"Research context: {'; '.join(research_notes) or 'original storytelling'}. "
+                f"Variation #{variation_seed}. Include humor/drama where fitting."
+            )
+            res = run_gpu_edit_plan(prompt_ctx)
+            plan_obj = res.get("plan")
+            if isinstance(plan_obj, dict) and isinstance(plan_obj.get("scenes"), list) and plan_obj["scenes"]:
+                qwen_hook = str(plan_obj.get("hook") or "")
+                qwen_scenes = plan_obj["scenes"]
+        except Exception:
+            qwen_scenes = []
+
+    hook = qwen_hook or (project.prompt.strip().rstrip(".") + "?")
     if len(hook) > 85:
         hook = f"What happens when {project.prompt[:65].strip()}?"
 
@@ -61,20 +120,31 @@ def build_preview_storyboard(project: VideoProjectModel) -> Dict[str, Any]:
 
     scenes: List[Dict[str, Any]] = []
     for idx, sc in enumerate(dyn.scenes, start=1):
+        q_sc = qwen_scenes[idx - 1] if idx - 1 < len(qwen_scenes) and isinstance(qwen_scenes[idx - 1], dict) else {}
+        narration = str(q_sc.get("caption") or sc.narration).strip()
+        cam_move = sc.camera.movement
+        detailed_visual = str(q_sc.get("visual") or "").strip() or _build_detailed_visual_prompt(
+            project.prompt,
+            cfg.visual_style.template_id,
+            sc.purpose,
+            cam_move,
+            narration,
+            idx + variation_seed,
+        )
         scenes.append(
             {
                 "scene_index": idx,
                 "start_sec": sc.start_sec,
-                "duration_sec": sc.duration,
+                "duration_sec": float(q_sc.get("duration_sec") or sc.duration),
                 "purpose": sc.purpose,
-                "narration": sc.narration,
-                "visual_direction": sc.visual,
-                "caption_text": sc.caption_text or sc.narration,
+                "narration": narration,
+                "visual_direction": detailed_visual,
+                "caption_text": narration,
                 "animation": sc.animation,
                 "camera": sc.camera.model_dump(),
                 "delivery": sc.delivery.model_dump(),
                 "sfx_cue": sc.sound[0] if sc.sound else "whoosh",
-                "zoom_mode": "ken_burns" if sc.camera.movement in ("orbit", "parallax") else "punch_in",
+                "zoom_mode": "ken_burns" if cam_move in ("orbit", "parallax") else "punch_in",
             }
         )
 
@@ -89,7 +159,8 @@ def build_preview_storyboard(project: VideoProjectModel) -> Dict[str, Any]:
         "language": lang,
         "voice_id": cfg.voice.voice_id,
         "winning_hook": hook,
-        "total_duration_sec": dyn.total_duration_seconds,
+        "research_sources": research_notes,
+        "total_duration_sec": round(sum(s["duration_sec"] for s in scenes), 2),
         "scenes": scenes,
     }
 

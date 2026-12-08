@@ -171,7 +171,8 @@ async def regenerate_project_preview(project_id: str, x_user_id: Optional[str] =
     proj = store.get_project(project_id, user_id=_actor_id(x_user_id))
     if not proj:
         raise HTTPException(status_code=404, detail="Video project not found")
-    preview = build_preview_storyboard(proj)
+    import random
+    preview = build_preview_storyboard(proj, variation_seed=random.randint(1, 999))
     updated = store.update_project(project_id, status="preview_ready", preview_plan=preview) or proj
     return {"ok": True, "project": updated.model_dump()}
 

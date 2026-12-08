@@ -477,8 +477,16 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
               generating={busy || isGenerating}
               onSavePlan={(p) => void handleSavePlan(p)}
               onRegeneratePreview={async () => {
-                await fetch(`/api/video-projects/${activeProject.id}/preview`, { method: "POST" });
-                await loadProject(activeProject.id);
+                setBusy(true);
+                try {
+                  const res = await fetch(`/api/video-projects/${activeProject.id}/preview`, { method: "POST" });
+                  if (res.ok) {
+                    const data = (await res.json()) as { project?: VideoProjectItem };
+                    if (data.project) setActiveProject(data.project);
+                  }
+                } finally {
+                  setBusy(false);
+                }
               }}
               onApproveGenerate={() => void handleApproveGenerate()}
             />
@@ -553,7 +561,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
       </div>
 
       {/* Right Desktop Contextual Settings Drawer */}
-      <aside className="hidden xl:flex w-80 shrink-0 flex-col border-l border-border bg-card/40 p-4 overflow-y-auto">
+      <aside className="hidden xl:flex w-80 shrink-0 flex-col border-l border-border bg-card/40 p-5 overflow-y-auto">
         <div className="flex items-center justify-between pb-3 mb-3 border-b border-border">
           <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
             Production Configuration
