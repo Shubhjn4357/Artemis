@@ -74,6 +74,8 @@ async def lifespan(app: FastAPI):
     task_queue.set_broadcaster(broadcaster)
     auto_cancel_stale_projects()
     task_queue.auto_cancel_stale_jobs()
+    from src.web_studio.routes_automation import resume_autopilot_if_enabled
+    resume_autopilot_if_enabled()
     yield
 
 logger = logging.getLogger("artemis.server")

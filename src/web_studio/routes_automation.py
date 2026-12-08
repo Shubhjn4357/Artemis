@@ -38,6 +38,22 @@ def _run_cycle_bg(offline_research: bool = False, skip_publish: bool = False) ->
             _cycle_running = False
 
 
+def resume_autopilot_if_enabled() -> bool:
+    """Automatically resume autopilot cycle on server startup/redeploy if automation is enabled."""
+    store = get_autopilot_store()
+    cfg = store.get_config()
+    if not cfg.get("enabled"):
+        return False
+    store.log_event("SYSTEM", "Autopilot enabled on startup; resuming cycle automatically.")
+    t = threading.Thread(
+        target=_run_cycle_bg,
+        kwargs={"offline_research": False, "skip_publish": False},
+        daemon=True,
+    )
+    t.start()
+    return True
+
+
 class ConfigPatchRequest(BaseModel):
     research_enabled: Optional[bool] = None
     content_generation_enabled: Optional[bool] = None
