@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { syncFrontendTokensToBackend } from "@/lib/automation-sync";
 import { resolveBackendUrl } from "@/lib/backend-url";
 
 const ALLOWED_ACTIONS = new Set([
@@ -29,6 +30,9 @@ async function proxyAutomation(
   }
 
   const backendUrl = await resolveBackendUrl(req);
+  if (subPath === "enable" || subPath === "status") {
+    await syncFrontendTokensToBackend(backendUrl);
+  }
   const target = `${backendUrl}/api/automation/${subPath}${req.nextUrl.search}`;
 
   try {

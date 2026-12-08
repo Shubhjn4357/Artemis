@@ -50,12 +50,23 @@ def _cached_set(key: str, data: Any) -> None:
     _write_cache(cache)
 
 
+def _get_synced_youtube_bearer() -> str:
+    try:
+        from src.social_hub.oauth_registry import CONNECTIONS_FILE, _read_json
+        conns = _read_json(CONNECTIONS_FILE, {})
+        return str((conns.get("youtube") or {}).get("access_token") or "").strip()
+    except Exception:
+        return ""
+
+
 def fetch_youtube_research(query: str, include_live: bool = True, max_results: int = 5) -> List[Dict[str, Any]]:
-    """Queries YouTube Data API search.list + live-event + videos.list stats when API key is configured."""
-    api_key = os.getenv("YOUTUBE_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if not api_key:
+    """Queries YouTube Data API search.list + live-event + videos.list using API key OR synced frontend OAuth token."""
+    api_key = os.getenv("YOUTUBE_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
+    bearer = "" if api_key else _get_synced_youtube_bearer()
+    if not api_key and not bearer:
         return []
 
+    yt_headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
     cache_key = f"yt:{query}:{include_live}:{max_results}"
     cached = _cached_get(cache_key)
     if cached is not None:
@@ -69,9 +80,9 @@ def fetch_youtube_research(query: str, include_live: bool = True, max_results: i
             "type": "video",
             "order": "viewCount",
             "maxResults": max_results,
-            "key": api_key,
+            **({"key": api_key} if api_key else {}),
         }
-        r = requests.get("https://www.googleapis.com/youtube/v3/search", params=params, timeout=10)
+        r = requests.get("https://www.googleapis.com/youtube/v3/search", params=params, headers=yt_headers, timeout=10)
         if r.ok:
             raw = r.json().get("items", [])
             vid_ids = [it["id"]["videoId"] for it in raw if it.get("id", {}).get("videoId")]
@@ -79,7 +90,12 @@ def fetch_youtube_research(query: str, include_live: bool = True, max_results: i
             if vid_ids:
                 sr = requests.get(
                     "https://www.googleapis.com/youtube/v3/videos",
-                    params={"part": "statistics,contentDetails", "id": ",".join(vid_ids), "key": api_key},
+                    params={
+                        "part": "statistics,contentDetails",
+                        "id": ",".join(vid_ids),
+                        **({"key": api_key} if api_key else {}),
+                    },
+                    headers=yt_headers,
                     timeout=10,
                 )
                 if sr.ok:

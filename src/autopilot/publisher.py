@@ -15,16 +15,39 @@ from src.youtube_auth import TOKEN_FILE as YT_TOKEN_FILE, get_authenticated_serv
 from src.youtube_quota_manager import can_upload_today, record_successful_upload
 
 
+def _get_synced_youtube_service():
+    from src.social_hub.oauth_registry import CONNECTIONS_FILE, _read_json
+    conns = _read_json(CONNECTIONS_FILE, {})
+    yt_conn = conns.get("youtube") or {}
+    token = str(yt_conn.get("access_token") or "").strip()
+    if not token:
+        return None
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+
+    creds = Credentials(
+        token=token,
+        refresh_token=yt_conn.get("refresh_token") or None,
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=os.getenv("GOOGLE_CLIENT_ID") or None,
+        client_secret=os.getenv("GOOGLE_CLIENT_SECRET") or None,
+    )
+    return build("youtube", "v3", credentials=creds)
+
+
 def _publish_youtube_real(file_path: str, yt_meta: Dict[str, Any]) -> Dict[str, Any]:
-    if not YT_TOKEN_FILE.exists():
+    yt = None
+    if YT_TOKEN_FILE.exists():
+        yt = get_authenticated_service()
+    else:
+        yt = _get_synced_youtube_service()
+    if yt is None:
         return {"status": "skipped_not_connected", "error": "YouTube OAuth token not connected yet."}
     allowed, reason, _ = can_upload_today()
     if not allowed:
         return {"status": "deferred_quota", "error": reason}
 
     from googleapiclient.http import MediaFileUpload
-
-    yt = get_authenticated_service()
     body = {
         "snippet": {
             "title": yt_meta.get("title", "Artemis Short")[:100],

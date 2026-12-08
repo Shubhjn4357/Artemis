@@ -98,3 +98,20 @@ def test_automation_api_routes():
 
     assert client.post("/api/automation/disable").status_code == 200
     assert client.post("/api/automation/models/benchmark").status_code == 200
+
+    sync_res = client.post(
+        "/api/automation/sync-tokens",
+        json={
+            "connections": [
+                {
+                    "platform": "youtube",
+                    "username": "testchannel",
+                    "account_id": "UC123",
+                    "access_token": "ya29.test_token",
+                    "refresh_token": "1//test_refresh",
+                }
+            ]
+        },
+    )
+    assert sync_res.status_code == 200
+    assert "youtube" in sync_res.json()["synced"]

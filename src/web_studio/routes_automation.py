@@ -5,8 +5,9 @@ FastAPI Router for NEXUS Viral Autopilot (/api/automation/*).
 from __future__ import annotations
 
 import json
+import os
 import threading
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel
@@ -15,6 +16,7 @@ from src.autopilot.coordinator import disable_autopilot, enable_autopilot, run_a
 from src.autopilot.learning import get_performance_summary, record_performance_snapshot
 from src.autopilot.models_orchestrator import benchmark_installed_models, get_models_health
 from src.autopilot.store import get_autopilot_store, verify_storage_capacity
+from src.social_hub.oauth_registry import CONNECTIONS_FILE, _read_json, _write_json
 from src.web_studio.api_responses import api_success
 
 automation_router = APIRouter(prefix="/api/automation", tags=["automation"])
@@ -54,6 +56,23 @@ class PerformancePostRequest(BaseModel):
     retention_pct: float = 50.0
     shares: int = 0
     saves: int = 0
+
+
+class SyncConnectionItem(BaseModel):
+    platform: str
+    username: str = ""
+    account_id: str = ""
+    access_token: str = ""
+    refresh_token: str = ""
+    api_base: str = ""
+
+
+class SyncTokensRequest(BaseModel):
+    connections: List[SyncConnectionItem] = []
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    youtube_api_key: str = ""
+    pixabay_api_key: str = ""
 
 
 def _derive_ui_status(enabled: bool, latest_job: Optional[Dict[str, Any]]) -> str:
@@ -236,6 +255,39 @@ async def run_automation_model_benchmark(run_live_load: bool = False):
 async def get_automation_performance():
     store = get_autopilot_store()
     return api_success(get_performance_summary(store))
+
+
+@automation_router.post("/sync-tokens")
+async def post_sync_frontend_tokens(req: SyncTokensRequest):
+    """Receives frontend-authenticated OAuth tokens and optional API keys so HF backend needs zero duplicate secrets."""
+    if req.google_client_id.strip():
+        os.environ["GOOGLE_CLIENT_ID"] = req.google_client_id.strip()
+    if req.google_client_secret.strip():
+        os.environ["GOOGLE_CLIENT_SECRET"] = req.google_client_secret.strip()
+    if req.youtube_api_key.strip():
+        os.environ["YOUTUBE_API_KEY"] = req.youtube_api_key.strip()
+    if req.pixabay_api_key.strip():
+        os.environ["PIXABAY_API_KEY"] = req.pixabay_api_key.strip()
+
+    conns = _read_json(CONNECTIONS_FILE, {})
+    synced_platforms: List[str] = []
+    for item in req.connections:
+        if not item.access_token:
+            continue
+        conns[item.platform] = {
+            "id": item.account_id or item.platform,
+            "username": item.username or item.platform,
+            "access_token": item.access_token,
+            "refresh_token": item.refresh_token or conns.get(item.platform, {}).get("refresh_token", ""),
+            "api_base": item.api_base or conns.get(item.platform, {}).get("api_base", ""),
+        }
+        synced_platforms.append(item.platform)
+    _write_json(CONNECTIONS_FILE, conns)
+
+    store = get_autopilot_store()
+    if synced_platforms:
+        store.log_event("AUTH_SYNC", f"Synced frontend OAuth tokens for: {', '.join(synced_platforms)}")
+    return api_success({"synced": synced_platforms})
 
 
 @automation_router.post("/performance")
