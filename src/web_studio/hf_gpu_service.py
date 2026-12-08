@@ -201,6 +201,9 @@ def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
 
 
 
+_WAN_PIPE_CACHE: Dict[str, Any] = {}
+
+
 def run_gpu_video_generation(
     prompt: str,
     model_id: str = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
@@ -237,14 +240,24 @@ def run_gpu_video_generation(
         from diffusers.utils import export_to_video  # type: ignore
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        dtype = torch.float16 if device == "cuda" else torch.float32
+        dtype = torch.bfloat16 if device == "cuda" else torch.float32
         local_only = not Path("/data").is_dir()
         load_src = str(direct_dir) if direct_dir.exists() else model_id
-        pipe = WanPipeline.from_pretrained(load_src, cache_dir=str(cache_dir), torch_dtype=dtype, local_files_only=local_only)
-        pipe = pipe.to(device)
+        cache_key = f"{load_src}:{device}"
+        pipe = _WAN_PIPE_CACHE.get(cache_key)
+        if pipe is None:
+            pipe = WanPipeline.from_pretrained(load_src, cache_dir=str(cache_dir), torch_dtype=dtype, local_files_only=local_only)
+            pipe = pipe.to(device)
+            _WAN_PIPE_CACHE[cache_key] = pipe
         generator = torch.Generator(device=device).manual_seed(character_seed)
-        num_frames = max(16, int(duration_seconds * 16))
-        result = pipe(prompt=prompt, num_frames=num_frames, generator=generator)
+        num_frames = min(33, max(17, int(duration_seconds * 8)))
+        result = pipe(
+            prompt=prompt,
+            num_frames=num_frames,
+            num_inference_steps=16,
+            guidance_scale=5.0,
+            generator=generator,
+        )
         frames = result.frames[0]
         raw_mp4 = rendered_path or str(cache_dir / "wan_output.mp4")
         export_to_video(frames, raw_mp4, fps=16)

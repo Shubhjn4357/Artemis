@@ -105,10 +105,18 @@ def generate_scene_clips_with_continuity(
     from src.web_studio.hf_gpu_service import run_gpu_video_generation
 
     clips: List[str] = []
-    for idx, scene in enumerate(scenes):
-        desc = str(scene.get("visual_prompt") or scene.get("text") or scene.get("caption") or "").strip()
-        cam = str(scene.get("camera_move") or "smooth cinematic camera pan, character continuity, studio lighting")
-        prompt = f"{desc}. {cam}".strip(". ")
+    # Generate key hero AI shots (first 3 scenes) so generation finishes fast & smoothly without stalling
+    for idx, scene in enumerate(scenes[:3]):
+        desc = str(
+            scene.get("visual_direction")
+            or scene.get("visual_prompt")
+            or scene.get("visual")
+            or scene.get("caption_text")
+            or ""
+        ).strip()
+        cam_obj = scene.get("camera") or {}
+        cam = str((cam_obj.get("movement") if isinstance(cam_obj, dict) else "") or scene.get("camera_move") or "smooth cinematic camera pan, character continuity, studio lighting")
+        prompt = f"{desc}, camera {cam}, cinematic lighting, high detail".strip(", ")
         out_clip = str(work_tmp / f"{job_id}_scene_{idx}.mp4")
         res = run_gpu_video_generation(
             prompt=prompt,
