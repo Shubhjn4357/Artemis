@@ -27,14 +27,19 @@ export async function GET(req: NextRequest) {
       output_format: p.aspectRatio || "9:16",
     }));
 
-    // Merge projects from FastAPI backend
+    // Merge projects, Chat Studio projects, and active Autopilot jobs from FastAPI backend
     try {
       const backendBase = await resolveBackendUrl(req);
-    const pyRes = await fetch(`${backendBase}/api/projects`);
-      if (pyRes.ok) {
+      const seenIds = new Set(tasks.map((t) => t.id));
+      const [pyRes, studioRes, autoRes] = await Promise.all([
+        fetch(`${backendBase}/api/projects`, { cache: "no-store" }).catch(() => null),
+        fetch(`${backendBase}/api/video-projects`, { cache: "no-store" }).catch(() => null),
+        fetch(`${backendBase}/api/automation/videos`, { cache: "no-store" }).catch(() => null),
+      ]);
+
+      if (pyRes && pyRes.ok) {
         const pyData = await pyRes.json();
         const pyProjects = Array.isArray(pyData) ? pyData : (pyData.projects || []);
-        const seenIds = new Set(tasks.map((t) => t.id));
         for (const p of pyProjects) {
           if (!seenIds.has(p.id)) {
             tasks.push({
@@ -56,6 +61,60 @@ export async function GET(req: NextRequest) {
               output_format: p.aspect_ratio || "9:16",
             });
             seenIds.add(p.id);
+          }
+        }
+      }
+
+      if (studioRes && studioRes.ok) {
+        const sData = await studioRes.json();
+        for (const sp of sData.projects || []) {
+          if (!seenIds.has(sp.id)) {
+            tasks.push({
+              id: sp.id,
+              user_id: sp.user_id || "local_creator",
+              source_id: sp.id,
+              source_title: sp.title || sp.prompt || "Chat Studio Video",
+              source_type: "chat_studio",
+              source_url: "",
+              status: sp.status === "completed" ? "ready" : sp.status === "generating" ? "processing" : sp.status,
+              clips_count: sp.active_version_id ? 1 : 0,
+              progress: sp.status === "generating" ? 55 : sp.status === "completed" ? 100 : 15,
+              progress_message: sp.status === "generating" ? "Rendering scenes & voiceover..." : null,
+              top_virality_score: 95,
+              cover_clip_id: null,
+              created_at: sp.created_at,
+              updated_at: sp.updated_at || sp.created_at,
+              workflow: "clips",
+              output_format: sp.config?.aspect_ratio || "16:9",
+            });
+            seenIds.add(sp.id);
+          }
+        }
+      }
+
+      if (autoRes && autoRes.ok) {
+        const aData = await autoRes.json();
+        for (const job of aData.jobs || []) {
+          if (!seenIds.has(job.id)) {
+            tasks.push({
+              id: job.id,
+              user_id: "autopilot",
+              source_id: job.id,
+              source_title: job.checkpoint?.winner_niche ? `Autopilot: ${job.checkpoint.winner_niche}` : `Autopilot Job (${job.stage})`,
+              source_type: "autopilot",
+              source_url: "",
+              status: job.status === "completed" ? "ready" : job.status === "running" ? "processing" : job.status,
+              clips_count: job.output_ref ? 1 : 0,
+              progress: job.status === "running" ? 60 : job.status === "completed" ? 100 : 0,
+              progress_message: job.status === "running" ? `Stage: ${job.stage}` : job.error_detail || null,
+              top_virality_score: 95,
+              cover_clip_id: null,
+              created_at: job.started_at || job.updated_at,
+              updated_at: job.updated_at,
+              workflow: "clips",
+              output_format: "16:9",
+            });
+            seenIds.add(job.id);
           }
         }
       }

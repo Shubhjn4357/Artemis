@@ -1,0 +1,111 @@
+"""
+Extended YouTube-Researched Animation & Motion Template Recipes (Kurzgesagt, Vox, OverSimplified, Chalkboard, Manga, Claymation, Synthwave, Watercolor, Anime).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List
+
+
+def make_extra_recipes(recipe_fn) -> List[Dict[str, Any]]:
+    return [
+        recipe_fn(
+            "kurzgesagt_cosmic", "Kurzgesagt Cosmic Vector", "2D & Metaphor", "orbital_3d",
+            "Vibrant flat vector illustrations, glowing celestial orbs, smooth eased arcs, and calming scientific humanism storytelling.",
+            "smooth_orbital_pan", "Mathematically eased vector reveals & floating planet metaphors",
+            ["#0B1026", "#1E3A8A", "#F97316", "#38BDF8"], "Warm teal & sky-blue humanist highlights",
+            ["Astronomy", "Biology", "Philosophy", "Existential"], ["16:9", "9:16"],
+            "linear-gradient(135deg, #0b1026 0%, #1e3a8a 52%, #f97316 100%)",
+            {"bg": "0x0b1026", "card": "0x1e3a8a", "accent": "0xf97316", "vignette": "PI/7", "letterbox": False, "scanline": False, "eq": "contrast=1.12:saturation=1.28", "canvas_mode": "paper_billions"},
+            "Kurzgesagt flat vector cosmos illustration: rich space indigo backdrop, glowing orange/cyan circular planets & cute stylized bird characters, crisp geometric minimalism",
+            "IN A NUTSHELL",
+        ),
+        recipe_fn(
+            "vox_motion_essay", "Vox Motion Journalism", "Kinetic & Editorial", "bar_riser",
+            "Minimalist off-white paper canvas, bold yellow highlighter tape, zooming maps, and crisp animated charts & timelines.",
+            "pan + chart_focus", "Smooth timeline scrubs, yellow highlighter wipes & map zooms",
+            ["#FAF8F2", "#18181B", "#FACC15", "#0284C7"], "Highlighter tape accent subs",
+            ["News", "Policy", "Architecture", "Design"], ["16:9", "9:16", "1:1"],
+            "linear-gradient(135deg, #faf8f2 0%, #e2e8f0 60%, #facc15 100%)",
+            {"bg": "0x18181b", "card": "0x27272a", "accent": "0xfacc15", "vignette": "0", "letterbox": False, "scanline": False, "eq": "contrast=1.08:saturation=1.05", "canvas_mode": "paper_billions"},
+            "Vox explainer journalism aesthetic: warm paper grid backdrop, yellow marker highlight bars, bold editorial sans-serif labels, clean comparative bar charts",
+            "THE DATA EXPLAINS IT",
+        ),
+        recipe_fn(
+            "oversimplified_satire", "OverSimplified Satire Map", "Shorts & Comic", "paper_billions",
+            "Satirical simplified 2D characters on pastel parchment maps, dramatic red invasion arrows, and hilarious historical punchlines.",
+            "whip_pan + map_zoom", "Fast comedic cuts, bouncing bean characters & speech bubbles",
+            ["#F3E8D2", "#334155", "#EF4444", "#2563EB"], "Comedic bold pop speech subtitles",
+            ["History", "Satire", "Comedy", "Conflicts"], ["16:9", "9:16"],
+            "linear-gradient(135deg, #f3e8d2 0%, #334155 55%, #ef4444 100%)",
+            {"bg": "0x1e293b", "card": "0x334155", "accent": "0xef4444", "vignette": "0", "letterbox": False, "scanline": False, "eq": "contrast=1.1:saturation=1.18", "canvas_mode": "geoglobe_map"},
+            "OverSimplified animated history comedy: minimalist round characters with comedic blank stares & angry brows, parchment world map, bold red curved strategy arrows",
+            "DUDE... UNCOOL!",
+        ),
+        recipe_fn(
+            "chalkboard_stick", "Chalkboard Stick-Figure", "2D & Metaphor", "swiss_snap",
+            "Matte slate green/blackboard texture, crisp white & pastel yellow chalk stick figures, hand-sketched equations and arrows.",
+            "whiteboard_pan", "Crisp chalk stroke draws & fast stick-figure gags",
+            ["#0F291E", "#1B4332", "#FEF08A", "#FFFFFF"], "Handwritten chalk-yellow captions",
+            ["Math", "Physics", "Life Advice", "Quick Tips"], ["16:9", "9:16", "1:1"],
+            "linear-gradient(135deg, #0f291e 0%, #1b4332 60%, #fde047 100%)",
+            {"bg": "0x0f291e", "card": "0x1b4332", "accent": "0xfef08a", "vignette": "PI/7", "letterbox": False, "scanline": False, "eq": "contrast=1.14:saturation=0.98", "canvas_mode": "paper_billions"},
+            "Blackboard stick-figure animation: matte dark green chalkboard texture, crisp white chalk stick characters, yellow chalk arrows and boxed equations",
+            "LET'S DO THE MATH",
+        ),
+        recipe_fn(
+            "manga_action_ink", "Manga Action Speedlines", "Shorts & Comic", "comic_pop",
+            "High-contrast monochrome manga ink art, dynamic radial speedlines, crimson impact flashes, and expressive wide-eyed closeups.",
+            "fast_whip_zoom", "Rapid impact frames, radial speedlines & dramatic freeze",
+            ["#FFFFFF", "#111111", "#EF4444", "#F43F5E"], "High-contrast impact manga captions",
+            ["Anime", "Storytelling", "Dramatic", "Gaming"], ["9:16", "16:9", "1:1"],
+            "linear-gradient(135deg, #111111 0%, #52525b 55%, #ef4444 100%)",
+            {"bg": "0x111111", "card": "0x27272a", "accent": "0xef4444", "vignette": "PI/6", "letterbox": False, "scanline": False, "eq": "contrast=1.25:saturation=0.8", "canvas_mode": "paper_billions"},
+            "Black and white Japanese manga panel aesthetic with bold radial action speedlines, dramatic halftone shading, and crimson impact burst accents",
+            "NANI?! POWER SPIKE",
+        ),
+        recipe_fn(
+            "clay_stopmotion", "Claymation Stop-Motion", "3D & Cinema", "collage_tilt",
+            "Tactile handcrafted plasticine clay characters under warm miniature tabletop lamps with authentic 12fps stepped movement.",
+            "tabletop_dolly", "Stepped 12fps clay motion & warm miniature spotlighting",
+            ["#2D1E2F", "#F7B267", "#F4845F", "#FFF8F0"], "Warm playful rounded clay captions",
+            ["Stories", "Kids", "Fables", "Comedy"], ["16:9", "9:16", "1:1"],
+            "linear-gradient(135deg, #2d1e2f 0%, #f4845f 55%, #f7b267 100%)",
+            {"bg": "0x2d1e2f", "card": "0x7c2d12", "accent": "0xf7b267", "vignette": "PI/6", "letterbox": False, "scanline": False, "eq": "contrast=1.08:saturation=1.22", "canvas_mode": "paper_billions"},
+            "Aardman-style claymation stop-motion 3D world: handcrafted plasticine textures, thumbprint imperfections, warm tabletop softbox lighting, expressive clay faces",
+            "HANDMADE IN 3D",
+        ),
+        recipe_fn(
+            "synthwave_arcade", "Synthwave 80s Horizon", "Tech & Data", "cyber_scan",
+            "Sunset neon magenta-to-orange sky, glowing perspective wireframe grid floor, and retro VHS chrome title bars.",
+            "forward_glide", "Endless forward wireframe grid & pulsing neon sun",
+            ["#120428", "#7B2CBF", "#FF006E", "#FFBE0B"], "Retro 80s neon sunset glow captions",
+            ["Tech", "Music", "Gaming", "Retro"], ["16:9", "9:16"],
+            "linear-gradient(135deg, #120428 0%, #ff006e 55%, #ffbe0b 100%)",
+            {"bg": "0x120428", "card": "0x3c096c", "accent": "0xff006e", "vignette": "PI/5", "letterbox": False, "scanline": True, "eq": "contrast=1.2:saturation=1.4", "canvas_mode": "paper_billions"},
+            "1980s synthwave outrun retro-futurism: glowing neon magenta perspective grid, striped sunset horizon sun, chrome highlights",
+            "LEVEL 1984",
+        ),
+        recipe_fn(
+            "watercolor_storybook", "Watercolor Storybook", "2D & Metaphor", "liquid_morph",
+            "Warm textured cotton rag paper washes, gentle ink contours, soft amber & sage pigments, and soothing storybook pacing.",
+            "slow_storybook_pan", "Gentle painterly pigment blooms & soft feather dissolves",
+            ["#FBF8F1", "#3D5A80", "#E07A5F", "#81B29A"], "Warm soft editorial serif subtitles",
+            ["Folklore", "Mythology", "Travel", "Bedtime"], ["16:9", "9:16", "4:5"],
+            "linear-gradient(135deg, #fbf8f1 0%, #81b29a 55%, #e07a5f 100%)",
+            {"bg": "0x1e293b", "card": "0x3d5a80", "accent": "0xe07a5f", "vignette": "PI/6", "letterbox": True, "scanline": False, "eq": "contrast=1.02:saturation=1.1", "canvas_mode": "history_chapter"},
+            "Hand-painted Ghibli watercolor storybook art: textured cold-press paper, soft sage green and terracotta washes, gentle warm sunlight rays",
+            "ONCE UPON A TIME...",
+        ),
+        recipe_fn(
+            "anime_sakuga_2d", "Anime Action Keyframe", "3D & Cinema", "rapid_punch",
+            "Crisp cel-shaded anime key animation, vibrant twilight cobalt skies, glowing rim highlights, and dynamic diagonal framing.",
+            "dutch_tilt + punch_in", "Snappy keyframe pose holds & lens flare accents",
+            ["#0F172A", "#1D4ED8", "#38BDF8", "#F472B6"], "Sharp bold anime subtitle styling",
+            ["Action", "Superpower", "Sci-Fi", "Shorts"], ["16:9", "9:16"],
+            "linear-gradient(135deg, #0f172a 0%, #1d4ed8 52%, #f472b6 100%)",
+            {"bg": "0x0f172a", "card": "0x1e3a8a", "accent": "0x38bdf8", "vignette": "PI/6", "letterbox": True, "scanline": False, "eq": "contrast=1.15:saturation=1.3", "canvas_mode": "paper_billions"},
+            "Modern Japanese 2D cel-shaded anime keyframe: expressive sharp anime eyes, dramatic wind-swept clothing, glowing cyan energy aura, cinematic twilight lighting",
+            "LIMIT BREAK!",
+        ),
+    ]

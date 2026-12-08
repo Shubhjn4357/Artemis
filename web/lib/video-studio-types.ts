@@ -27,6 +27,9 @@ export interface VoiceConfig {
 export interface VisualStyleConfig {
   template_id: string;
   custom_direction?: string | null;
+  accent_color?: string | null;
+  pacing_mode?: string | null;
+  camera_override?: string | null;
 }
 
 export interface SubtitleConfig {

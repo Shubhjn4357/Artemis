@@ -34,7 +34,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "target_duration_seconds": 45,
     "maximum_duration_seconds": 300,
     "visual_style_id": "auto",
-    "voice_id": "auto",
+    "voice_id": "en-US-GuyNeural",
     "caption_style_id": "kinetic_yellow_pop",
     "custom_niche_prompt": "",
     "character_guidance": "",

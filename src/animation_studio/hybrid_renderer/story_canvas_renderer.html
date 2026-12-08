@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #000; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 1080, H = 1920;
+
+window.setCanvasSize = function(w, h) {
+  W = w; H = h;
+  canvas.width = w; canvas.height = h;
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+};
+
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+function easeOut(t) { t = clamp01(t); return 1 - Math.pow(1 - t, 3); }
+
+function drawOutlinedText(txt, x, y, font, fill = '#ffffff', stroke = '#111827', lw = 7, align = 'center') {
+  ctx.save();
+  ctx.font = font; ctx.textAlign = align; ctx.lineJoin = 'round';
+  ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.strokeText(txt, x, y);
+  ctx.fillStyle = fill; ctx.fillText(txt, x, y);
+  ctx.restore();
+}
+
+function drawRedArrow(x1, y1, x2, y2, p = 1, color = '#ef4444') {
+  p = easeOut(p);
+  if (p <= 0.02) return;
+  const cx = x1 + (x2 - x1) * p, cy = y1 + (y2 - y1) * p;
+  ctx.save();
+  ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.strokeStyle = '#111827';
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(cx, cy); ctx.stroke();
+  ctx.lineWidth = 8; ctx.strokeStyle = color;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(cx, cy); ctx.stroke();
+  if (p > 0.8) {
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    ctx.translate(cx, cy); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-14, -14); ctx.lineTo(-14, 14); ctx.closePath();
+    ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#111827'; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSpeechBubble(x, y, text, maxW = 360) {
+  if (!text) return;
+  ctx.save();
+  const clean = text.length > 44 ? text.slice(0, 41) + '...' : text;
+  ctx.font = 'bold 24px Arial, sans-serif';
+  const tw = Math.min(maxW, Math.max(170, ctx.measureText(clean).width + 40));
+  const rx = Math.max(tw / 2 + 16, Math.min(W - tw / 2 - 16, x));
+  ctx.beginPath(); ctx.roundRect(rx - tw / 2, y - 34, tw, 54, 18);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#111827'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(rx - 10, y + 20); ctx.lineTo(rx - 2, y + 36); ctx.lineTo(rx + 14, y + 20);
+  ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#111827'; ctx.textAlign = 'center';
+  ctx.fillText(clean, rx, y, tw - 24);
+  ctx.restore();
+}
+
+function drawChibi(x, y, sc, spec, t, speechLevel, emotion, badge = '') {
+  const talking = speechLevel > 0.08;
+  const hop = talking ? Math.abs(Math.sin(t * 11)) * 10 : Math.sin(t * 2.4) * 3;
+  ctx.save();
+  ctx.translate(x, y - hop); ctx.scale(sc, sc);
+
+  // Ground shadow
+  ctx.beginPath(); ctx.ellipse(0, 90, 46, 12, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fill();
+
+  // Legs
+  const stride = talking ? Math.sin(t * 7) * 6 : 0;
+  [-16, 16].forEach((lx, idx) => {
+    ctx.beginPath(); ctx.roundRect(lx - 7, 74, 14, 24 + (idx === 0 ? stride : -stride), 6);
+    ctx.fillStyle = '#1e293b'; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#111827'; ctx.stroke();
+  });
+
+  // Torso jacket
+  ctx.beginPath(); ctx.roundRect(-36, 4, 72, 76, 20);
+  ctx.fillStyle = spec.coat || '#22c55e'; ctx.fill();
+  ctx.lineWidth = 4.5; ctx.strokeStyle = '#111827'; ctx.stroke();
+
+  // Jacket zipper / collar detail
+  ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(0, 76);
+  ctx.lineWidth = 3; ctx.strokeStyle = '#111827'; ctx.stroke();
+
+  // Swinging expressive arms
+  const armAng = talking ? Math.sin(t * 12) * 0.55 + speechLevel * 0.25 : 0.18;
+  [-1, 1].forEach((dir) => {
+    ctx.save(); ctx.translate(dir * 38, 22); ctx.rotate(dir * armAng);
+    ctx.beginPath(); ctx.roundRect(-7, 0, 14, 42, 7);
+    ctx.fillStyle = spec.coat || '#22c55e'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#111827'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 45, 9, 0, Math.PI * 2);
+    ctx.fillStyle = spec.skin || '#f6c7a1'; ctx.fill(); ctx.stroke();
+    ctx.restore();
+  });
+
+  // Round head
+  ctx.beginPath(); ctx.arc(0, -34, 46, 0, Math.PI * 2);
+  ctx.fillStyle = spec.skin || '#f6c7a1'; ctx.fill();
+  ctx.lineWidth = 4.5; ctx.strokeStyle = '#111827'; ctx.stroke();
+
+  // Hair / Beanie
+  ctx.beginPath(); ctx.arc(0, -45, 46, Math.PI * 1.04, Math.PI * 1.96);
+  ctx.fillStyle = spec.hair || '#1f2937'; ctx.fill(); ctx.stroke();
+
+  // Glasses optional
+  if (spec.glasses) {
+    [-16, 16].forEach((gx) => {
+      ctx.beginPath(); ctx.rect(gx - 12, -45, 24, 18);
+      ctx.lineWidth = 3; ctx.strokeStyle = '#111827'; ctx.stroke();
+    });
+    ctx.beginPath(); ctx.moveTo(-4, -36); ctx.lineTo(4, -36); ctx.stroke();
+  }
+
+  // Expressive Eyes & Brows
+  const blink = (Math.floor(t * 1.4) % 7 === 0) && (t % 1 < 0.08);
+  [-15, 15].forEach((ex, i) => {
+    if (blink) {
+      ctx.beginPath(); ctx.moveTo(ex - 7, -36); ctx.lineTo(ex + 7, -36);
+      ctx.lineWidth = 3.5; ctx.strokeStyle = '#111827'; ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(ex, -36, emotion === 'shock' ? 9.5 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#111827'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(ex + Math.sin(t * 2) * 1.5, -36, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#111827'; ctx.fill();
+    }
+    const browTilt = emotion === 'shock' ? -6 : (emotion === 'determined' ? (i === 0 ? 4 : -4) : 0);
+    ctx.beginPath(); ctx.moveTo(ex - 9, -49 + browTilt); ctx.lineTo(ex + 9, -49 - browTilt);
+    ctx.lineWidth = 3.5; ctx.strokeStyle = '#111827'; ctx.stroke();
+  });
+
+  // Lip-synced Mouth
+  const mOpen = talking ? Math.min(1, 0.25 + speechLevel * 1.1 + Math.abs(Math.sin(t * 17)) * 0.45) : 0;
+  ctx.beginPath();
+  if (emotion === 'shock' || mOpen > 0.25) {
+    ctx.ellipse(0, -13, 11, 4 + mOpen * 10, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#991b1b'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#111827'; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-7, -17, 14, 4);
+  } else {
+    ctx.arc(0, -15, 12, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.lineWidth = 4; ctx.strokeStyle = '#111827'; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCountryMascot(x, y, color, crown, t, speechLevel) {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(t * 3.5) * 4);
+  // Silhouette blob
+  ctx.beginPath();
+  ctx.moveTo(-32, 30); ctx.quadraticCurveTo(-48, -10, -16, -42);
+  ctx.quadraticCurveTo(22, -55, 38, -10); ctx.quadraticCurveTo(44, 34, 8, 40); ctx.closePath();
+  ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#111827'; ctx.stroke();
+  if (crown) {
+    ctx.beginPath(); ctx.moveTo(-20, -45); ctx.lineTo(-24, -66); ctx.lineTo(-6, -54); ctx.lineTo(6, -68); ctx.lineTo(22, -45); ctx.closePath();
+    ctx.fillStyle = '#facc15'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+  }
+  [-10, 12].forEach((ex) => {
+    ctx.beginPath(); ctx.arc(ex, -14, 7.5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(ex + 2, -14, 3, 0, Math.PI * 2); ctx.fillStyle = '#111827'; ctx.fill();
+  });
+  // White gloved hand waving
+  const wave = Math.sin(t * 9) * (speechLevel > 0.08 ? 14 : 4);
+  ctx.beginPath(); ctx.arc(-44, 6 + wave, 11, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+}
+
+window.renderStoryFrame = function(scene, t, speechLevel, config) {
+  const mode = (config && config.canvas_mode) || 'paper_billions';
+  const palette = (config && config.palette) || ['#1A1D2E', '#312E81', '#22C55E', '#FACC15'];
+  const idx = scene.scene_index || 1;
+  const purpose = (scene.purpose || 'beat').toLowerCase();
+  const isPortrait = H > W;
+  const cx = W / 2, cy = H / 2;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Sudden comedic black gag card for twist/chapter scenes in Paper Billions style
+  if (mode === 'paper_billions' && (purpose === 'twist' && idx > 1 && t < 1.15)) {
+    ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, W, H);
+    const quote = (scene.narration || scene.purpose || 'PLOT TWIST').slice(0, 52);
+    drawOutlinedText(quote, cx, cy, `bold ${Math.round(W * 0.036)}px Georgia, serif`, '#ffffff', '#000000', 4, 'center');
+    return canvas.toDataURL('image/jpeg', 0.88);
+  }
+
+  // Background + Camera Zoom Ease
+  ctx.save();
+  const zoom = 1 + 0.06 * easeOut(Math.min(1, t / Math.max(1, scene.duration_sec || 5)));
+  ctx.translate(cx, cy); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
+
+  if (mode === 'geoglobe_map') {
+    ctx.fillStyle = '#4c7378'; ctx.fillRect(0, 0, W, H);
+    // Latitude / Longitude grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2;
+    for (let x = 0; x < W; x += 120) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 120) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    // Two landmasses
+    ctx.fillStyle = '#b5a888'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(W * 0.28, cy + 40, W * 0.22, H * 0.24, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(W * 0.74, cy - 30, W * 0.20, H * 0.20, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Territory highlight fill expanding over t
+    const p = easeOut(Math.min(1, t / 2.2));
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
+    ctx.beginPath(); ctx.ellipse(W * 0.74, cy - 30, W * 0.16 * p, H * 0.14 * p, 0.2, 0, Math.PI * 2); ctx.fill();
+    drawRedArrow(W * 0.36, cy + 10, W * 0.62, cy - 25, p, '#ffffff');
+    drawCountryMascot(W * 0.27, cy + 35, '#2563eb', false, t, speechLevel);
+    drawCountryMascot(W * 0.74, cy - 30, '#dc2626', true, t, speechLevel * 0.5);
+    // Timeline bar top
+    ctx.fillStyle = 'rgba(15,23,42,0.85)'; ctx.fillRect(0, 0, W, 68);
+    drawOutlinedText(`ERA STAGE 0${idx}`, cx, 44, `bold ${Math.round(W * 0.028)}px Arial, sans-serif`, '#facc15', '#000', 4);
+  } else if (mode === 'history_chapter') {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.55, '#334155'); grad.addColorStop(1, '#78350f');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    // Mountain peaks + drifting mist
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath(); ctx.moveTo(0, H * 0.72); ctx.lineTo(W * 0.28, H * 0.38); ctx.lineTo(W * 0.55, H * 0.58);
+    ctx.lineTo(W * 0.82, H * 0.34); ctx.lineTo(W, H * 0.66); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    const drift = (t * 28) % W;
+    ctx.fillStyle = 'rgba(248,250,252,0.18)';
+    ctx.beginPath(); ctx.ellipse(drift, H * 0.64, W * 0.45, 42, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(W - drift * 0.6, H * 0.52, W * 0.35, 32, 0, 0, Math.PI * 2); ctx.fill();
+    // Letterbox cinema bars
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H * 0.07); ctx.fillRect(0, H * 0.93, W, H * 0.07);
+  } else {
+    // Paper Billions Comedy + 2D Vector + Chalkboard/Bar props
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, palette[0] || '#1a1d2e');
+    bgGrad.addColorStop(1, palette[1] || '#312e81');
+    ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
+
+    // Stage floor
+    const floorY = isPortrait ? H * 0.68 : H * 0.72;
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, floorY, W, 6);
+
+    // Alternating Paper Billions Props (Chalkboard / Stack of Cash / Bar Chart / Crate)
+    const propX = isPortrait ? W * 0.20 : W * 0.50;
+    const propY = isPortrait ? H * 0.16 : H * 0.15;
+    const propW = isPortrait ? W * 0.66 : W * 0.42;
+    const propH = isPortrait ? H * 0.25 : H * 0.42;
+
+    if (idx % 3 === 1) {
+      // Chalkboard / Odds Panel
+      ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.roundRect(propX, propY, propW, propH, 16); ctx.fill();
+      ctx.lineWidth = 8; ctx.strokeStyle = '#78350f'; ctx.stroke();
+      drawOutlinedText(purpose.toUpperCase(), propX + propW / 2, propY + propH * 0.35, `bold ${Math.round(W * 0.028)}px monospace`, '#fef08a', '#000', 4);
+      const pct = Math.min(99, 18 + Math.round(t * 22));
+      drawOutlinedText(`${pct}% IMPACT`, propX + propW / 2, propY + propH * 0.70, `bold ${Math.round(W * 0.045)}px Arial, sans-serif`, '#22c55e', '#000', 6);
+    } else if (idx % 3 === 2) {
+      // Rising Chart Box
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.roundRect(propX, propY, propW, propH, 16); ctx.fill();
+      ctx.lineWidth = 5; ctx.strokeStyle = palette[2] || '#22c55e'; ctx.stroke();
+      const bars = [0.35, 0.52, 0.44, 0.85, 0.96];
+      const bw = (propW - 70) / bars.length;
+      const grow = easeOut(Math.min(1, t / 1.4));
+      bars.forEach((b, bi) => {
+        const bh = (propH - 65) * b * grow;
+        ctx.fillStyle = bi === 4 ? (palette[3] || '#facc15') : (palette[2] || '#22c55e');
+        ctx.fillRect(propX + 28 + bi * (bw + 6), propY + propH - 25 - bh, bw - 4, bh);
+      });
+      drawRedArrow(propX + 40, propY + propH * 0.68, propX + propW - 45, propY + 35, grow);
+    } else {
+      // Stacked Cash / Data Crates
+      for (let r = 0; r < 4; r++) {
+        ctx.fillStyle = r % 2 === 0 ? '#16a34a' : '#d97706';
+        ctx.beginPath(); ctx.roundRect(propX + 40 + r * 8, propY + propH - 42 - r * 38, propW - 100, 34, 6); ctx.fill();
+        ctx.lineWidth = 4; ctx.strokeStyle = '#111827'; ctx.stroke();
+      }
+      drawOutlinedText('STAGE ' + idx, propX + propW / 2, propY + 42, `bold ${Math.round(W * 0.03)}px Arial, sans-serif`, '#facc15', '#111827', 5);
+    }
+
+    // Main Chibi Hero Character (continuous outfit/hair + glasses)
+    const charX = isPortrait ? cx : W * 0.24;
+    const charY = floorY - 78;
+    const charScale = isPortrait ? 1.55 : 1.38;
+    const heroSpec = { coat: palette[2] || '#22c55e', hair: '#111827', skin: '#f6c7a1', glasses: true };
+    const emo = purpose === 'hook' ? 'shock' : (purpose === 'payoff' ? 'happy' : 'determined');
+    drawChibi(charX, charY, charScale, heroSpec, t, speechLevel, emo);
+    drawSpeechBubble(charX, charY - 125 * charScale, scene.narration || '');
+  }
+
+  ctx.restore();
+
+  // Top-left Pill Badge (Paper Billions signature 2026 | STAGE N)
+  ctx.save();
+  ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.roundRect(28, 28, 170, 38, 10); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#111827'; ctx.stroke();
+  drawOutlinedText(`BEAT 0${idx}`, 113, 55, 'bold 20px Consolas, monospace', '#111827', '#facc15', 0);
+  ctx.restore();
+
+  return canvas.toDataURL('image/jpeg', 0.88);
+};
+</script>
+</body>
+</html>

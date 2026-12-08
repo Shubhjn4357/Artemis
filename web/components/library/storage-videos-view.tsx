@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { Download, ExternalLink, HardDrive, Loader2, Play, Search, Sparkles, Video } from "lucide-react";
+import { Download, ExternalLink, HardDrive, Loader2, RefreshCw, Search, Trash2 } from "lucide-react";
 import { Youtube } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,27 @@ export function StorageVideosView() {
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState<"all" | "ready_to_upload" | "output">("all");
   const [activePublishVideo, setActivePublishVideo] = useState<StorageVideo | null>(null);
+  const [deletingPath, setDeletingPath] = useState<string | null>(null);
+
+  const handleDelete = async (vid: StorageVideo) => {
+    setDeletingPath(vid.path);
+    try {
+      const res = await fetch(
+        `${getApiBase()}/library/videos?path=${encodeURIComponent(vid.path)}&filename=${encodeURIComponent(vid.filename)}`,
+        { method: "DELETE" },
+      );
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || err.error || "Failed to delete video");
+      }
+      setVideos((prev) => prev.filter((item) => item.path !== vid.path));
+      toast.success(`Deleted ${vid.filename}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not delete video");
+    } finally {
+      setDeletingPath(null);
+    }
+  };
 
   const fetchVideos = async () => {
     setIsLoading(true);
@@ -101,6 +122,10 @@ export function StorageVideosView() {
           >
             Output Archive
           </button>
+          <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => void fetchVideos()}>
+            <RefreshCw className={cn("size-3.5 mr-1", isLoading && "animate-spin")} />
+            Refresh
+          </Button>
         </div>
       </div>
 
@@ -191,6 +216,17 @@ export function StorageVideosView() {
                     <a href={vid.video_url} download={vid.filename}>
                       <Download className="size-3 mr-1" /> Save MP4
                     </a>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={deletingPath === vid.path}
+                    aria-label={`Delete ${vid.title}`}
+                    onClick={() => void handleDelete(vid)}
+                    className="size-8 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    {deletingPath === vid.path ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
                   </Button>
                 </div>
               </div>

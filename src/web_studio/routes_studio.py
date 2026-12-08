@@ -119,6 +119,15 @@ async def get_video_project(project_id: str, x_user_id: Optional[str] = Header(d
     }
 
 
+@studio_router.delete("/video-projects/{project_id}")
+async def delete_video_project(project_id: str, x_user_id: Optional[str] = Header(default=None)):
+    store = get_video_studio_store()
+    ok = store.delete_project(project_id, user_id=_actor_id(x_user_id))
+    if not ok:
+        raise HTTPException(status_code=404, detail="Video project not found")
+    return {"ok": True, "deleted": project_id}
+
+
 @studio_router.post("/video-projects/{project_id}/messages")
 async def post_project_message(
     project_id: str,

@@ -13,23 +13,21 @@ from src.video_studio.template_recipes import STYLE_TEMPLATES
 
 def recommend_styles_for_prompt(prompt: str) -> List[str]:
     low = prompt.lower()
+    if any(k in low for k in ("map", "empire", "independence", "border", "colony", "war", "geopolitics")):
+        return ["geoglobe_history_map", "oversimplified_satire", "history_chapter_doc"]
+    if any(k in low for k in ("bhutan", "himalaya", "kingdom", "ancient", "documentary", "history", "biography")):
+        return ["history_chapter_doc", "cinematic_documentary", "geoglobe_history_map"]
     if any(k in low for k in ("heart", "brain", "medical", "cell", "bio", "neuro")):
-        return ["medical_atlas", "realistic_3d_animation", "cinematic_documentary"]
+        return ["medical_atlas", "kurzgesagt_cosmic", "realistic_3d_animation"]
     if any(k in low for k in ("cyber", "ai ", "hack", "neon", "gpu", "futur")):
-        return ["neon_cyberpunk", "isometric_tech", "retro_pc98"]
+        return ["paper_billions_comedy", "neon_cyberpunk", "isometric_tech"]
     if any(k in low for k in ("data", "chart", "stock", "gdp", "percent", "market", "finance")):
-        return ["data_journalism", "swiss_grid", "golden_luxury"]
-    if any(k in low for k in ("comic", "funny", "meme", "laugh", "superpower", "joke")):
-        return ["risograph_comic", "stylized_3d_cartoon", "viral_story_shorts"]
-    if any(k in low for k in ("code", "terminal", "linux", "server", "python", "retro")):
-        return ["retro_pc98", "isometric_tech", "2d_explainer"]
-    if any(k in low for k in ("space", "black hole", "planet", "physics", "3d")):
-        return ["realistic_3d_animation", "cinematic_documentary", "liquid_gradient"]
-    if any(k in low for k in ("cartoon", "story", "character", "what if")):
-        return ["stylized_3d_cartoon", "paper_collage", "viral_story_shorts"]
-    if any(k in low for k in ("documentary", "history", "minute", "noir", "crime")):
-        return ["cinematic_documentary", "minimal_monochrome", "paper_collage"]
-    return ["viral_story_shorts", "liquid_gradient", "2d_explainer"]
+        return ["paper_billions_comedy", "vox_motion_essay", "data_journalism"]
+    if any(k in low for k in ("anime", "manga", "superpower", "fight")):
+        return ["anime_sakuga_2d", "manga_action_ink", "paper_billions_comedy"]
+    if any(k in low for k in ("space", "black hole", "planet", "physics", "cosmos")):
+        return ["kurzgesagt_cosmic", "realistic_3d_animation", "paper_billions_comedy"]
+    return ["paper_billions_comedy", "geoglobe_history_map", "kurzgesagt_cosmic"]
 
 
 def parse_chat_intent(

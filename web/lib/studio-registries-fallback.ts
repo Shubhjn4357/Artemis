@@ -1,3 +1,4 @@
+import { FLAGSHIP_AND_EXTRA_STYLES } from "@/lib/studio-registries-extra";
 import type { CaptionStyleItem, StyleTemplateItem, VoiceOption } from "@/lib/video-studio-types";
 
 export const DEFAULT_VOICES: VoiceOption[] = [
@@ -28,6 +29,7 @@ export const DEFAULT_VOICES: VoiceOption[] = [
 ];
 
 export const DEFAULT_STYLES: StyleTemplateItem[] = [
+  ...FLAGSHIP_AND_EXTRA_STYLES,
   {
     template_id: "cinematic_documentary", name: "Cinematic Documentary", category: "3D & Cinema", motion_archetype: "dolly_letterbox",
     description: "Moody slate & amber contrast, slow dolly-in zoom, anamorphic vignette, and clean bottom editorial captions.",

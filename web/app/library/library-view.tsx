@@ -110,13 +110,6 @@ export default function LibraryView() {
 
   useEffect(() => {
     const loadTasks = async () => {
-      if (!session?.user?.id) {
-        setTasks([]);
-        setSelectedTaskIds([]);
-        setIsLoading(false);
-        return;
-      }
-
       try {
         setIsLoading(true);
         setError(null);
@@ -146,7 +139,7 @@ export default function LibraryView() {
 
   const hasActiveTasks = tasks.some((task) => ACTIVE_TASK_STATUSES.includes(task.status));
   useEffect(() => {
-    if (!session?.user?.id || !hasActiveTasks) return;
+    if (!hasActiveTasks) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
@@ -204,8 +197,6 @@ export default function LibraryView() {
       partial: (successCount: number, failureCount: number, firstError: string) => string;
     },
   ) => {
-    if (!session?.user?.id) return;
-
     if (targetTaskIds.length === 0) {
       setBatchNotice({ tone: "error", message: labels.empty });
       return;

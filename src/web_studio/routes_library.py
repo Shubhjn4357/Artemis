@@ -16,6 +16,7 @@ from src.manual_studio_assistant import (
     list_all_storage_videos,
     trigger_manual_publish_background,
 )
+from src.storage_scanner import delete_storage_video
 
 library_router = APIRouter(prefix="/api/library", tags=["library"])
 
@@ -72,6 +73,18 @@ async def api_trigger_manual_publish(payload: ManualPublishRequest):
         "video": video_p.name,
         "message": "Opening YouTube Studio and auto-filling video upload form...",
     }
+
+
+@library_router.delete("/videos")
+async def api_delete_storage_video(path: Optional[str] = None, filename: Optional[str] = None):
+    """Deletes a rendered video and its companion metadata from output storage."""
+    target = path or filename or ""
+    if not target:
+        raise HTTPException(status_code=400, detail="Missing video path or filename")
+    ok = delete_storage_video(target)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Storage video not found or cannot be deleted")
+    return {"ok": True, "deleted": target}
 
 
 @library_router.get("/manual-publish/status/{job_id}")

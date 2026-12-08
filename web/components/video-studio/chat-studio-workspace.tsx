@@ -25,25 +25,25 @@ import type {
 
 const DEFAULT_CONFIG: VideoProductionConfig = {
   duration: { mode: "auto", preset: null, seconds: null },
-  aspect_ratio: "9:16",
+  aspect_ratio: "16:9",
   quality: "standard",
   voice: {
-    voice_id: "en-US-AndrewMultilingualNeural",
+    voice_id: "en-US-GuyNeural",
     language: "English",
     speaking_rate: 1.0,
     delivery: "conversational",
     authorized_clone: false,
   },
-  visual_style: { template_id: "cinematic_documentary" },
-  subtitles: { enabled: true, language: "English", mode: "burned_in" },
+  visual_style: { template_id: "paper_billions_comedy", pacing_mode: "snappy_1_5s" },
+  subtitles: { enabled: true, language: "English", mode: "burned_in", caption_style_id: "kinetic_yellow_pop" },
   music_enabled: true,
   workflow_mode: "assisted",
 };
 
 const QUICK_PROMPTS = [
-  "Create an animated documentary about how black holes consume stars with dramatic 3D scenes.",
-  "Make a 30-second Hinglish explainer Reel about why sleep resets brain memory.",
-  "Build a 5-minute 16:9 historical story about the Silk Road with calm narration.",
+  "Create a 2-minute 16:9 comedic 2D cartoon explainer on why Apple would struggle without Tim Cook (Paper Billions style).",
+  "Make a 3-minute animated history map story on how the Maratha Empire expanded across India (GeoGlobeTales style).",
+  "Build a 5-minute 16:9 Hinglish misty mountain documentary on History of Sikkim with calm dramatic narration.",
 ];
 
 export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string }) {
@@ -56,7 +56,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const [captionStyles, setCaptionStyles] = useState<CaptionStyleItem[]>(DEFAULT_CAPTION_STYLES);
   const [draftConfig, setDraftConfig] = useState<VideoProductionConfig>({
     ...DEFAULT_CONFIG,
-    visual_style: { template_id: initialStyle || "cinematic_documentary" },
+    visual_style: { template_id: initialStyle || "paper_billions_comedy" },
   });
   const [composerText, setComposerText] = useState("");
   const [refUrl, setRefUrl] = useState("");

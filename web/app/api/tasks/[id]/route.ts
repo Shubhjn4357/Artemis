@@ -120,12 +120,16 @@ export async function DELETE(
     const { id } = await params;
     await removeProject(id);
 
-    // Forward deletion to FastAPI backend to purge media, cancel jobs, and remove from projects.json
+    // Forward deletion to FastAPI backend to purge media, cancel jobs, and remove from projects.json / video_projects
     try {
       const backendUrl = await resolveBackendUrl(req);
-      const delRes = await fetch(`${backendUrl}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
-      if (!delRes.ok && delRes.status === 404) {
-        await fetch(`${backendUrl}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (id.startsWith("proj-")) {
+        await fetch(`${backendUrl}/api/video-projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+      } else {
+        const delRes = await fetch(`${backendUrl}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+        if (!delRes.ok && delRes.status === 404) {
+          await fetch(`${backendUrl}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+        }
       }
     } catch {
       // Backend best-effort

@@ -33,8 +33,11 @@ class VoiceConfig(BaseModel):
 
 
 class VisualStyleConfig(BaseModel):
-    template_id: str = "cinematic_documentary"
+    template_id: str = "paper_billions_comedy"
     custom_direction: Optional[str] = None
+    accent_color: Optional[str] = None
+    pacing_mode: Optional[str] = None
+    camera_override: Optional[str] = None
 
 
 class SubtitleConfig(BaseModel):

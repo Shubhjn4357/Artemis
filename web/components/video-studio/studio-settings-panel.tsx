@@ -202,12 +202,86 @@ export function StudioSettingsPanel({
           onSelect={(v) => onChange({ ...config, visual_style: { ...config.visual_style, template_id: v } })}
         />
         {selectedStyle && (
-          <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2">
-            <TemplateMotionPreview template={selectedStyle} compact />
+          <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2.5">
+            <TemplateMotionPreview
+              template={selectedStyle}
+              compact
+              accentOverride={config.visual_style.accent_color}
+            />
             <p className="text-xs text-muted-foreground leading-relaxed">{selectedStyle.description}</p>
             <div className="flex flex-wrap gap-1.5">
-              <Badge variant="outline" className="text-[10px]">{selectedStyle.camera_movement}</Badge>
+              <Badge variant="outline" className="text-[10px]">
+                {config.visual_style.camera_override || selectedStyle.camera_movement}
+              </Badge>
               <Badge variant="secondary" className="text-[10px]">{selectedStyle.category}</Badge>
+            </div>
+
+            {/* Editable Template Tweaker */}
+            <div className="space-y-2 border-t border-border/60 pt-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-muted-foreground">Accent Color</span>
+                <div className="flex items-center gap-1.5">
+                  {["#22C55E", "#FACC15", "#38BDF8", "#EF4444", "#F472B6", "#F59E0B"].map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() =>
+                        onChange({
+                          ...config,
+                          visual_style: { ...config.visual_style, accent_color: hex },
+                        })
+                      }
+                      aria-label={`Use accent ${hex}`}
+                      className={`size-4 rounded-full border ${
+                        config.visual_style.accent_color === hex ? "ring-2 ring-primary border-white" : "border-white/40"
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Select
+                  disabled={disabled}
+                  value={config.visual_style.pacing_mode ?? "snappy_1_5s"}
+                  onValueChange={(v) =>
+                    onChange({ ...config, visual_style: { ...config.visual_style, pacing_mode: v } })
+                  }
+                >
+                  <SelectTrigger className="h-7 text-[11px] bg-background border-border">
+                    <SelectValue placeholder="Pacing" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="snappy_1_5s">1.5s Snappy Cuts</SelectItem>
+                    <SelectItem value="balanced_3s">3s Balanced</SelectItem>
+                    <SelectItem value="cinematic_5s">5s Slow Cinema</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select
+                  disabled={disabled}
+                  value={config.visual_style.camera_override ?? "default"}
+                  onValueChange={(v) =>
+                    onChange({
+                      ...config,
+                      visual_style: { ...config.visual_style, camera_override: v === "default" ? null : v },
+                    })
+                  }
+                >
+                  <SelectTrigger className="h-7 text-[11px] bg-background border-border">
+                    <SelectValue placeholder="Camera" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">Template Camera</SelectItem>
+                    <SelectItem value="whip_pan + reaction_zoom">Whip Pan + Zoom</SelectItem>
+                    <SelectItem value="map_pan + continent_zoom">Map Pan + Zoom</SelectItem>
+                    <SelectItem value="slow_drone_push">Slow Drone Push</SelectItem>
+                    <SelectItem value="dolly_in + orbit">3D Orbit Dolly</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
         )}

@@ -100,8 +100,10 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
 
     configured_style = str(cfg.get("visual_style_id") or "auto")
     if configured_style in ("", "auto"):
-        rec_styles = recommend_styles_for_prompt(topic)
-        template_id = rec_styles[prior_count % len(rec_styles)]
+        rotation_pool = ["paper_billions_comedy", *[s for s in recommend_styles_for_prompt(topic) if s != "paper_billions_comedy"]]
+        if len(rotation_pool) < 2:
+            rotation_pool.append("geoglobe_history_map")
+        template_id = rotation_pool[prior_count % len(rotation_pool)]
     else:
         template_id = configured_style
 

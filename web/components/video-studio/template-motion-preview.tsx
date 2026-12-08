@@ -5,13 +5,14 @@ import type { StyleTemplateItem } from "@/lib/video-studio-types";
 interface TemplateMotionPreviewProps {
   template: StyleTemplateItem;
   compact?: boolean;
+  accentOverride?: string | null;
 }
 
-export function TemplateMotionPreview({ template, compact = false }: TemplateMotionPreviewProps) {
+export function TemplateMotionPreview({ template, compact = false, accentOverride }: TemplateMotionPreviewProps) {
   const palette = template.palette?.length ? template.palette : ["#0F172A", "#1E293B", "#38BDF8", "#F8FAFC"];
   const bg = palette[0];
   const card = palette[1] ?? bg;
-  const accent = palette[2] ?? "#38BDF8";
+  const accent = accentOverride || palette[2] || "#38BDF8";
   const ink = palette[3] ?? "#FFFFFF";
   const arch = template.motion_archetype ?? "dolly_letterbox";
   const heightCls = compact ? "h-28" : "h-36";
@@ -140,6 +141,35 @@ export function TemplateMotionPreview({ template, compact = false }: TemplateMot
             className="w-24 h-12 rounded-sm shadow-md rotate-2 -ml-16 border border-black/15 animate-pulse"
             style={{ backgroundColor: accent }}
           />
+        </div>
+      )}
+
+      {arch === "paper_billions" && (
+        <div className="absolute inset-0 flex items-center justify-between px-4 pt-5">
+          <div className="flex flex-col items-center animate-bounce">
+            <div className="size-7 rounded-full border-2 border-black bg-[#f6c7a1]" />
+            <div className="w-7 h-5 rounded-md border-2 border-black -mt-1" style={{ backgroundColor: accent }} />
+          </div>
+          <div className="h-14 w-24 rounded-lg border-2 border-[#78350f] bg-[#14532d] flex flex-col items-center justify-center p-1">
+            <span className="text-[8px] font-mono text-amber-200">STATS</span>
+            <span className="text-xs font-black animate-pulse" style={{ color: accent }}>18% ↑</span>
+          </div>
+        </div>
+      )}
+
+      {arch === "geoglobe_map" && (
+        <div className="absolute inset-0">
+          <div className="absolute left-3 top-6 h-12 w-16 rounded-full border border-black/30 bg-[#b5a888]" />
+          <div className="absolute right-4 top-5 h-10 w-14 rounded-full border border-black/30 animate-pulse" style={{ backgroundColor: accent }} />
+          <div className="absolute left-1/3 top-1/2 h-0.5 w-16 -rotate-6 bg-white animate-pulse" />
+        </div>
+      )}
+
+      {arch === "history_chapter" && (
+        <div className="absolute inset-0">
+          <div className="absolute inset-0 opacity-85" style={{ background: template.preview_gradient }} />
+          <div className="absolute inset-x-0 bottom-0 h-10 bg-slate-900/75" style={{ clipPath: "polygon(0 100%, 25% 20%, 55% 65%, 82% 10%, 100% 100%)" }} />
+          <div className="absolute inset-x-3 bottom-6 h-4 rounded-full bg-white/20 blur-sm animate-pulse" />
         </div>
       )}
 

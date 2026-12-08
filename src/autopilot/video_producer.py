@@ -156,18 +156,22 @@ def _build_multiscene_visual_track(
     job_id: str,
     target_w: int,
     target_h: int,
-    template_id: str = "cinematic_documentary",
+    template_id: str = "paper_billions_comedy",
+    voice_wav: Path | None = None,
+    accent_override: str = "",
 ) -> Path | None:
-    """Renders per-scene animated/B-roll segments driven by the chosen template recipe and stitches via concat."""
+    """Renders per-scene animated/B-roll segments driven by Wan 2.1, audio-synced Comedy/Map Canvas, or FFmpeg template fx."""
     if not scenes:
         return None
     from src.video_studio.template_recipes import get_template_recipe
 
     recipe = get_template_recipe(template_id)
+    if accent_override:
+        recipe = {**recipe, "palette": [*recipe.get("palette", ["#1A1D2E", "#312E81", "#22C55E"])[:3], accent_override]}
     fx = recipe.get("ffmpeg_fx", {})
     c_bg = fx.get("bg", "0x0f172a")
     c_card = fx.get("card", "0x1d4ed8")
-    c_accent = fx.get("accent", "0x38bdf8")
+    c_accent = f"0x{accent_override.lstrip('#')}" if accent_override else fx.get("accent", "0x38bdf8")
     eq_expr = fx.get("eq", "contrast=1.06:saturation=1.08")
     vig_expr = fx.get("vignette", "PI/6")
     use_letterbox = bool(fx.get("letterbox"))
@@ -182,6 +186,22 @@ def _build_multiscene_visual_track(
     y_offset = 0 if is_landscape else -50
 
     wan_clips = generate_scene_clips_with_continuity(scenes, work_tmp, job_id, prompt_style=recipe.get("prompt_style", ""))
+
+    # When Wan 2.1 GPU clips aren't active and the template uses a procedural canvas archetype (Paper Billions / GeoGlobe / HistoryChapter),
+    # render full audio-lip-synced 2D animated character/map/chart footage via Playwright Chromium + FFmpeg!
+    if not wan_clips and fx.get("canvas_mode") and voice_wav is not None:
+        from src.video_studio.comedy_canvas_renderer import render_canvas_story_track
+        canvas_mp4 = render_canvas_story_track(
+            scenes=scenes,
+            voice_wav=voice_wav,
+            out_mp4=work_tmp / f"{job_id}_canvas_story.mp4",
+            target_w=target_w,
+            target_h=target_h,
+            recipe=recipe,
+            fps=24,
+        )
+        if canvas_mp4 and canvas_mp4.exists():
+            return canvas_mp4
     scene_paths: List[Path] = []
     for idx, sc in enumerate(scenes):
         sc_dur = max(1.5, float(sc.get("duration_sec", sc.get("duration", 4.0)) or 4.0))
@@ -319,7 +339,15 @@ def produce_vertical_reel(
 
     # Build multi-scene animated visual track driven by the chosen template recipe
     stitched_visual = _build_multiscene_visual_track(
-        scenes, broll_list, work_tmp, job_id, target_w, target_h, template_id=template_id
+        scenes,
+        broll_list,
+        work_tmp,
+        job_id,
+        target_w,
+        target_h,
+        template_id=template_id,
+        voice_wav=voice_wav,
+        accent_override=str(story_plan.get("accent_color") or ""),
     )
     if stitched_visual and stitched_visual.exists():
         bg_input = ["-stream_loop", "-1", "-i", str(stitched_visual)]

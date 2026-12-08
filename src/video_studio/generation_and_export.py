@@ -186,6 +186,12 @@ def execute_project_version_render(
         plan["subtitles_enabled"] = ver.config.subtitles.enabled
         plan["voice_id"] = ver.config.voice.voice_id
         plan["music_enabled"] = ver.config.music_enabled
+        if ver.config.visual_style.accent_color:
+            plan["accent_color"] = ver.config.visual_style.accent_color
+        if ver.config.visual_style.pacing_mode:
+            plan["pacing_mode"] = ver.config.visual_style.pacing_mode
+        if ver.config.visual_style.camera_override:
+            plan["camera_override"] = ver.config.visual_style.camera_override
         if scope != "full_video" and instruction:
             plan = _reapply_revision_to_plan(plan, scope, instruction, ver.config, scene_num=scene_num)
 

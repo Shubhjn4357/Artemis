@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from src.config import OUTPUT_DIR
+from src.config import OUTPUT_DIR, WORKSPACE_DIR
 
 READY_DIR = OUTPUT_DIR / "ready_to_upload"
 
@@ -47,6 +47,8 @@ def list_all_storage_videos() -> List[Dict[str, Any]]:
     search_dirs = [
         (READY_DIR, "ready_to_upload"),
         (OUTPUT_DIR, "output"),
+        (OUTPUT_DIR / "exports", "output"),
+        (WORKSPACE_DIR / "animation" / "episodes", "output"),
     ]
 
     for dir_path, loc_tag in search_dirs:
@@ -60,9 +62,9 @@ def list_all_storage_videos() -> List[Dict[str, Any]]:
             seen_paths.add(resolved)
 
             stat = mp4.stat()
-            size_mb = round(stat.st_size / (1024 * 1024), 2)
-            if size_mb < 0.5:
+            if stat.st_size < 4096:
                 continue
+            size_mb = round(stat.st_size / (1024 * 1024), 2)
 
             meta_candidates = [
                 mp4.with_suffix(".json"),
@@ -106,3 +108,42 @@ def list_all_storage_videos() -> List[Dict[str, Any]]:
             })
 
     return items
+
+
+def delete_storage_video(path_or_filename: str) -> bool:
+    """Safely deletes a rendered MP4 and companion metadata/thumbnail inside OUTPUT_DIR or WORKSPACE_DIR."""
+    raw = (path_or_filename or "").strip()
+    if not raw:
+        return False
+
+    allowed_roots = [OUTPUT_DIR.resolve(), WORKSPACE_DIR.resolve()]
+    candidates: List[Path] = []
+    cand_direct = Path(raw)
+    if cand_direct.exists():
+        candidates.append(cand_direct)
+    name_only = Path(raw).name
+    for d in (READY_DIR, OUTPUT_DIR, OUTPUT_DIR / "exports", WORKSPACE_DIR / "animation" / "episodes"):
+        candidates.append(d / name_only)
+
+    deleted = False
+    for c in candidates:
+        try:
+            rc = c.resolve()
+            if not any(rc == root or root in rc.parents for root in allowed_roots):
+                continue
+            if rc.exists() and rc.is_file():
+                stem = rc.stem
+                parent = rc.parent
+                rc.unlink(missing_ok=True)
+                for sidecar in [
+                    parent / f"{stem}.json",
+                    parent / f"{stem}_metadata.json",
+                    parent / f"{stem}.jpg",
+                    parent / f"{stem}_thumbnail.jpg",
+                ]:
+                    sidecar.unlink(missing_ok=True)
+                deleted = True
+                break
+        except Exception:
+            continue
+    return deleted

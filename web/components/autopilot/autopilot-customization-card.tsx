@@ -25,10 +25,10 @@ export function AutopilotCustomizationCard({
   onRefresh,
 }: AutopilotCustomizationCardProps) {
   const [language, setLanguage] = useState("English");
-  const [videoFormat, setVideoFormat] = useState("9:16");
+  const [videoFormat, setVideoFormat] = useState("16:9");
   const [durationSec, setDurationSec] = useState(45);
-  const [visualStyleId, setVisualStyleId] = useState("auto");
-  const [voiceId, setVoiceId] = useState("auto");
+  const [visualStyleId, setVisualStyleId] = useState("paper_billions_comedy");
+  const [voiceId, setVoiceId] = useState("en-US-GuyNeural");
   const [captionStyleId, setCaptionStyleId] = useState("kinetic_yellow_pop");
   const [customTopic, setCustomTopic] = useState("");
   const [characterGuidance, setCharacterGuidance] = useState("");

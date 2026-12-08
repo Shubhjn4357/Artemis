@@ -83,7 +83,7 @@ export default function StylesGalleryPage() {
 
                 <Button asChild variant="outline" size="sm" className="w-full justify-between border-border">
                   <Link href={`/studio?style=${encodeURIComponent(st.template_id)}`}>
-                    <span>Use Recipe in Chat Studio</span>
+                    <span>Edit &amp; Use in Chat Studio</span>
                     <ArrowRight className="size-3.5" />
                   </Link>
                 </Button>

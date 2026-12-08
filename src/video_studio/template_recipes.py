@@ -47,6 +47,39 @@ def _recipe(
 
 STYLE_TEMPLATES: List[Dict[str, Any]] = [
     _recipe(
+        "paper_billions_comedy", "Paper Billions Comedy Explainer (Default)", "Shorts & Comic", "paper_billions",
+        "Round-headed 2D comedy cartoon characters, bold 2-3px outlines, chalkboard stats, cash towers, and snappy black gag cards.",
+        "whip_pan + reaction_zoom", "Fast 2-3s comedic gags, expressive brows & talking mouth sync",
+        ["#1A1D2E", "#312E81", "#22C55E", "#FACC15"], "Bold outlined comic speech & pill badges",
+        ["Business", "Tech", "Explainers", "Comedy", "Stories"], ["16:9", "9:16", "1:1"],
+        "linear-gradient(135deg, #1a1d2e 0%, #7c3aed 48%, #22c55e 100%)",
+        {"bg": "0x1a1d2e", "card": "0x312e81", "accent": "0xfacc15", "vignette": "PI/8", "letterbox": False, "scanline": False, "eq": "contrast=1.1:saturation=1.22", "canvas_mode": "paper_billions"},
+        "Paper Billions & OverSimplified 2D cartoon explainer: round-headed characters with 3px black ink outlines, oversized expressive eyes/eyebrows, glowing jacket/props, chalkboard stats, warehouse crates, and sudden black comic punchline cards",
+        "18% CHANCE?!",
+    ),
+    _recipe(
+        "geoglobe_history_map", "GeoGlobe Animated History Map", "Kinetic & Editorial", "geoglobe_map",
+        "Matte olive-tan & ocean-teal historical maps, sweeping border fills, chunky white arrows, top year timeline, and country mascots.",
+        "map_pan + continent_zoom", "Continuous pan across territories with animated country-character eyes & hands",
+        ["#4C7378", "#B5A888", "#DC2626", "#2563EB"], "Historical year timeline + clean serif labels",
+        ["History", "Geopolitics", "Geography", "War", "Empires"], ["16:9", "9:16", "1:1"],
+        "linear-gradient(135deg, #4c7378 0%, #b5a888 55%, #dc2626 100%)",
+        {"bg": "0x4c7378", "card": "0xb5a888", "accent": "0xdc2626", "vignette": "0", "letterbox": False, "scanline": False, "eq": "contrast=1.06:saturation=1.05", "canvas_mode": "geoglobe_map"},
+        "GeoGlobeTales historical map animation: matte olive-tan continents on muted teal sea, historical border fills, cartoon eyes/crowns/white-gloved hands on country silhouettes, white directional arrows, year timeline scrubber",
+        "1756 -> INDEPENDENCE",
+    ),
+    _recipe(
+        "history_chapter_doc", "HistoryChapter Misty Documentary", "3D & Cinema", "history_chapter",
+        "Photorealistic mountain vistas & heritage landmarks, drifting mist, waving flags, warm amber-slate grade, and measured Hinglish/English voice.",
+        "slow_drone_push + aerial_pan", "Slow 5-8s cinematic aerial reveals with subtle warm atmospheric haze",
+        ["#0F172A", "#334155", "#F59E0B", "#F8FAFC"], "Warm sunset amber documentary captions",
+        ["History", "India", "Himalayas", "Mysteries", "Biography"], ["16:9", "9:16"],
+        "linear-gradient(135deg, #0f172a 0%, #78350f 55%, #f59e0b 100%)",
+        {"bg": "0x0f172a", "card": "0x334155", "accent": "0xf59e0b", "vignette": "PI/5", "letterbox": True, "scanline": False, "eq": "contrast=1.09:saturation=1.06", "canvas_mode": "history_chapter"},
+        "HistoryChapter Official atmospheric documentary: ancient cliff monasteries in drifting mountain mist, sweeping valley drone shots, waving national flags over snow peaks, warm golden-hour rim light",
+        "MYSTERIOUS KINGDOM",
+    ),
+    _recipe(
         "cinematic_documentary", "Cinematic Documentary", "3D & Cinema", "dolly_letterbox",
         "Moody slate & amber contrast, slow dolly-in zoom, anamorphic vignette, and clean bottom editorial captions.",
         "dolly_in + slow_orbit", "Measured push-in curve with letterbox framing",
@@ -218,11 +251,15 @@ STYLE_TEMPLATES: List[Dict[str, Any]] = [
         ["#0D1B2A", "#7209B7", "#4CC9F0", "#F72585"], "Frosted glass pill kinetic subs",
         ["App Launch", "Product", "Music"], ["9:16", "16:9", "1:1"],
         "linear-gradient(135deg, #0d1b2a 0%, #7209b7 50%, #4cc9f0 100%)",
-        {"bg": "0x0d1b2a", "card": "0x7209b7", "accent": "0x4cc9f0", "vignette": "PI/7", "letterbox": False, "scanline": False, "eq": "contrast=1.06:saturation=1.25"},
+        {"bg": "0x0d1b2a", "card": "0x7209b7", "accent": "0x4cc9f0", "vignette": "PI/7", "letterbox": False, "scanline": False, "eq": "contrast=1.06:saturation=1.25", "canvas_mode": "paper_billions"},
         "Apple-style frosted glassmorphism 3D product stage, soft iridescent aurora gradients, smooth specular highlights",
         "SMOOTH GLASS UI",
     ),
 ]
+
+from src.video_studio.template_recipes_extra import make_extra_recipes as _make_extra_recipes  # noqa: E402
+
+STYLE_TEMPLATES.extend(_make_extra_recipes(_recipe))
 
 
 def get_template_recipe(template_id: str) -> Dict[str, Any]:
