@@ -98,9 +98,38 @@ export async function cancelJobById(id: string) {
   return true;
 }
 
+export async function deleteJobById(id: string) {
+  await ensureDatabase();
+  await db.delete(queueJobs).where(eq(queueJobs.id, id));
+  return true;
+}
+
 export async function getQueueTelemetry() {
   await ensureDatabase();
   const all = await db.select().from(queueJobs).orderBy(desc(queueJobs.createdAt)).limit(50);
+
+  // Auto-recover jobs stuck in running/queued after a backend redeploy or timeout (>10 min)
+  const cutoffMs = Date.now() - 10 * 60 * 1000;
+  const nowIso = new Date().toISOString();
+  for (const job of all) {
+    if (job.status === "running" || job.status === "queued") {
+      const updatedMs = Date.parse(job.updatedAt || job.createdAt || "");
+      if (Number.isFinite(updatedMs) && updatedMs < cutoffMs) {
+        await db
+          .update(queueJobs)
+          .set({
+            status: "failed",
+            error: "Backend restarted or timed out — click Retry to restart",
+            message: "Backend restarted or timed out",
+            updatedAt: nowIso,
+          })
+          .where(eq(queueJobs.id, job.id));
+        job.status = "failed";
+        job.error = "Backend restarted or timed out — click Retry to restart";
+      }
+    }
+  }
+
   const active = all.filter((j) => j.status === "running");
   const queued = all.filter((j) => j.status === "queued");
   const completed = all.filter((j) => j.status === "completed");

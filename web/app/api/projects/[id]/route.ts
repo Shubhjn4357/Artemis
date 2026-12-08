@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveBackendUrl } from "@/lib/backend-url";
 import { findProjectById, updateProjectRecord, removeProject } from "@/lib/db/repositories/projects";
 
 export const dynamic = "force-dynamic";
-
-const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
 
 export async function GET(
   _req: NextRequest,
@@ -36,7 +35,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -44,9 +43,10 @@ export async function DELETE(
     await removeProject(id);
 
     try {
-      const delRes = await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const backendUrl = await resolveBackendUrl(req);
+      const delRes = await fetch(`${backendUrl}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!delRes.ok && delRes.status === 404) {
-        await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+        await fetch(`${backendUrl}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
       }
     } catch {
       // Backend best-effort

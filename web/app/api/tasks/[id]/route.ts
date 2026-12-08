@@ -1,20 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveBackendUrl } from "@/lib/backend-url";
 import { findProjectById, removeProject, updateProjectRecord } from "@/lib/db/repositories/projects";
 
 export const dynamic = "force-dynamic";
 
-const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
-
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
+    const backendUrl = await resolveBackendUrl(req);
     const project = await findProjectById(id);
 
     if (project) {
-      // If project is still marked processing, check if FastAPI backend has latest progress
       let status = project.status;
       let progress = project.progress;
       let progressMessage = project.progressMessage;
@@ -22,9 +21,9 @@ export async function GET(
 
       if (status === "processing") {
         try {
-          let pyRes = await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`);
+          let pyRes = await fetch(`${backendUrl}/api/projects/${encodeURIComponent(id)}`);
           if (!pyRes.ok) {
-            pyRes = await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`);
+            pyRes = await fetch(`${backendUrl}/api/tasks/${encodeURIComponent(id)}`);
           }
           if (pyRes.ok) {
             const pyProj = await pyRes.json();
@@ -32,9 +31,16 @@ export async function GET(
             progress = pyProj.progress ?? progress;
             progressMessage = pyProj.progress_message ?? progressMessage;
             clipsCount = pyProj.clips_count || clipsCount;
+          } else if (pyRes.status === 404) {
+            const ageMs = Date.now() - Date.parse(project.updatedAt || project.createdAt || "");
+            if (Number.isFinite(ageMs) && ageMs > 45_000) {
+              status = "failed";
+              progressMessage = "Backend restarted or reset — click Retry to restart.";
+              await updateProjectRecord(id, { status: "failed", progressMessage });
+            }
           }
         } catch {
-          // Backend call failed, keep existing values
+          // Backend unreachable; keep existing D1 state
         }
       }
 
@@ -60,7 +66,7 @@ export async function GET(
 
     // Direct lookup in FastAPI projects
     try {
-      const pyRes = await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`);
+      const pyRes = await fetch(`${backendUrl}/api/projects/${encodeURIComponent(id)}`);
       if (pyRes.ok) {
         const p = await pyRes.json();
         return NextResponse.json({
@@ -107,7 +113,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -116,9 +122,10 @@ export async function DELETE(
 
     // Forward deletion to FastAPI backend to purge media, cancel jobs, and remove from projects.json
     try {
-      const delRes = await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const backendUrl = await resolveBackendUrl(req);
+      const delRes = await fetch(`${backendUrl}/api/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!delRes.ok && delRes.status === 404) {
-        await fetch(`${BACKEND_BASE}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+        await fetch(`${backendUrl}/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
       }
     } catch {
       // Backend best-effort
