@@ -126,23 +126,50 @@ def run_autopilot_cycle(
     checkpoint: Dict[str, Any] = {"cycle_id": cycle_id}
 
     try:
-        # 1. DISCOVER + RESEARCH
-        _save_job(st, job_id, idem_key, "DISCOVER", "running", checkpoint, cycle_id=cycle_id)
-        st.log_event("DISCOVER", "Discovering 15 candidates across Batches A, B, and C", job_id=job_id)
-        candidates = discover_15_candidates(st, cycle_id, offline_mode=offline_research)
-
-        # 2. RANK + SELECT (3-stage tournament)
-        _save_job(st, job_id, idem_key, "RANK", "running", checkpoint, cycle_id=cycle_id)
-        weights = get_niche_learning_weights(st)
-        tournament = run_three_stage_tournament(st, cycle_id, candidates, niche_weights=weights)
-        opp = tournament["opportunity"]
-        checkpoint["winner_niche"] = tournament["winner"]["niche_name"]
-        checkpoint["opportunity_id"] = opp["id"]
+        # 1. Check if a queued multi-branch opportunity is waiting before running fresh discovery
+        queued_opp_row = None
         with st._conn() as conn:
-            conn.execute(
-                "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=?",
-                (tournament["winner"]["niche_name"], json.dumps({"stage2_report": tournament["stage2_report"]}), utc_now_iso(), cycle_id),
-            )
+            queued_opp_row = conn.execute(
+                "SELECT * FROM content_opportunities WHERE status='queued' ORDER BY created_at ASC, rowid ASC LIMIT 1"
+            ).fetchone()
+            if queued_opp_row:
+                conn.execute("UPDATE content_opportunities SET status='selected' WHERE id=?", (queued_opp_row["id"],))
+
+        if queued_opp_row:
+            opp = {
+                "id": queued_opp_row["id"],
+                "cycle_id": queued_opp_row["cycle_id"],
+                "niche_name": queued_opp_row["niche_name"],
+                "topic": queued_opp_row["topic"],
+                "selected_format": queued_opp_row["selected_format"],
+                "selected_angle": json.loads(queued_opp_row["selected_angle_json"]),
+                "alternatives": json.loads(queued_opp_row["alternatives_json"]),
+                "expected_duration_sec": int(cfg.get("target_duration_seconds", 42)),
+            }
+            winner_niche = opp["niche_name"]
+            winner_obj: Dict[str, Any] = {"niche_name": winner_niche, "selected_format": opp["selected_format"]}
+            checkpoint["winner_niche"] = winner_niche
+            checkpoint["opportunity_id"] = opp["id"]
+            st.log_event("SELECT", f"Picked queued branch topic: {opp['niche_name']} — {opp['topic'][:60]}", job_id=job_id)
+        else:
+            # DISCOVER + RESEARCH + RANK ALL BRANCHES
+            _save_job(st, job_id, idem_key, "DISCOVER", "running", checkpoint, cycle_id=cycle_id)
+            st.log_event("DISCOVER", "Discovering candidates across Batches A, B, and C", job_id=job_id)
+            candidates = discover_15_candidates(st, cycle_id, offline_mode=offline_research)
+
+            _save_job(st, job_id, idem_key, "RANK", "running", checkpoint, cycle_id=cycle_id)
+            weights = get_niche_learning_weights(st)
+            tournament = run_three_stage_tournament(st, cycle_id, candidates, niche_weights=weights)
+            opp = tournament["opportunity"]
+            winner_obj = tournament["winner"]
+            winner_niche = winner_obj["niche_name"]
+            checkpoint["winner_niche"] = winner_niche
+            checkpoint["opportunity_id"] = opp["id"]
+            with st._conn() as conn:
+                conn.execute(
+                    "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=?",
+                    (winner_niche, json.dumps({"stage2_report": tournament["stage2_report"]}), utc_now_iso(), cycle_id),
+                )
 
         # Check kill switch before heavy video generation
         if not force_run and not st.get_config().get("enabled", False):
@@ -201,7 +228,7 @@ def run_autopilot_cycle(
         # 6. LEARN + COMPLETE
         record_performance_snapshot(
             st,
-            niche_name=tournament["winner"]["niche_name"],
+            niche_name=winner_niche,
             hook_type="curiosity_gap",
             video_format=opp["selected_format"],
             platform="internal_baseline",
@@ -219,12 +246,12 @@ def run_autopilot_cycle(
             output_ref=produced["file_path"],
             completed=True,
         )
-        st.log_event("NEXT_CYCLE", f"Cycle completed for {tournament['winner']['niche_name']}", job_id=job_id)
+        st.log_event("NEXT_CYCLE", f"Cycle completed for {winner_niche}", job_id=job_id)
         return {
             "status": "completed",
             "cycle_id": cycle_id,
             "job_id": job_id,
-            "winner": tournament["winner"],
+            "winner": winner_obj,
             "opportunity": opp,
             "artifact": produced,
             "qa": qa,

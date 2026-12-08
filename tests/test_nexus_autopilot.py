@@ -143,3 +143,21 @@ def test_magi2_preview_registered_and_engine_router():
     assert "-metadata" in meta_args
     assert "title=Test Viral Short" in meta_args
     assert "keywords=ai, shorts, viral" in meta_args
+
+
+
+def test_multi_branch_queueing(tmp_path: Path):
+    from src.autopilot.discovery import discover_15_candidates
+    from src.autopilot.tournament import run_three_stage_tournament
+    from src.autopilot.video_producer import resolve_aspect_dimensions
+
+    store = AutopilotStore(db_path=tmp_path / "autopilot_branches.db")
+    cands = discover_15_candidates(store, "cyc-branch", offline_mode=True)
+    res = run_three_stage_tournament(store, "cyc-branch", cands)
+    assert len(res["branch_winners"]) == 3
+    with store._conn() as conn:
+        queued_count = conn.execute("SELECT COUNT(*) FROM content_opportunities WHERE status='queued'").fetchone()[0]
+    assert queued_count >= 2
+    assert resolve_aspect_dimensions("16:9") == (1920, 1080)
+    assert resolve_aspect_dimensions("1:1") == (1080, 1080)
+    assert resolve_aspect_dimensions("9:16") == (1080, 1920)

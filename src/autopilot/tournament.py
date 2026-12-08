@@ -192,26 +192,51 @@ def run_three_stage_tournament(
         "alternatives": [a for a in angles if a["id"] != selected_angle["id"]],
         "expected_duration_sec": 42,
     }
+    # Collect top winner from EACH branch (A, B, C) followed by all other eligible ranked topics (non-repetitive)
+    branch_winners = [batch_results[b][0] for b in ("A", "B", "C") if batch_results.get(b)]
+    all_eligible = sorted([x for x in scored if x["score_detail"]["eligible"]], key=lambda x: x["score"], reverse=True)
+    ordered_queue: List[Dict[str, Any]] = []
+    seen_ids = set()
+    for cand in [winner, *branch_winners, *all_eligible]:
+        if cand["id"] not in seen_ids:
+            seen_ids.add(cand["id"])
+            ordered_queue.append(cand)
+
     with store._conn() as conn:
-        conn.execute(
-            """INSERT INTO content_opportunities
-            (id, cycle_id, niche_name, topic, selected_format, selected_angle_json, alternatives_json, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                opp_id,
-                cycle_id,
-                winner["niche_name"],
-                topic,
-                winner["selected_format"],
-                json.dumps(selected_angle),
-                json.dumps(opportunity["alternatives"]),
-                "selected",
-                now,
-            ),
-        )
+        recent_rows = conn.execute("SELECT topic FROM content_opportunities ORDER BY created_at DESC LIMIT 50").fetchall()
+        recent_topics = {str(r["topic"]).strip().lower() for r in recent_rows}
+
+        for idx, cand in enumerate(ordered_queue):
+            cand_topic = cand.get("top_topic") or f"The breakthrough reshaping {cand['niche_name']}"
+            if idx > 0 and cand_topic.strip().lower() in recent_topics:
+                continue
+            cand_opp_id = opp_id if idx == 0 else f"opp-{uuid.uuid4().hex[:8]}"
+            cand_angle = {
+                **selected_angle,
+                "hook": f"What happens if {cand_topic[:55]} changes everything?",
+            } if idx > 0 else selected_angle
+            cand_alts = opportunity["alternatives"] if idx == 0 else []
+            cand_status = "selected" if idx == 0 else "queued"
+            conn.execute(
+                """INSERT INTO content_opportunities
+                (id, cycle_id, niche_name, topic, selected_format, selected_angle_json, alternatives_json, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    cand_opp_id,
+                    cycle_id,
+                    cand["niche_name"],
+                    cand_topic,
+                    cand["selected_format"],
+                    json.dumps(cand_angle),
+                    json.dumps(cand_alts),
+                    cand_status,
+                    now,
+                ),
+            )
 
     return {
         "batches": batch_results,
+        "branch_winners": branch_winners,
         "stage1_finalists": stage1_finalists,
         "stage2_top3": stage2_top3,
         "stage2_report": stage2_report,

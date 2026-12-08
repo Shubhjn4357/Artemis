@@ -15,12 +15,16 @@ from typing import Any, Dict, List
 
 from src.config import OUTPUT_DIR, WORKSPACE_DIR
 
-try:
-    import spaces  # type: ignore
-    HAS_ZEROGPU = True
-except Exception:
+if os.getenv("USE_HF_ZEROGPU", "").lower() == "true":
+    try:
+        import spaces  # type: ignore
+        HAS_ZEROGPU = True
+    except Exception:
+        HAS_ZEROGPU = False
+else:
     HAS_ZEROGPU = False
 
+if not HAS_ZEROGPU:
     class _NoopSpaces:
         @staticmethod
         def GPU(*args, **kwargs):

@@ -20,10 +20,11 @@ if Path("/data").is_dir():
     os.environ.setdefault("WORKSPACE_DIR", "/data/workspace")
     os.environ.setdefault("OUTPUT_DIR", "/data/output")
 
-try:
-    import spaces  # noqa: F401 - ZeroGPU requires early import
-except ImportError:
-    pass
+if os.getenv("USE_HF_ZEROGPU", "").lower() == "true":
+    try:
+        import spaces  # noqa: F401 - ZeroGPU requires early import when enabled
+    except ImportError:
+        pass
 
 import gradio as gr
 import uvicorn

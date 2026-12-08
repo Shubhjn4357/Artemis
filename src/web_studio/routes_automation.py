@@ -25,14 +25,36 @@ _cycle_lock = threading.Lock()
 _cycle_running = False
 
 
-def _run_cycle_bg(offline_research: bool = False, skip_publish: bool = False) -> None:
+def _run_cycle_bg(
+    offline_research: bool = False,
+    skip_publish: bool = False,
+    continuous: bool = True,
+) -> None:
     global _cycle_running
     with _cycle_lock:
         if _cycle_running:
             return
         _cycle_running = True
+    import time
     try:
-        run_autopilot_cycle(offline_research=offline_research, skip_publish=skip_publish)
+        while True:
+            store = get_autopilot_store()
+            cfg = store.get_config()
+            if continuous and not cfg.get("enabled", False):
+                break
+            try:
+                res = run_autopilot_cycle(store, offline_research=offline_research, skip_publish=skip_publish)
+                if res.get("status") in ("paused", "blocked_storage"):
+                    break
+            except Exception as exc:
+                store.log_event("LOOP_ERROR", f"Cycle failed, retrying in 10s: {exc}", level="error")
+                time.sleep(10)
+                if not continuous:
+                    break
+                continue
+            if not continuous:
+                break
+            time.sleep(2)
     finally:
         with _cycle_lock:
             _cycle_running = False
