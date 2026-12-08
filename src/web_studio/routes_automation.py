@@ -351,3 +351,37 @@ async def post_automation_performance(req: PerformancePostRequest):
         saves=req.saves,
     )
     return api_success({"snapshot": rec})
+
+
+
+@automation_router.get("/references")
+async def get_reference_profiles():
+    from src.reference_engine.reference_profile import ensure_default_references_analyzed
+
+    profiles = ensure_default_references_analyzed()
+    return api_success({"profiles": [p.model_dump() for p in profiles]})
+
+
+@automation_router.post("/references/analyze")
+async def post_analyze_reference(payload: Dict[str, Any]):
+    from src.reference_engine.reference_profile import build_and_save_reference_profile
+
+    source = str(payload.get("source") or "").strip()
+    if not source:
+        raise HTTPException(status_code=400, detail="Missing source URL or file path")
+    transcript = payload.get("transcript")
+    authorized = bool(payload.get("authorized_local_file", False))
+    prof = build_and_save_reference_profile(source, transcript_text=transcript, authorized_local_file=authorized)
+    return api_success({"profile": prof.model_dump()})
+
+
+@automation_router.get("/models/benchmark-magi2")
+async def get_benchmark_magi2():
+    from src.reference_engine.model_orchestrator import benchmark_magi2_preview, select_best_engine_for_task
+
+    rep = benchmark_magi2_preview()
+    return api_success({
+        "magi2": rep.model_dump(),
+        "complex_visual_route": select_best_engine_for_task("complex_visual", rep),
+        "lightweight_broll_route": select_best_engine_for_task("lightweight_broll", rep),
+    })

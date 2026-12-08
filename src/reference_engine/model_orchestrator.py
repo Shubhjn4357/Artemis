@@ -1,0 +1,66 @@
+"""Model Orchestrator: benchmarks Magi-2 Preview safely and routes scenes across Wan 2.1, Qwen, Whisper, and FFmpeg."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any, Dict
+
+from src.reference_engine.schemas import Magi2BenchmarkReport
+
+
+def benchmark_magi2_preview() -> Magi2BenchmarkReport:
+    """Inspects host RAM/VRAM and /data/hf_cache to verify Magi-2 Preview feasibility before routing."""
+    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache")) / "sand-ai--MAGI-2-preview"
+    cached = cache_dir.exists() and any(cache_dir.iterdir()) if cache_dir.exists() else False
+
+    sys_ram_gb = 0.0
+    try:
+        import psutil
+        sys_ram_gb = round(psutil.virtual_memory().total / (1024 ** 3), 2)
+    except Exception:
+        pass
+
+    cuda_avail = False
+    vram_gb = 0.0
+    try:
+        import torch  # type: ignore
+        cuda_avail = bool(torch.cuda.is_available())
+        if cuda_avail:
+            vram_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024 ** 3), 2)
+    except Exception:
+        pass
+
+    # 114B total (~228GB weights) cannot load directly into standard single-GPU VRAM without CPU/NVMe offload
+    feasible = cached and cuda_avail and (vram_gb >= 80.0 or sys_ram_gb >= 128.0)
+    note = (
+        f"Cached={cached}, RAM={sys_ram_gb}GB, CUDA={cuda_avail} (VRAM={vram_gb}GB). "
+        "Magi-2 Preview stays optional fallback behind Wan 2.1 unless >=80GB VRAM or >=128GB offload RAM is present."
+    )
+    return Magi2BenchmarkReport(
+        cached_in_storage=cached,
+        system_ram_gb=sys_ram_gb,
+        cuda_available=cuda_avail,
+        vram_gb=vram_gb,
+        offload_required=vram_gb < 160.0,
+        feasible_on_current_host=feasible,
+        notes=note,
+    )
+
+
+def select_best_engine_for_task(task: str, magi2_report: Magi2BenchmarkReport | None = None) -> Dict[str, Any]:
+    """Routes each task to the benchmarked preferred engine without blocking on unavailable heavy models."""
+    rep = magi2_report or benchmark_magi2_preview()
+    mapping = {
+        "lightweight_broll": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+        "complex_visual": "sand-ai/MAGI-2-preview" if rep.feasible_on_current_host else "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+        "scene_understanding": "Qwen/Qwen2.5-VL-3B-Instruct",
+        "script_and_hooks": "Qwen/Qwen2.5-1.5B-Instruct",
+        "speech_transcription": "Systran/faster-whisper-small",
+        "timeline_and_rendering": "python+ffmpeg",
+    }
+    return {
+        "task": task,
+        "selected_engine": mapping.get(task, "python+ffmpeg"),
+        "magi2_feasible": rep.feasible_on_current_host,
+    }

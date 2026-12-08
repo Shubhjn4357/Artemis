@@ -166,12 +166,16 @@ def fetch_pixabay_broll_optional(query: str, store: AutopilotStore) -> List[Dict
     try:
         r = requests.get(
             "https://pixabay.com/api/videos/",
-            params={"key": api_key, "q": query, "per_page": 3},
+            params={"key": api_key, "q": query, "per_page": 10},
             timeout=10,
         )
         if not r.ok:
             return []
-        for hit in r.json().get("hits", [])[:1]:
+        blocked_tags = ("subscribe", "outro", "intro", "thank", "banner", "button", "like", "endscreen", "text")
+        for hit in r.json().get("hits", []):
+            tags_low = str(hit.get("tags", "")).lower()
+            if any(b in tags_low for b in blocked_tags):
+                continue
             videos = hit.get("videos", {})
             vid = videos.get("medium") or videos.get("small") or videos.get("tiny")
             if not vid or not vid.get("url"):

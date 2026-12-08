@@ -12,6 +12,9 @@ from typing import Any, Dict, List
 from pydantic import BaseModel, Field
 
 from src.autopilot.store import AutopilotStore, utc_now_iso
+from src.reference_engine.analyzers import analyze_camera_direction
+from src.reference_engine.dynamic_timeline import assemble_dynamic_scene_plan
+from src.reference_engine.natural_narration import write_conversational_beats
 from src.viral.virality_ranker import score_hook_text
 
 
@@ -26,6 +29,8 @@ class StoryScene(BaseModel):
     sfx_cue: str = "whoosh"
     sfx_volume: float = 0.5
     zoom_mode: str = "punch_in"
+    camera: Dict[str, Any] = Field(default_factory=dict)
+    delivery: Dict[str, Any] = Field(default_factory=dict)
 
 
 class StoryPlanSchema(BaseModel):
@@ -65,7 +70,7 @@ def generate_and_score_hooks(topic: str, niche_name: str) -> List[Dict[str, Any]
 
 
 def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_duration: int = 42) -> Dict[str, Any]:
-    """Builds a Pydantic-validated 6-beat high-retention storyboard and persists it."""
+    """Builds a Pydantic-validated dynamic storyboard with natural spoken beats, delivery direction, and camera paths."""
     topic = opportunity["topic"]
     niche = opportunity["niche_name"]
     fmt = opportunity["selected_format"]
@@ -73,34 +78,44 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     hooks = generate_and_score_hooks(topic, niche)
     best_hook = hooks[0]
 
-    # Allocate 6 narrative beats summing cleanly to target_duration (clamped 25..60s)
-    dur = max(25.0, min(60.0, float(target_duration)))
-    ratios = [0.08, 0.12, 0.22, 0.28, 0.20, 0.10]
-    beat_defs = [
-        ("0-2s Hook", best_hook["text"], f"High-contrast title reveal for {niche}", "cinematic_hit", "punch_in"),
-        ("2-6s Premise", f"To understand why {topic[:50]} matters, look at the core mechanism.", f"Clean diagram introducing {niche}", "whoosh", "ken_burns"),
-        ("6-15s Context", "Most people only see the headline, not the shift happening underneath.", f"Contextual B-roll and kinetic data callout for {niche}", "riser", "smooth_pan"),
-        ("15-30s Reveal", f"When you trace {topic[:42]}, three clear patterns emerge immediately.", f"Animated progression showing cause and effect", "cinematic_hit", "punch_in"),
-        ("30-45s Payoff", "That explains why creators and teams watching this metric are adjusting early.", f"Payoff summary visual with clean stat highlight", "whoosh", "punch_out"),
-        ("Loop Closing", "And that brings us right back to the question at the start.", f"Visual loop transition matching opening frame", "ambient_fade", "ken_burns"),
-    ]
+    beats = write_conversational_beats(topic, niche, best_hook["text"], depth="detailed")
+    cameras = analyze_camera_direction({"aspect_preference": "9:16"})
+    plan_id = f"story-{uuid.uuid4().hex[:8]}"
+    dyn = assemble_dynamic_scene_plan(
+        story_id=plan_id,
+        topic=topic,
+        niche_name=niche,
+        beats=beats,
+        camera_cycle=cameras,
+        aspect_ratio="9:16",
+        profile_type="shorts",
+    )
+
+    # Ensure shorts duration comfortably lands above 25s minimum without artificial stretching of short dialogues
+    raw_total = dyn.total_duration_seconds
+    scale = max(1.0, min(1.4, 27.0 / max(1.0, raw_total))) if raw_total < 26.0 else 1.0
 
     scenes: List[StoryScene] = []
     cursor = 0.0
-    for idx, (ratio, (purpose, narration, visual, sfx, zoom)) in enumerate(zip(ratios, beat_defs)):
-        seg_dur = round(dur * ratio, 2)
+    for idx, sc in enumerate(dyn.scenes):
+        seg_dur = round(sc.duration * scale, 2)
+        sfx = sc.sound[0] if sc.sound else "whoosh"
+        cam_move = sc.camera.movement
+        zoom = "ken_burns" if cam_move in ("orbit", "parallax") else ("punch_out" if cam_move == "pull_back" else "punch_in")
         scenes.append(
             StoryScene(
                 scene_index=idx + 1,
                 start_sec=round(cursor, 2),
                 duration_sec=seg_dur,
-                purpose=purpose,
-                narration=narration,
-                visual_direction=visual,
-                caption_text=narration,
+                purpose=sc.purpose,
+                narration=sc.narration,
+                visual_direction=sc.visual,
+                caption_text=sc.caption_text or sc.narration,
                 sfx_cue=sfx,
                 sfx_volume=0.55 if sfx == "cinematic_hit" else 0.4,
                 zoom_mode=zoom,
+                camera=sc.camera.model_dump(),
+                delivery=sc.delivery.model_dump(),
             )
         )
         cursor += seg_dur
@@ -116,7 +131,6 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         scenes=scenes,
     )
 
-    plan_id = f"story-{uuid.uuid4().hex[:8]}"
     payload = {"id": plan_id, **plan.model_dump()}
     with store._conn() as conn:
         conn.execute(

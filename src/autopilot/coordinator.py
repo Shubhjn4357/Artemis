@@ -12,7 +12,11 @@ from typing import Any, Dict, Optional
 from src.autopilot.discovery import discover_15_candidates
 from src.autopilot.learning import get_niche_learning_weights, record_performance_snapshot
 from src.autopilot.publisher import publish_artifact_idempotent
-from src.autopilot.qa_and_metadata import generate_platform_metadata, run_automated_qa
+from src.autopilot.qa_and_metadata import (
+    generate_platform_metadata,
+    inspect_video_frame_and_audio_95,
+    run_automated_qa,
+)
 from src.autopilot.store import AutopilotStore, get_autopilot_store, utc_now_iso, verify_storage_capacity
 from src.autopilot.story_engine import build_story_plan
 from src.autopilot.tournament import run_three_stage_tournament
@@ -185,9 +189,17 @@ def run_autopilot_cycle(
         produced = produce_vertical_reel(st, story_plan, job_id=job_id)
         checkpoint["artifact_id"] = produced["artifact_id"]
 
-        # 4. QUALITY_CHECK
+        # 4. QUALITY_CHECK + 9.5/10 Iterative Self-Healing Loop
         _save_job(st, job_id, idem_key, "QUALITY_CHECK", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
         qa = run_automated_qa(st, produced["file_path"], story_plan, produced["asset_ids"])
+        rubric_95 = inspect_video_frame_and_audio_95(produced["file_path"], story_plan, qa)
+        if not rubric_95["passed_95"]:
+            st.log_event("QA_REFINE", f"Score {rubric_95['overall_10']}/10 < 9.5; applying fixes {rubric_95['fixes_needed']}", job_id=job_id)
+            story_plan["max_words_per_beat"] = 2
+            produced = produce_vertical_reel(st, story_plan, job_id=job_id)
+            qa = run_automated_qa(st, produced["file_path"], story_plan, produced["asset_ids"])
+            rubric_95 = inspect_video_frame_and_audio_95(produced["file_path"], story_plan, qa)
+        qa["rubric_95"] = rubric_95
         metadata = generate_platform_metadata(story_plan)
 
         with st._conn() as conn:

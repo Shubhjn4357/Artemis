@@ -61,6 +61,37 @@ def synthesize_story_voiceover(
     out_audio_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_mp3 = out_audio_path.with_suffix(".mp3")
 
+    if scenes and any(s.get("delivery") for s in scenes):
+        try:
+            from src.reference_engine.natural_narration import synthesize_natural_narration
+            from src.reference_engine.schemas import DeliveryDirection
+
+            beats = [
+                {
+                    "line": str(s.get("narration", "")).strip(),
+                    "delivery": DeliveryDirection.model_validate(s["delivery"]),
+                }
+                for s in scenes
+                if s.get("narration")
+            ]
+            if beats:
+                nat_res = synthesize_natural_narration(
+                    beats,
+                    out_audio_path,
+                    hinglish=(lang in ("hinglish", "en-in")),
+                )
+                if nat_res.get("ok") and out_audio_path.exists():
+                    return {
+                        "ok": True,
+                        "voice": nat_res.get("voice_id", voice),
+                        "language": lang,
+                        "audio_path": str(out_audio_path),
+                        "fallback": False,
+                        "natural_pacing": True,
+                    }
+        except Exception:
+            pass
+
     try:
         try:
             loop = asyncio.get_running_loop()

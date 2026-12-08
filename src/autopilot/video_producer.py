@@ -27,18 +27,28 @@ def _ass_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{rem:02d}"
 
 
-def build_animated_ass_subtitles(scenes: List[Dict[str, Any]], out_ass: Path) -> Path:
-    """Writes platform-safe 1080x1920 ASS animated subtitles synchronized to story scenes."""
-    header = """[Script Info]
+def build_animated_ass_subtitles(
+    scenes: List[Dict[str, Any]],
+    out_ass: Path,
+    play_res_x: int = 1080,
+    play_res_y: int = 1920,
+    max_words_per_beat: int = 3,
+) -> Path:
+    """Writes overflow-safe kinetic ASS subtitles chunked into 2-4 word rhythmic beats."""
+    font_size = max(40, min(54, int(play_res_x * 0.05)))
+    margin_lr = max(90, int(play_res_x * 0.11))
+    margin_v = max(140, int(play_res_y * 0.15))
+    header = f"""[Script Info]
 Title: NEXUS Viral Autopilot Captions
 ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
-WrapStyle: 2
+PlayResX: {play_res_x}
+PlayResY: {play_res_y}
+WrapStyle: 0
+ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: HookStyle,Arial,64,&H0000D7FF,&H00FFFFFF,&H00101828,&H96000000,-1,0,0,0,100,100,0,0,3,6,0,2,80,80,340,1
+Style: HookStyle,Arial,{font_size},&H0000E5FF,&H00FFFFFF,&H000F172A,&HA0000000,-1,0,0,0,100,100,0,0,1,4,2,2,{margin_lr},{margin_lr},{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -46,15 +56,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     lines = [header]
     for sc in scenes:
         t0 = float(sc["start_sec"])
-        t1 = t0 + float(sc["duration_sec"])
+        dur = max(0.5, float(sc["duration_sec"]))
         text = str(sc.get("caption_text") or sc.get("narration") or "").replace("\n", " ").strip()
         if not text:
             continue
-        # Word-by-word karaoke sweep highlight + subtle pop-in scale
         words = text.split()
-        per_word_cs = max(8, int((float(sc["duration_sec"]) * 100) / max(1, len(words))))
-        karaoke_text = "{\\fad(120,100)}" + " ".join(f"{{\\kf{per_word_cs}}}{w}" for w in words)
-        lines.append(f"Dialogue: 0,{_ass_time(t0)},{_ass_time(t1)},HookStyle,,0,0,0,,{karaoke_text}\n")
+        # Split into clean 2-3 word kinetic beats so lines never overflow horizontally
+        chunks = [
+            words[i : i + max_words_per_beat]
+            for i in range(0, len(words), max_words_per_beat)
+        ]
+        chunk_dur = dur / max(1, len(chunks))
+        for idx, chunk in enumerate(chunks):
+            c_start = t0 + idx * chunk_dur
+            c_end = t0 + (idx + 1) * chunk_dur
+            per_word_cs = max(8, int((chunk_dur * 100) / max(1, len(chunk))))
+            pop = r"{\fscx108\fscy108\t(0,85,\fscx100\fscy100)\fad(60,60)}"
+            karaoke = " ".join(f"{{\\kf{per_word_cs}}}{w}" for w in chunk)
+            lines.append(f"Dialogue: 0,{_ass_time(c_start)},{_ass_time(c_end)},HookStyle,,0,0,0,,{pop}{karaoke}\n")
 
     out_ass.parent.mkdir(parents=True, exist_ok=True)
     out_ass.write_text("".join(lines), encoding="utf-8")
@@ -117,7 +136,14 @@ def produce_vertical_reel(
     total_dur = max(25.0, float(story_plan.get("total_duration_sec", 30.0)))
     target_w, target_h = resolve_aspect_dimensions(str(story_plan.get("aspect_ratio", "9:16")))
     scenes = story_plan.get("scenes", [])
-    ass_path = build_animated_ass_subtitles(scenes, work_tmp / f"{job_id}_captions.ass")
+    max_words = int(story_plan.get("max_words_per_beat", 3))
+    ass_path = build_animated_ass_subtitles(
+        scenes,
+        work_tmp / f"{job_id}_captions.ass",
+        play_res_x=target_w,
+        play_res_y=target_h,
+        max_words_per_beat=max_words,
+    )
     out_mp4 = OUTPUT_DIR / f"nexus_{job_id}.mp4"
 
     broll_list = assets.get("broll", [])
@@ -132,23 +158,27 @@ def produce_vertical_reel(
     # Escape path for FFmpeg subtitles filter on Windows/Linux
     ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
 
+    fg_w = int(target_w * 0.94)
+    fg_h = int(target_h * 0.68)
     if broll_list:
         first_broll = broll_list[0]
         if first_broll.get("category") == "broll_image":
             bg_input = ["-loop", "1", "-framerate", "30", "-i", first_broll["local_path"]]
-            video_base = (
-                "[0:v]scale=1280:2276:force_original_aspect_ratio=increase,crop=1280:2276,"
-                "zoompan=z='min(zoom+0.0008,1.14)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,setsar=1,vignette=PI/5"
-            )
         else:
             bg_input = ["-stream_loop", "-1", "-i", first_broll["local_path"]]
-            video_base = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,vignette=PI/5"
+        # Non-destructive blur-back + sharp centered card framing (zero horizontal clipping)
+        video_base = (
+            f"[0:v]split=2[bg][fg];"
+            f"[bg]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},boxblur=24:4,eq=brightness=-0.16[bgb];"
+            f"[fg]scale={fg_w}:{fg_h}:force_original_aspect_ratio=decrease[fgf];"
+            f"[bgb][fgf]overlay=(W-w)/2:(H-h)/2-60,setsar=1,fps=30,vignette=PI/6"
+        )
     else:
         bg_input = [
             "-f",
             "lavfi",
             "-i",
-            f"gradients=s=1080x1920:r=30:d={total_dur:.2f}:c0=#0f172a:c1=#1d4ed8:c2=#0ea5e9:speed=0.06",
+            f"gradients=s={target_w}x{target_h}:r=30:d={total_dur:.2f}:c0=#0f172a:c1=#1d4ed8:c2=#0ea5e9:speed=0.06",
         ]
         video_base = "[0:v]fps=30,setsar=1,eq=contrast=1.08:saturation=1.15,vignette=PI/5"
 
@@ -206,7 +236,7 @@ def produce_vertical_reel(
             "-f",
             "lavfi",
             "-i",
-            f"color=c=#0f172a:s=1080x1920:r=30:d={total_dur:.2f}",
+            f"color=c=#0f172a:s={target_w}x{target_h}:r=30:d={total_dur:.2f}",
             "-i",
             primary_sfx,
             "-filter_complex",
@@ -237,8 +267,8 @@ def produce_vertical_reel(
     return {
         "artifact_id": f"art-{uuid.uuid4().hex[:8]}",
         "file_path": str(out_mp4),
-        "width": 1080,
-        "height": 1920,
+        "width": target_w,
+        "height": target_h,
         "duration_seconds": total_dur,
         "asset_ids": asset_ids,
     }

@@ -111,7 +111,7 @@ export function AutopilotDashboard() {
   }));
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 space-y-6">
+    <div className="mx-auto w-full max-w-6xl overflow-x-hidden px-4 py-8 space-y-6">
       <StudioPageHeader
         title="Viral Autopilot"
         subtitle="Autonomous niche research, storytelling, 9:16 production, QA, and multi-platform publishing."
@@ -170,23 +170,23 @@ export function AutopilotDashboard() {
       />
 
       {/* Flow + Next Concept + Storage */}
-      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[300px_1fr] min-w-0">
         <AutopilotFlowSvg stage={st?.latest_job?.stage} isRunning={isRunning} />
 
-        <div className="space-y-4">
-          <StudioSurface className="space-y-3">
-            <div className="flex items-center justify-between">
+        <div className="space-y-4 min-w-0">
+          <StudioSurface className="space-y-3 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" />
+                <Sparkles className="size-4 text-primary shrink-0" />
                 Next Video Concept Preview
               </h2>
               {st?.latest_cycle?.winning_niche && (
-                <Badge variant="secondary">Winner: {st.latest_cycle.winning_niche}</Badge>
+                <Badge variant="secondary" className="max-w-full truncate">Winner: {st.latest_cycle.winning_niche}</Badge>
               )}
             </div>
 
             {nextOpp ? (
-              <div className="space-y-2 text-xs">
+              <div className="space-y-2 text-xs break-words">
                 <p className="text-sm font-semibold text-foreground">{nextOpp.topic}</p>
                 <p className="text-muted-foreground">
                   Format: <strong>{nextOpp.selected_format}</strong> · Hook: &ldquo;{nextOpp.selected_angle?.hook}&rdquo;
@@ -202,10 +202,10 @@ export function AutopilotDashboard() {
             )}
 
             {(st as unknown as { telemetry?: { ram_used_pct?: number; available_ram_mb?: number; disk_free_gb?: number; disk_total_gb?: number; cpu_percent?: number } })?.telemetry && (
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50 text-[11px] font-mono text-muted-foreground">
-                <div>RAM: {(st as unknown as { telemetry: { ram_used_pct?: number; available_ram_mb?: number } }).telemetry.ram_used_pct ?? 0}% ({(st as unknown as { telemetry: { available_ram_mb?: number } }).telemetry.available_ram_mb ?? 0} MB free)</div>
-                <div>ROM: {(st as unknown as { telemetry: { disk_free_gb?: number; disk_total_gb?: number } }).telemetry.disk_free_gb ?? 0} / {(st as unknown as { telemetry: { disk_total_gb?: number } }).telemetry.disk_total_gb ?? 0} GB</div>
-                <div>CPU: {(st as unknown as { telemetry: { cpu_percent?: number } }).telemetry.cpu_percent ?? 0}%</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-border/50 text-[11px] font-mono text-muted-foreground">
+                <div className="truncate">RAM: {(st as unknown as { telemetry: { ram_used_pct?: number; available_ram_mb?: number } }).telemetry.ram_used_pct ?? 0}% ({Math.round(((st as unknown as { telemetry: { available_ram_mb?: number } }).telemetry.available_ram_mb ?? 0) / 1024)} GB free)</div>
+                <div className="truncate">ROM: {((st as unknown as { telemetry: { disk_total_gb?: number } }).telemetry.disk_total_gb ?? 0) > 10000 ? "HF Bucket (Unmetered)" : `${(st as unknown as { telemetry: { disk_free_gb?: number } }).telemetry.disk_free_gb ?? 0} / ${(st as unknown as { telemetry: { disk_total_gb?: number } }).telemetry.disk_total_gb ?? 0} GB`}</div>
+                <div className="truncate">CPU: {(st as unknown as { telemetry: { cpu_percent?: number } }).telemetry.cpu_percent ?? 0}%</div>
               </div>
             )}
 

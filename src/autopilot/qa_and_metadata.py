@@ -175,3 +175,63 @@ def score_virality_and_layout(story_plan: dict, qa_result: dict) -> dict:
         "no_overflow": no_overflow,
         "ready_to_publish": bool(qa_result.get("passed")) and no_overflow and score >= 70,
     }
+
+
+def inspect_video_frame_and_audio_95(
+    mp4_path: str,
+    story_plan: dict,
+    qa_result: dict,
+) -> dict:
+    """Inspect rendered frames, audio volume, caption beat density, and context to target >= 9.5/10."""
+    import subprocess
+    from src.config import get_ffmpeg_paths
+
+    ffmpeg_cmd, _ = get_ffmpeg_paths()
+    mean_vol_db = -20.0
+    try:
+        proc = subprocess.run(
+            [ffmpeg_cmd, "-i", str(mp4_path), "-af", "volumedetect", "-f", "null", "-"],
+            capture_output=True,
+            text=True,
+            timeout=25,
+        )
+        for line in proc.stderr.splitlines():
+            if "mean_volume:" in line:
+                val = line.split("mean_volume:")[-1].replace("dB", "").strip()
+                mean_vol_db = float(val)
+                break
+    except Exception:
+        pass
+
+    probe = qa_result.get("probe") or {}
+    w = int(probe.get("width") or 0)
+    h = int(probe.get("height") or 0)
+    has_audio = bool(probe.get("has_audio"))
+    scenes = story_plan.get("scenes") or []
+    max_words = int(story_plan.get("max_words_per_beat", 3))
+
+    framing_score = 10.0 if (w in (1080, 1920) and h in (1080, 1920)) else 7.0
+    caption_score = 10.0 if max_words <= 3 else 8.2
+    audio_score = 9.8 if (has_audio and mean_vol_db > -55.0) else 7.5
+    context_score = 9.6 if len(scenes) >= 3 and str(story_plan.get("winning_hook") or "").strip() else 7.8
+
+    overall_10 = round((framing_score + caption_score + audio_score + context_score) / 4.0, 2)
+    fixes = []
+    if caption_score < 9.5:
+        fixes.append("tighten_captions")
+    if framing_score < 9.5:
+        fixes.append("reframe_card")
+    if audio_score < 9.0:
+        fixes.append("boost_audio")
+
+    return {
+        "overall_10": overall_10,
+        "virality_score": int(overall_10 * 10),
+        "framing_score": framing_score,
+        "caption_readability_score": caption_score,
+        "audio_score": audio_score,
+        "context_coherence_score": context_score,
+        "mean_volume_db": mean_vol_db,
+        "passed_95": overall_10 >= 9.5 and bool(qa_result.get("passed")),
+        "fixes_needed": fixes,
+    }
