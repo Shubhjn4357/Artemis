@@ -62,7 +62,8 @@ def publish_artifact_idempotent(
         return [{"platform": "all", "status": "aborted_kill_switch", "error": "Autopilot Master Switch is OFF."}]
 
     results: List[Dict[str, Any]] = []
-    public_base = os.getenv("PUBLIC_BACKEND_URL", "").rstrip("/")
+    space_host = os.getenv("SPACE_HOST", "").strip()
+    public_base = (os.getenv("PUBLIC_BACKEND_URL") or (f"https://{space_host}" if space_host else "")).rstrip("/")
 
     for platform in ("youtube", "instagram"):
         if not platforms.get(platform, False):
