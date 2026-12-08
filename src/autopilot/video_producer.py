@@ -88,7 +88,11 @@ def produce_vertical_reel(
     ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
 
     if broll_list:
-        bg_input = ["-stream_loop", "-1", "-i", broll_list[0]["local_path"]]
+        first_broll = broll_list[0]
+        if first_broll.get("category") == "broll_image":
+            bg_input = ["-loop", "1", "-framerate", "30", "-i", first_broll["local_path"]]
+        else:
+            bg_input = ["-stream_loop", "-1", "-i", first_broll["local_path"]]
         video_base = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30"
     else:
         # Animated dark editorial gradient + subtle Ken Burns motion pulse (non-black frame guaranteed)

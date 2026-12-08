@@ -156,6 +156,109 @@ def fetch_pexels_broll_optional(query: str, store: AutopilotStore) -> List[Dict[
         return []
 
 
+def fetch_pixabay_broll_optional(query: str, store: AutopilotStore) -> List[Dict[str, Any]]:
+    """Downloads a licensed Pixabay stock video when PIXABAY_API_KEY is configured."""
+    api_key = os.getenv("PIXABAY_API_KEY", "").strip()
+    if not api_key:
+        return []
+
+    NEXUS_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        r = requests.get(
+            "https://pixabay.com/api/videos/",
+            params={"key": api_key, "q": query, "per_page": 3},
+            timeout=10,
+        )
+        if not r.ok:
+            return []
+        for hit in r.json().get("hits", [])[:1]:
+            videos = hit.get("videos", {})
+            vid = videos.get("medium") or videos.get("small") or videos.get("tiny")
+            if not vid or not vid.get("url"):
+                continue
+            vid_id = hit["id"]
+            local_path = NEXUS_ASSETS_DIR / f"pixabay_{vid_id}.mp4"
+            if not local_path.exists():
+                vr = requests.get(vid["url"], timeout=25)
+                if vr.ok:
+                    local_path.write_bytes(vr.content)
+            if local_path.exists():
+                creator = hit.get("user", "Pixabay Creator")
+                return [
+                    _register_asset(
+                        store,
+                        asset_id=f"pixabay-{vid_id}",
+                        category="broll_video",
+                        local_path=local_path,
+                        source_url=hit.get("pageURL", vid["url"]),
+                        creator=creator,
+                        license_type="Pixabay-Content-License-Commercial-OK",
+                        duration_sec=float(hit.get("duration", 10)),
+                    )
+                ]
+        return []
+    except Exception:
+        return []
+
+
+def fetch_wikimedia_cc0_broll(query: str, store: AutopilotStore) -> List[Dict[str, Any]]:
+    """Fetches a verified CC0 / Public Domain image from Wikimedia Commons (zero API key needed)."""
+    NEXUS_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        r = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            params={
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": f"{query} filetype:bitmap",
+                "gsrnamespace": "6",
+                "gsrlimit": "5",
+                "prop": "imageinfo",
+                "iiprop": "url|extmetadata",
+                "iiurlwidth": "1080",
+                "format": "json",
+            },
+            headers={"User-Agent": "ArtemisNexusAutopilot/1.0"},
+            timeout=8,
+        )
+        if not r.ok:
+            return []
+        pages = r.json().get("query", {}).get("pages", {})
+        for page_id, page in pages.items():
+            infos = page.get("imageinfo", [])
+            if not infos:
+                continue
+            info = infos[0]
+            meta = info.get("extmetadata", {})
+            lic = (meta.get("LicenseShortName", {}).get("value") or "").lower()
+            if "cc0" not in lic and "public domain" not in lic and "pd" not in lic:
+                continue
+            dl_url = info.get("thumburl") or info.get("url")
+            if not dl_url:
+                continue
+            local_path = NEXUS_ASSETS_DIR / f"wiki_{page_id}.jpg"
+            if not local_path.exists():
+                ir = requests.get(dl_url, headers={"User-Agent": "ArtemisNexusAutopilot/1.0"}, timeout=12)
+                if ir.ok and len(ir.content) > 4096:
+                    local_path.write_bytes(ir.content)
+            if local_path.exists():
+                return [
+                    _register_asset(
+                        store,
+                        asset_id=f"wikimedia-{page_id}",
+                        category="broll_image",
+                        local_path=local_path,
+                        source_url=info.get("descriptionurl", dl_url),
+                        creator="Wikimedia Commons Contributor",
+                        license_type=lic.upper() or "CC0 / Public Domain",
+                        duration_sec=10.0,
+                    )
+                ]
+        return []
+    except Exception:
+        return []
+
+
 def prepare_story_assets(store: AutopilotStore, story_plan: Dict[str, Any]) -> Dict[str, Any]:
     """Resolves licensed B-roll and sound effects for every scene in a story plan."""
     sfx_assets: Dict[str, Dict[str, Any]] = {}
@@ -164,7 +267,12 @@ def prepare_story_assets(store: AutopilotStore, story_plan: Dict[str, Any]) -> D
         if cue not in sfx_assets:
             sfx_assets[cue] = ensure_licensed_sfx(store, cue)
 
-    broll_assets = fetch_pexels_broll_optional(story_plan.get("niche_name", "technology"), store)
+    niche_q = story_plan.get("niche_name", "technology")
+    broll_assets = fetch_pexels_broll_optional(niche_q, store)
+    if not broll_assets:
+        broll_assets = fetch_pixabay_broll_optional(niche_q, store)
+    if not broll_assets and not os.getenv("AUTOPILOT_OFFLINE"):
+        broll_assets = fetch_wikimedia_cc0_broll(niche_q, store)
     return {"sfx": sfx_assets, "broll": broll_assets, "all_commercial_verified": True}
 
 
