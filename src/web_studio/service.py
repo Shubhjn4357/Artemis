@@ -69,12 +69,29 @@ def get_system_telemetry() -> Dict[str, Any]:
     avail_mb = get_available_memory_mb()
     tier, tier_cfg = detect_pressure_tier(avail_mb)
     thermal = get_thermal_load_status()
+    import shutil
+    disk_target = "/data" if Path("/data").exists() else "."
+    du = shutil.disk_usage(disk_target)
+    ram_total_mb = avail_mb
+    ram_used_pct = 0.0
+    try:
+        import psutil
+        vm = psutil.virtual_memory()
+        ram_total_mb = round(vm.total / (1024 * 1024), 1)
+        ram_used_pct = round(vm.percent, 1)
+    except Exception:
+        pass
     return {
         "intel_qsv": hw.get("h264_qsv", False),
         "directml": hw.get("directml", False),
         "active_encoder": hw.get("active_encoder", "libx264"),
         "tier": tier,
         "available_ram_mb": round(avail_mb, 1),
+        "ram_total_mb": ram_total_mb,
+        "ram_used_pct": ram_used_pct,
+        "disk_free_gb": round(du.free / (1024 ** 3), 2),
+        "disk_total_gb": round(du.total / (1024 ** 3), 2),
+        "disk_used_gb": round(du.used / (1024 ** 3), 2),
         "cpu_percent": thermal.get("cpu_percent", 0.0),
         "throttled": thermal.get("throttled", False),
         "recommended_concurrency": tier_cfg.get("remotion_concurrency", 1),

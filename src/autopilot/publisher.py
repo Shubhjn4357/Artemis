@@ -112,9 +112,12 @@ def publish_artifact_idempotent(
                 res = _publish_youtube_real(file_path, metadata.get("youtube", {}))
             else:
                 fname = file_path.replace("\\", "/").split("/")[-1]
-                video_url = f"{public_base}/api/media/{fname}" if public_base else ""
+                base = public_base
+                if not base and os.environ.get("SPACE_HOST"):
+                    base = f"https://{os.environ['SPACE_HOST'].strip('/')}"
+                video_url = f"{base}/api/media/{fname}" if base else ""
                 ig_meta = metadata.get("instagram", {})
-                res = publish_to_platform("instagram", ig_meta.get("caption", ""), video_url=video_url, title="")
+                res = publish_to_platform(platform, ig_meta.get("caption", ""), video_url=video_url, title="")
                 if res.get("post_id"):
                     res["platform_post_id"] = res["post_id"]
                     res["published_url"] = f"https://www.instagram.com/reel/{res['post_id']}/"

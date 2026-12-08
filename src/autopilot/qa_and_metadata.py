@@ -150,3 +150,28 @@ def build_ffmpeg_seo_metadata_args(seo_metadata: dict | None) -> list[str]:
     if keywords_str:
         args.extend(["-metadata", f"keywords={keywords_str}"])
     return args
+
+
+
+def score_virality_and_layout(story_plan: dict, qa_result: dict) -> dict:
+    """Score virality potential and verify kinetic caption / no-overlap layout before posting."""
+    probe = qa_result.get("probe") or {}
+    width = int(probe.get("width") or 0)
+    height = int(probe.get("height") or 0)
+    scenes = story_plan.get("scenes") or []
+    hook = str(story_plan.get("winning_hook") or "").strip()
+
+    score = 50
+    if width == 1080 and height == 1920:
+        score += 20
+    if len(scenes) >= 3:
+        score += 15
+    if len(hook) >= 8:
+        score += 15
+
+    no_overflow = all(len(str(s.get("caption") or s.get("text") or "")) <= 120 for s in scenes)
+    return {
+        "virality_score": min(100, score),
+        "no_overflow": no_overflow,
+        "ready_to_publish": bool(qa_result.get("passed")) and no_overflow and score >= 70,
+    }
