@@ -14,8 +14,91 @@ from src.reference_engine.schemas import DeliveryDirection
 VoiceMode = Literal["authorized_clone", "licensed_model", "original_narrator"]
 
 
-def write_conversational_beats(topic: str, niche_name: str, hook_text: str, depth: str = "standard") -> List[Dict[str, Any]]:
-    """Generates natural spoken-delivery beats with contractions, varied sentence rhythm, and voice directions."""
+def write_longform_documentary_beats(
+    topic: str,
+    niche_name: str,
+    hook_text: str,
+    target_minutes: float = 14.0,
+) -> List[Dict[str, Any]]:
+    """Generates a 10-20+ minute multi-chapter conversational documentary beat list (30+ scenes)."""
+    clean_topic = topic.strip() or f"the evolution of {niche_name}"
+    chapters = [
+        ("Chapter 1: Opening Mystery", "curious", "brisk", "high"),
+        ("Chapter 2: Where It Started", "reflective", "moderate", "medium"),
+        ("Chapter 3: The Early Flaw", "analytical", "slow", "medium"),
+        ("Chapter 4: The Turning Point", "intrigued", "moderate", "high"),
+        ("Chapter 5: Inside The Mechanism", "focused", "slow", "medium"),
+        ("Chapter 6: Real-World Consequences", "conversational", "moderate", "medium"),
+        ("Chapter 7: Hidden Tradeoffs", "serious", "slow", "medium"),
+        ("Chapter 8: What Changes Next", "confident", "moderate", "high"),
+    ]
+    beats: List[Dict[str, Any]] = [
+        {
+            "purpose": "chapter_01_hook",
+            "line": hook_text if hook_text.endswith(("?", "!")) else f"{hook_text}.",
+            "delivery": DeliveryDirection(emotion="curious", pace="brisk", energy="high", emphasis=["actually"], pause_before_ms=120, pause_after_ms=420),
+            "visual_action_sec": 3.0,
+            "overlap_with_speech": True,
+        }
+    ]
+    # Target ~150 WPM -> ~2,100 words for 14 mins across ~32 rich spoken scenes
+    beats_per_chapter = max(4, int(round(target_minutes * 2.2 / len(chapters))))
+    for ch_idx, (ch_title, emo, pace, energy) in enumerate(chapters, start=1):
+        for b_idx in range(beats_per_chapter):
+            if b_idx == 0:
+                text = (
+                    f"{ch_title}. When we trace {clean_topic[:55]}, the surface story hides what actually drove the shift inside {niche_name}. "
+                    f"Let's unpack the real constraints engineers and researchers hit at this stage and why ordinary intuition gets it backwards."
+                )
+            elif b_idx == 1:
+                text = (
+                    f"Think of it this way: every breakthrough looks sudden on a timeline, yet the groundwork took years of quiet failures. "
+                    f"Once the feedback loop crossed a critical threshold, small adjustments began multiplying across every layer of {niche_name}."
+                )
+            elif b_idx == 2:
+                text = (
+                    f"Look closely at the numbers and edge cases here. Most explanations gloss over timing, bottlenecks, and human incentives, "
+                    f"even though those invisible constraints quietly decide whether {clean_topic[:45]} scales in practice or collapses."
+                )
+            else:
+                text = (
+                    f"And notice what happens when you compare the before-and-after picture step by step. "
+                    f"Everything clicks together once you follow the causal chain through {ch_title.lower()}, setting up the next turning point."
+                )
+            beats.append({
+                "purpose": f"ch{ch_idx:02d}_beat_{b_idx+1:02d}",
+                "line": text,
+                "delivery": DeliveryDirection(
+                    emotion=emo,
+                    pace=pace,  # type: ignore[arg-type]
+                    energy=energy,  # type: ignore[arg-type]
+                    emphasis=[niche_name.split()[0], "timeline"],
+                    pause_before_ms=240,
+                    pause_after_ms=480,
+                ),
+                "visual_action_sec": 4.0,
+                "overlap_with_speech": False,
+            })
+    beats.append({
+        "purpose": "loop_closing_synthesis",
+        "line": f"So next time you hear about {clean_topic[:50]}, you'll know the full story underneath the headline—and why this cycle is only getting started.",
+        "delivery": DeliveryDirection(emotion="confident", pace="moderate", energy="medium", emphasis=["full story"], pause_before_ms=300, pause_after_ms=450),
+        "visual_action_sec": 3.0,
+        "overlap_with_speech": True,
+    })
+    return beats
+
+
+def write_conversational_beats(
+    topic: str,
+    niche_name: str,
+    hook_text: str,
+    depth: str = "standard",
+    target_minutes: float = 14.0,
+) -> List[Dict[str, Any]]:
+    """Generates natural spoken-delivery beats supporting short reels (15-60s) and 10-20+ min documentaries."""
+    if depth == "documentary":
+        return write_longform_documentary_beats(topic, niche_name, hook_text, target_minutes=target_minutes)
     clean_topic = topic.strip() or f"this shift in {niche_name}"
     beats: List[Dict[str, Any]] = [
         {

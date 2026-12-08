@@ -16,9 +16,10 @@ def build_longform_and_shorts_plans(
     hook_text: str,
     camera_cycle: List[CameraSpec],
     reference_profile_id: str | None = None,
+    target_minutes: float = 14.0,
 ) -> Dict[str, Any]:
-    """Builds a full multi-beat 16:9 long-form plan AND an independent 9:16 Short with unique hook."""
-    long_beats = write_conversational_beats(topic, niche_name, hook_text, depth="long_form")
+    """Builds a full 10-20+ minute 16:9 documentary plan AND an independent 9:16 Short with unique hook."""
+    long_beats = write_conversational_beats(topic, niche_name, hook_text, depth="documentary", target_minutes=target_minutes)
     long_plan: ScenePlan = assemble_dynamic_scene_plan(
         story_id=f"long-{uuid.uuid4().hex[:8]}",
         topic=topic,

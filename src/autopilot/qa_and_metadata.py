@@ -20,10 +20,18 @@ def run_automated_qa(
     file_path: str,
     story_plan: Dict[str, Any],
     asset_ids: List[str],
-    expected_width: int = 1080,
-    expected_height: int = 1920,
+    expected_width: int | None = None,
+    expected_height: int | None = None,
 ) -> Dict[str, Any]:
-    """Runs technical FFprobe inspection, content checks, and rights verification."""
+    """Runs technical FFprobe inspection, content checks, and rights verification for any aspect/duration."""
+    ratio = str(story_plan.get("aspect_ratio") or "9:16").strip()
+    if expected_width is None or expected_height is None:
+        if ratio == "16:9":
+            expected_width, expected_height = 1920, 1080
+        elif ratio == "1:1":
+            expected_width, expected_height = 1080, 1080
+        else:
+            expected_width, expected_height = 1080, 1920
     p = Path(file_path)
     checks: Dict[str, bool] = {
         "file_exists": p.exists() and p.is_file() and p.stat().st_size > 1024,
@@ -63,8 +71,8 @@ def run_automated_qa(
             checks["video_stream_ok"] = v_stream is not None
             checks["audio_stream_ok"] = a_stream is not None
             checks["dimensions_ok"] = vw == expected_width and vh == expected_height
-            checks["duration_ok"] = 5.0 <= dur <= 180.0
-            probe_meta = {"width": vw, "height": vh, "duration": round(dur, 2)}
+            checks["duration_ok"] = 4.0 <= dur <= 7200.0
+            probe_meta = {"width": vw, "height": vh, "duration": round(dur, 2), "has_audio": a_stream is not None}
 
             if not checks["video_stream_ok"]:
                 failures.append("Missing video stream.")
@@ -73,7 +81,7 @@ def run_automated_qa(
             if not checks["dimensions_ok"]:
                 failures.append(f"Invalid dimensions {vw}x{vh}, expected {expected_width}x{expected_height}.")
             if not checks["duration_ok"]:
-                failures.append(f"Invalid duration {dur}s (must be 5s–180s).")
+                failures.append(f"Invalid duration {dur}s (must be 4s–7200s).")
 
             # Quick volumedetect sanity check
             vr = subprocess.run(
@@ -95,13 +103,14 @@ def generate_platform_metadata(story_plan: Dict[str, Any]) -> Dict[str, Any]:
     hook = story_plan.get("winning_hook", topic)
     niche_tag = "".join(ch for ch in niche.title() if ch.isalnum())
 
-    yt_title = f"{hook[:85]} #Shorts"
+    is_short = str(story_plan.get("aspect_ratio") or "9:16") == "9:16" and float(story_plan.get("total_duration_sec") or 42.0) <= 65.0
+    yt_title = f"{hook[:85]} #Shorts" if is_short else f"{hook[:95]}"
     yt_desc = (
         f"{hook}\n\n"
         f"Topic: {topic}\n"
         f"Category: {niche}\n"
         f"Created with original narrative synthesis and licensed audio/visual assets.\n"
-        f"#Shorts #{niche_tag}"
+        + (f"#Shorts #{niche_tag}" if is_short else f"#{niche_tag} #Documentary #Explainer")
     )
 
     ig_caption = (

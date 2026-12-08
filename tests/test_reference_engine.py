@@ -81,10 +81,12 @@ def test_dynamic_shorts_longform_and_magi2_benchmark():
         niche_name="What-If Science",
         hook_text="Diamonds can actually feel magnetic fields at room temp.",
         camera_cycle=cams,
+        target_minutes=14.0,
     )
     assert bundle["long_form"].aspect_ratio == "16:9"
+    assert bundle["long_form"].total_duration_seconds >= 600.0
     assert bundle["short_highlight"].aspect_ratio == "9:16"
-    assert len(bundle["long_form"].scenes) > len(bundle["short_highlight"].scenes)
+    assert len(bundle["long_form"].scenes) >= 30
 
     magi = benchmark_magi2_preview()
     assert magi.total_params_b == 114.0

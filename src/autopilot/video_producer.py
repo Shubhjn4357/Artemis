@@ -133,9 +133,10 @@ def produce_vertical_reel(
     work_tmp = WORKSPACE_DIR / "nexus_tmp"
     work_tmp.mkdir(parents=True, exist_ok=True)
 
-    total_dur = max(25.0, float(story_plan.get("total_duration_sec", 30.0)))
-    target_w, target_h = resolve_aspect_dimensions(str(story_plan.get("aspect_ratio", "9:16")))
     scenes = story_plan.get("scenes", [])
+    scenes_dur = sum(float(s.get("duration_sec", s.get("duration", 0)) or 0) for s in scenes)
+    total_dur = max(4.0, float(story_plan.get("total_duration_sec") or scenes_dur or 30.0))
+    target_w, target_h = resolve_aspect_dimensions(str(story_plan.get("aspect_ratio", "9:16")))
     max_words = int(story_plan.get("max_words_per_beat", 3))
     ass_path = build_animated_ass_subtitles(
         scenes,
@@ -158,21 +159,48 @@ def produce_vertical_reel(
     # Escape path for FFmpeg subtitles filter on Windows/Linux
     ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
 
-    fg_w = int(target_w * 0.94)
-    fg_h = int(target_h * 0.68)
+    dst_ratio = target_w / max(1, target_h)
+    is_landscape = dst_ratio > 1.2
+    fg_w = int(target_w * (0.72 if is_landscape else 0.94))
+    fg_h = int(target_h * (0.90 if is_landscape else 0.72))
+    y_offset = 0 if is_landscape else -50
     if broll_list:
         first_broll = broll_list[0]
+        src_path = first_broll["local_path"]
+        # Probe source aspect to choose full-bleed camera pan vs dynamic blur-back card
+        src_ratio = dst_ratio
+        try:
+            import json as _json
+            _, ffprobe_cmd = get_ffmpeg_paths()
+            pr = subprocess.run(
+                [ffprobe_cmd, "-v", "quiet", "-print_format", "json", "-show_streams", src_path],
+                capture_output=True, text=True, timeout=10,
+            )
+            vs = next((s for s in _json.loads(pr.stdout or "{}").get("streams", []) if s.get("codec_type") == "video"), None)
+            if vs and int(vs.get("height") or 0) > 0:
+                src_ratio = int(vs["width"]) / int(vs["height"])
+        except Exception:
+            src_ratio = dst_ratio
+
         if first_broll.get("category") == "broll_image":
-            bg_input = ["-loop", "1", "-framerate", "30", "-i", first_broll["local_path"]]
+            bg_input = ["-loop", "1", "-framerate", "30", "-i", src_path]
         else:
-            bg_input = ["-stream_loop", "-1", "-i", first_broll["local_path"]]
-        # Non-destructive blur-back + sharp centered card framing (zero horizontal clipping)
-        video_base = (
-            f"[0:v]split=2[bg][fg];"
-            f"[bg]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},boxblur=24:4,eq=brightness=-0.16[bgb];"
-            f"[fg]scale={fg_w}:{fg_h}:force_original_aspect_ratio=decrease[fgf];"
-            f"[bgb][fgf]overlay=(W-w)/2:(H-h)/2-60,setsar=1,fps=30,vignette=PI/6"
-        )
+            bg_input = ["-stream_loop", "-1", "-i", src_path]
+
+        if abs(src_ratio - dst_ratio) <= 0.25:
+            # Matching aspect: clean full-bleed framing without harsh crop
+            video_base = (
+                f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+                f"crop={target_w}:{target_h},setsar=1,fps=30,vignette=PI/6"
+            )
+        else:
+            # Cross-aspect dynamic card framing: blurred ambient backdrop + crisp centered card
+            video_base = (
+                f"[0:v]split=2[bg][fg];"
+                f"[bg]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},boxblur=26:4,eq=brightness=-0.16[bgb];"
+                f"[fg]scale={fg_w}:{fg_h}:force_original_aspect_ratio=decrease[fgf];"
+                f"[bgb][fgf]overlay=(W-w)/2:(H-h)/2{y_offset:+d},setsar=1,fps=30,vignette=PI/6"
+            )
     else:
         bg_input = [
             "-f",
