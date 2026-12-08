@@ -109,3 +109,21 @@ def test_reference_and_magi2_api_endpoints(tmp_path: Path, monkeypatch):
     r3 = client.get("/api/automation/models/benchmark-magi2")
     assert r3.status_code == 200
     assert r3.json()["magi2"]["total_params_b"] == 114.0
+
+
+def test_non_repeating_bilingual_styles_and_multiscene_render(tmp_path: Path):
+    from src.autopilot.store import AutopilotStore
+    from src.autopilot.story_engine import build_story_plan
+    from src.autopilot.video_producer import _build_multiscene_visual_track
+
+    store = AutopilotStore(db_path=tmp_path / "rotate.db")
+    p1 = build_story_plan(store, {"id": "o1", "topic": "Quantum Memory Crystals", "niche_name": "Science & Space", "selected_format": "educational_short"})
+    p2 = build_story_plan(store, {"id": "o2", "topic": "Roman Concrete Mystery", "niche_name": "Strange History", "selected_format": "animated_storytelling"})
+
+    assert p1["visual_style"] != p2["visual_style"]
+    assert p1["language"] != p2["language"]
+    lines1 = [s["narration"].strip().lower() for s in p1["scenes"]]
+    assert len(lines1) == len(set(lines1))
+
+    stitched = _build_multiscene_visual_track(p1["scenes"][:3], [], tmp_path, "jtest", 1080, 1920)
+    assert stitched is not None and stitched.exists()

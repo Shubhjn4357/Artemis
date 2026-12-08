@@ -155,7 +155,7 @@ def fetch_youtube_research(query: str, include_live: bool = True, max_results: i
 
 
 def fetch_reddit_topics(subreddit: str, limit: int = 5) -> List[Dict[str, Any]]:
-    """Fetches public Reddit hot posts using the official JSON feed."""
+    """Fetches public Reddit hot posts using official JSON feed with RSS XML fallback."""
     cache_key = f"reddit:{subreddit}:{limit}"
     cached = _cached_get(cache_key)
     if cached is not None:
@@ -165,33 +165,36 @@ def fetch_reddit_topics(subreddit: str, limit: int = 5) -> List[Dict[str, Any]]:
     try:
         r = requests.get(
             f"https://www.reddit.com/r/{subreddit}/hot.json?limit={limit}",
-            headers=HEADERS,
+            headers={"User-Agent": "python:artemis.research:v1.0 (by /u/artemis_studio)"},
             timeout=8,
         )
-        if not r.ok:
-            return []
-        for child in r.json().get("data", {}).get("children", []):
-            d = child.get("data", {})
-            created_utc = d.get("created_utc")
-            pub_iso = datetime.fromtimestamp(created_utc, tz=timezone.utc).isoformat() if created_utc else None
-            score = d.get("score")
-            comments = d.get("num_comments")
-            results.append(
-                {
-                    "source_platform": "reddit",
-                    "title": d.get("title", ""),
-                    "url": f"https://www.reddit.com{d.get('permalink', '')}",
-                    "channel": f"r/{subreddit}",
-                    "published_at": pub_iso,
-                    "views": int(score) if score is not None else None,
-                    "engagement": float(comments) if comments is not None else None,
-                    "rights_note": "public_discussion_original_script_required",
-                }
-            )
+        if r.ok:
+            for child in r.json().get("data", {}).get("children", []):
+                d = child.get("data", {})
+                created_utc = d.get("created_utc")
+                pub_iso = datetime.fromtimestamp(created_utc, tz=timezone.utc).isoformat() if created_utc else None
+                score = d.get("score")
+                comments = d.get("num_comments")
+                results.append(
+                    {
+                        "source_platform": "reddit",
+                        "title": d.get("title", ""),
+                        "url": f"https://www.reddit.com{d.get('permalink', '')}",
+                        "channel": f"r/{subreddit}",
+                        "published_at": pub_iso,
+                        "views": int(score) if score is not None else None,
+                        "engagement": float(comments) if comments is not None else None,
+                        "rights_note": "public_discussion_original_script_required",
+                    }
+                )
     except Exception:
-        return []
+        pass
 
-    _cached_set(cache_key, results)
+    if not results:
+        results = fetch_rss_feed(f"https://www.reddit.com/r/{subreddit}/hot/.rss?limit={limit}", platform_label="reddit_rss", limit=limit)
+
+    if results:
+        _cached_set(cache_key, results)
     return results
 
 
@@ -232,9 +235,28 @@ def fetch_rss_feed(feed_url: str, platform_label: str = "rss", limit: int = 4) -
     return items
 
 
+def fetch_google_news_and_trends(query: str, limit: int = 4) -> List[Dict[str, Any]]:
+    """Scrapes public Google News Search RSS & Google Trends Daily RSS without needing API keys."""
+    from urllib.parse import quote_plus
+
+    q_url = f"https://news.google.com/rss/search?q={quote_plus(query)}&hl=en-US&gl=US&ceid=US:en"
+    items = fetch_rss_feed(q_url, platform_label="google_news", limit=limit)
+    if len(items) < limit:
+        for geo in ("US", "IN"):
+            trends = fetch_rss_feed(f"https://trends.google.com/trending/rss?geo={geo}", platform_label="google_trends", limit=3)
+            for t in trends:
+                if any(tok in t["title"].lower() for tok in query.lower().split() if len(tok) > 3):
+                    items.append(t)
+    return items[:limit]
+
+
 def fetch_google_trends_optional(keyword: str) -> Optional[Dict[str, Any]]:
-    """Optional Google Trends API connector when GOOGLE_TRENDS_API_KEY alpha access is present."""
+    """Fetches public Google Trends RSS match (or uses GOOGLE_TRENDS_API_KEY if set)."""
+    trends = fetch_rss_feed("https://trends.google.com/trending/rss?geo=US", platform_label="google_trends", limit=5)
+    for t in trends:
+        if keyword.split()[0].lower() in t["title"].lower():
+            return t
     key = os.getenv("GOOGLE_TRENDS_API_KEY")
-    if not key:
-        return None
-    return {"keyword": keyword, "status": "configured", "source_platform": "google_trends"}
+    if key:
+        return {"keyword": keyword, "status": "configured", "source_platform": "google_trends"}
+    return trends[0] if trends else None

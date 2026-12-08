@@ -31,13 +31,13 @@ def score_candidate_100(candidate: Dict[str, Any], historical_boost: float = 0.0
 
     momentum = min(20.0, 10.0 + min(10.0, ev_count * 2.2) + (3.0 if views > 200 else 0.0))
     demand = min(15.0, 8.0 + min(7.0, (views / 500.0) if views else ev_count * 1.5))
-    hook_potential = 13.5 if batch in ("A", "C") else 12.0
+    hook_potential = 13.5
     story_depth = 8.5 if candidate.get("storytelling_potential", 0.8) >= 0.8 else 7.0
     freshness = 9.0 if ev_count > 0 else 6.0
     rights_avail = 14.0  # Original synthesis + licensed/public assets
     platform_compat = 4.5
-    competition_opp = 4.0 if batch != "C" else 3.5
-    feasibility = 4.8 if complexity == "low" else 4.0
+    competition_opp = 4.0
+    feasibility = 4.8 if complexity == "low" else 4.2
 
     raw_total = (
         momentum

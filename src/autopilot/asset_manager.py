@@ -109,24 +109,36 @@ def ensure_licensed_sfx(store: AutopilotStore, cue: str) -> Dict[str, Any]:
     )
 
 
-def fetch_pexels_broll_optional(query: str, store: AutopilotStore) -> List[Dict[str, Any]]:
-    """Downloads a licensed Pexels stock video if PEXELS_API_KEY is configured."""
-    api_key = os.getenv("PEXELS_API_KEY")
+def _get_recent_used_asset_ids(store: AutopilotStore) -> set[str]:
+    try:
+        with store._conn() as conn:
+            rows = conn.execute("SELECT id FROM media_assets WHERE category LIKE 'broll_%' ORDER BY created_at DESC LIMIT 30").fetchall()
+            return {str(r["id"]) for r in rows}
+    except Exception:
+        return set()
+
+
+def fetch_pexels_broll_optional(query: str, store: AutopilotStore, max_clips: int = 3) -> List[Dict[str, Any]]:
+    """Downloads distinct licensed Pexels stock videos (skipping recently used IDs)."""
+    api_key = (os.getenv("PEXELS_API_KEY") or "").strip()
     if not api_key:
         return []
 
     NEXUS_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    used_ids = _get_recent_used_asset_ids(store)
     try:
         r = requests.get(
             "https://api.pexels.com/videos/search",
-            params={"query": query, "orientation": "portrait", "per_page": 2},
+            params={"query": query, "orientation": "portrait", "per_page": 15},
             headers={"Authorization": api_key},
             timeout=10,
         )
         if not r.ok:
             return []
         registered: List[Dict[str, Any]] = []
-        for v in r.json().get("videos", [])[:1]:
+        videos = r.json().get("videos", [])
+        fresh = [v for v in videos if f"pexels-{v.get('id')}" not in used_ids] or videos
+        for v in fresh[:max_clips]:
             files = sorted(v.get("video_files", []), key=lambda f: f.get("width", 0), reverse=True)
             if not files:
                 continue
@@ -156,26 +168,34 @@ def fetch_pexels_broll_optional(query: str, store: AutopilotStore) -> List[Dict[
         return []
 
 
-def fetch_pixabay_broll_optional(query: str, store: AutopilotStore) -> List[Dict[str, Any]]:
-    """Downloads a licensed Pixabay stock video when PIXABAY_API_KEY is configured."""
+def fetch_pixabay_broll_optional(query: str, store: AutopilotStore, max_clips: int = 3) -> List[Dict[str, Any]]:
+    """Downloads distinct licensed Pixabay stock videos (skipping recently used and blocked outro tags)."""
     api_key = os.getenv("PIXABAY_API_KEY", "").strip()
     if not api_key:
         return []
 
     NEXUS_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    used_ids = _get_recent_used_asset_ids(store)
     try:
         r = requests.get(
             "https://pixabay.com/api/videos/",
-            params={"key": api_key, "q": query, "per_page": 10},
+            params={"key": api_key, "q": query, "per_page": 20},
             timeout=10,
         )
         if not r.ok:
             return []
-        blocked_tags = ("subscribe", "outro", "intro", "thank", "banner", "button", "like", "endscreen", "text")
+        blocked_tags = ("subscribe", "outro", "intro", "thank", "banner", "button", "like", "endscreen", "text", "logo")
+        candidates = []
         for hit in r.json().get("hits", []):
             tags_low = str(hit.get("tags", "")).lower()
             if any(b in tags_low for b in blocked_tags):
                 continue
+            candidates.append(hit)
+        fresh = [h for h in candidates if f"pixabay-{h.get('id')}" not in used_ids] or candidates
+        registered: List[Dict[str, Any]] = []
+        for hit in fresh:
+            if len(registered) >= max_clips:
+                break
             videos = hit.get("videos", {})
             vid = videos.get("medium") or videos.get("small") or videos.get("tiny")
             if not vid or not vid.get("url"):
@@ -188,7 +208,7 @@ def fetch_pixabay_broll_optional(query: str, store: AutopilotStore) -> List[Dict
                     local_path.write_bytes(vr.content)
             if local_path.exists():
                 creator = hit.get("user", "Pixabay Creator")
-                return [
+                registered.append(
                     _register_asset(
                         store,
                         asset_id=f"pixabay-{vid_id}",
@@ -199,8 +219,8 @@ def fetch_pixabay_broll_optional(query: str, store: AutopilotStore) -> List[Dict
                         license_type="Pixabay-Content-License-Commercial-OK",
                         duration_sec=float(hit.get("duration", 10)),
                     )
-                ]
-        return []
+                )
+        return registered
     except Exception:
         return []
 
@@ -271,10 +291,13 @@ def prepare_story_assets(store: AutopilotStore, story_plan: Dict[str, Any]) -> D
         if cue not in sfx_assets:
             sfx_assets[cue] = ensure_licensed_sfx(store, cue)
 
-    niche_q = story_plan.get("niche_name", "technology")
+    topic_words = [w for w in str(story_plan.get("topic", "")).split() if len(w) > 3 and w.isalnum()][:3]
+    niche_q = " ".join(topic_words) if topic_words else story_plan.get("niche_name", "technology")
     broll_assets = fetch_pexels_broll_optional(niche_q, store)
     if not broll_assets:
         broll_assets = fetch_pixabay_broll_optional(niche_q, store)
+    if not broll_assets and story_plan.get("niche_name"):
+        broll_assets = fetch_pixabay_broll_optional(str(story_plan["niche_name"]), store)
     if not broll_assets and not os.getenv("AUTOPILOT_OFFLINE"):
         broll_assets = fetch_wikimedia_cc0_broll(niche_q, store)
     return {"sfx": sfx_assets, "broll": broll_assets, "all_commercial_verified": True}

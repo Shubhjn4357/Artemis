@@ -70,7 +70,7 @@ def generate_and_score_hooks(topic: str, niche_name: str) -> List[Dict[str, Any]
 
 
 def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_duration: int = 42) -> Dict[str, Any]:
-    """Builds a Pydantic-validated dynamic storyboard with natural spoken beats, delivery direction, and camera paths."""
+    """Builds a Pydantic-validated dynamic storyboard with natural spoken beats, rotating style/language, and camera paths."""
     topic = opportunity["topic"]
     niche = opportunity["niche_name"]
     fmt = opportunity["selected_format"]
@@ -78,7 +78,13 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     hooks = generate_and_score_hooks(topic, niche)
     best_hook = hooks[0]
 
-    beats = write_conversational_beats(topic, niche, best_hook["text"], depth="detailed")
+    with store._conn() as conn:
+        prior_count = conn.execute("SELECT COUNT(*) FROM story_plans").fetchone()[0]
+    styles = ("3d_cartoon", "2d_motion", "cinematic_broll")
+    visual_style = styles[prior_count % len(styles)]
+    lang_choice = "hinglish" if (prior_count % 2 == 1) else "english"
+
+    beats = write_conversational_beats(topic, niche, best_hook["text"], depth="detailed", language=lang_choice)
     cameras = analyze_camera_direction({"aspect_preference": "9:16"})
     plan_id = f"story-{uuid.uuid4().hex[:8]}"
     dyn = assemble_dynamic_scene_plan(
@@ -131,7 +137,12 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         scenes=scenes,
     )
 
-    payload = {"id": plan_id, **plan.model_dump()}
+    payload = {
+        "id": plan_id,
+        "visual_style": visual_style,
+        "language": lang_choice,
+        **plan.model_dump(),
+    }
     with store._conn() as conn:
         conn.execute(
             "INSERT INTO story_plans (id, opportunity_id, hook, hook_score, duration_seconds, plan_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",

@@ -96,7 +96,11 @@ def generate_scene_clips_with_continuity(
     job_id: str,
     character_seed: int = 42,
 ) -> List[str]:
-    """Generate per-scene Wan 2.1 clips with shared character_seed and camera-move prompts when GPU is available."""
+    """Generate per-scene Wan 2.1 clips with shared character_seed and camera-move prompts when cached & GPU is available."""
+    import os
+    cache_dir = os.environ.get("HF_HOME", "/data/hf_cache")
+    if not (Path(cache_dir) / "Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists():
+        return []
     from src.web_studio.hf_gpu_service import run_gpu_video_generation
 
     clips: List[str] = []
@@ -111,10 +115,114 @@ def generate_scene_clips_with_continuity(
             character_seed=character_seed,
             duration_seconds=max(2.0, float(scene.get("duration_sec", 4.0))),
             output_path=out_clip,
+            auto_download=False,
         )
         if res.get("used_gpu_pipeline") and res.get("output_path") and Path(res["output_path"]).exists():
             clips.append(str(res["output_path"]))
     return clips
+
+
+def _build_multiscene_visual_track(
+    scenes: List[Dict[str, Any]],
+    broll_list: List[Dict[str, Any]],
+    work_tmp: Path,
+    job_id: str,
+    target_w: int,
+    target_h: int,
+) -> Path | None:
+    """Renders per-scene animated/B-roll segments with distinct framing/palettes and stitches them via concat."""
+    if not scenes:
+        return None
+    ffmpeg_cmd, ffprobe_cmd = get_ffmpeg_paths()
+    palettes = [
+        ("0x0f172a", "0x1d4ed8"),
+        ("0x1e1b4b", "0x7c3aed"),
+        ("0x022c22", "0x059669"),
+        ("0x2e1065", "0xdb2777"),
+        ("0x172554", "0x0284c7"),
+        ("0x18181b", "0xd97706"),
+    ]
+    dst_ratio = target_w / max(1, target_h)
+    is_landscape = dst_ratio > 1.2
+    fg_w = int(target_w * (0.72 if is_landscape else 0.94))
+    fg_h = int(target_h * (0.90 if is_landscape else 0.72))
+    y_offset = 0 if is_landscape else -50
+
+    wan_clips = generate_scene_clips_with_continuity(scenes, work_tmp, job_id)
+    scene_paths: List[Path] = []
+    for idx, sc in enumerate(scenes):
+        sc_dur = max(1.5, float(sc.get("duration_sec", sc.get("duration", 4.0)) or 4.0))
+        out_seg = work_tmp / f"{job_id}_seg_{idx:02d}.mp4"
+        wan_clip = wan_clips[idx] if idx < len(wan_clips) else None
+        broll = broll_list[idx % len(broll_list)] if broll_list else None
+        src_path = wan_clip or (broll["local_path"] if broll else None)
+        is_image = (not wan_clip) and bool(broll and broll.get("category") == "broll_image")
+
+        progress_bar = f"drawbox=x=0:y=0:w='max(12,iw*t/{sc_dur:.2f})':h=10:color=0x38bdf8@0.9:t=fill"
+        rendered_ok = False
+        if src_path and Path(src_path).exists():
+            src_ratio = dst_ratio
+            try:
+                import json as _json
+                pr = subprocess.run(
+                    [ffprobe_cmd, "-v", "quiet", "-print_format", "json", "-show_streams", str(src_path)],
+                    capture_output=True, text=True, timeout=8,
+                )
+                vs = next((s for s in _json.loads(pr.stdout or "{}").get("streams", []) if s.get("codec_type") == "video"), None)
+                if vs and int(vs.get("height") or 0) > 0:
+                    src_ratio = int(vs["width"]) / int(vs["height"])
+            except Exception:
+                src_ratio = dst_ratio
+
+            inp = ["-loop", "1", "-framerate", "30", "-i", str(src_path)] if is_image else ["-stream_loop", "-1", "-i", str(src_path)]
+            if abs(src_ratio - dst_ratio) <= 0.25:
+                vf = f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},setsar=1,fps=30,vignette=PI/6,{progress_bar}[v]"
+            else:
+                vf = (
+                    f"[0:v]split=2[bg][fg];"
+                    f"[bg]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},boxblur=26:4,eq=brightness=-0.16[bgb];"
+                    f"[fg]scale={fg_w}:{fg_h}:force_original_aspect_ratio=decrease[fgf];"
+                    f"[bgb][fgf]overlay=(W-w)/2:(H-h)/2{y_offset:+d},setsar=1,fps=30,vignette=PI/6,{progress_bar}[v]"
+                )
+            p = subprocess.run(
+                [ffmpeg_cmd, "-y", "-t", f"{sc_dur:.2f}", *inp, "-filter_complex", vf, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out_seg)],
+                capture_output=True, text=True, timeout=60,
+            )
+            rendered_ok = p.returncode == 0 and out_seg.exists()
+
+        if not rendered_ok:
+            c0, c1 = palettes[idx % len(palettes)]
+            box_w = int(target_w * 0.86)
+            box_h = int(target_h * 0.62)
+            box_x = int((target_w - box_w) / 2)
+            box_y = int((target_h - box_h) / 2 - (0 if is_landscape else 60))
+            vf_proc = (
+                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color={c1}@0.28:t=fill,"
+                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color=0x38bdf8@0.45:t=4,"
+                f"{progress_bar}"
+            )
+            p2 = subprocess.run(
+                [ffmpeg_cmd, "-y", "-f", "lavfi", "-i", f"color=c={c0}:s={target_w}x{target_h}:r=30:d={sc_dur:.2f}", "-vf", vf_proc, "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out_seg)],
+                capture_output=True, text=True, timeout=45,
+            )
+            if p2.returncode == 0 and out_seg.exists():
+                rendered_ok = True
+
+        if rendered_ok:
+            scene_paths.append(out_seg)
+
+    if not scene_paths:
+        return None
+    concat_file = work_tmp / f"{job_id}_scenes_concat.txt"
+    concat_file.write_text("".join(f"file '{sp.resolve().as_posix()}'\n" for sp in scene_paths), encoding="utf-8")
+    stitched = work_tmp / f"{job_id}_stitched.mp4"
+    pr_c = subprocess.run(
+        [ffmpeg_cmd, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(stitched)],
+        capture_output=True, text=True, timeout=60,
+    )
+    if pr_c.returncode == 0 and stitched.exists():
+        return stitched
+    return scene_paths[0]
 
 
 def produce_vertical_reel(
@@ -159,56 +267,19 @@ def produce_vertical_reel(
     # Escape path for FFmpeg subtitles filter on Windows/Linux
     ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
 
-    dst_ratio = target_w / max(1, target_h)
-    is_landscape = dst_ratio > 1.2
-    fg_w = int(target_w * (0.72 if is_landscape else 0.94))
-    fg_h = int(target_h * (0.90 if is_landscape else 0.72))
-    y_offset = 0 if is_landscape else -50
-    if broll_list:
-        first_broll = broll_list[0]
-        src_path = first_broll["local_path"]
-        # Probe source aspect to choose full-bleed camera pan vs dynamic blur-back card
-        src_ratio = dst_ratio
-        try:
-            import json as _json
-            _, ffprobe_cmd = get_ffmpeg_paths()
-            pr = subprocess.run(
-                [ffprobe_cmd, "-v", "quiet", "-print_format", "json", "-show_streams", src_path],
-                capture_output=True, text=True, timeout=10,
-            )
-            vs = next((s for s in _json.loads(pr.stdout or "{}").get("streams", []) if s.get("codec_type") == "video"), None)
-            if vs and int(vs.get("height") or 0) > 0:
-                src_ratio = int(vs["width"]) / int(vs["height"])
-        except Exception:
-            src_ratio = dst_ratio
-
-        if first_broll.get("category") == "broll_image":
-            bg_input = ["-loop", "1", "-framerate", "30", "-i", src_path]
-        else:
-            bg_input = ["-stream_loop", "-1", "-i", src_path]
-
-        if abs(src_ratio - dst_ratio) <= 0.25:
-            # Matching aspect: clean full-bleed framing without harsh crop
-            video_base = (
-                f"[0:v]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
-                f"crop={target_w}:{target_h},setsar=1,fps=30,vignette=PI/6"
-            )
-        else:
-            # Cross-aspect dynamic card framing: blurred ambient backdrop + crisp centered card
-            video_base = (
-                f"[0:v]split=2[bg][fg];"
-                f"[bg]scale={target_w}:{target_h}:force_original_aspect_ratio=increase,crop={target_w}:{target_h},boxblur=26:4,eq=brightness=-0.16[bgb];"
-                f"[fg]scale={fg_w}:{fg_h}:force_original_aspect_ratio=decrease[fgf];"
-                f"[bgb][fgf]overlay=(W-w)/2:(H-h)/2{y_offset:+d},setsar=1,fps=30,vignette=PI/6"
-            )
+    # Build multi-scene animated visual track (distinct B-roll, Wan 2.1, or procedural motion cards per scene)
+    stitched_visual = _build_multiscene_visual_track(scenes, broll_list, work_tmp, job_id, target_w, target_h)
+    if stitched_visual and stitched_visual.exists():
+        bg_input = ["-stream_loop", "-1", "-i", str(stitched_visual)]
+        video_base = f"[0:v]fps=30,setsar=1"
     else:
         bg_input = [
             "-f",
             "lavfi",
             "-i",
-            f"gradients=s={target_w}x{target_h}:r=30:d={total_dur:.2f}:c0=#0f172a:c1=#1d4ed8:c2=#0ea5e9:speed=0.06",
+            f"color=c=0x0f172a:s={target_w}x{target_h}:r=30:d={total_dur:.2f}",
         ]
-        video_base = "[0:v]fps=30,setsar=1,eq=contrast=1.08:saturation=1.15,vignette=PI/5"
+        video_base = "[0:v]fps=30,setsar=1"
 
     # Build fallback-safe video filter in case FFmpeg build lacks gradients source
     try:

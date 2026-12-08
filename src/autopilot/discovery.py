@@ -9,6 +9,7 @@ import uuid
 from typing import Any, Dict, List
 
 from src.autopilot.research_connectors import (
+    fetch_google_news_and_trends,
     fetch_google_trends_optional,
     fetch_reddit_topics,
     fetch_rss_feed,
@@ -46,21 +47,31 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
     discovered: List[Dict[str, Any]] = []
     now = utc_now_iso()
 
+    with store._conn() as conn:
+        past_topics = {
+            str(r["topic"]).strip().lower()
+            for r in conn.execute("SELECT topic FROM content_opportunities ORDER BY created_at DESC LIMIT 60").fetchall()
+        }
+
     for batch_key, seeds in RESEARCH_SEEDS.items():
         for seed in seeds:
             evidence: List[Dict[str, Any]] = []
             if not offline_mode:
+                evidence.extend(fetch_google_news_and_trends(seed["query"], limit=3))
                 evidence.extend(fetch_reddit_topics(seed["subreddit"], limit=3))
                 evidence.extend(fetch_rss_feed(seed["rss"], platform_label="rss", limit=2))
                 evidence.extend(fetch_youtube_research(seed["query"], include_live=False, max_results=2))
                 trend_opt = fetch_google_trends_optional(seed["niche"])
-                if trend_opt:
+                if trend_opt and trend_opt not in evidence:
                     evidence.append(trend_opt)
 
-            primary_url = evidence[0]["url"] if evidence else f"https://www.reddit.com/r/{seed['subreddit']}"
-            source_platform = evidence[0]["source_platform"] if evidence else "seed_registry"
-            top_title = evidence[0]["title"] if evidence else f"Original explainer on {seed['niche']}"
-            pub_ts = evidence[0].get("published_at") if evidence else now
+            # Pick first fresh unseen title instead of repeating previous topics
+            fresh_ev = [e for e in evidence if e.get("title") and str(e["title"]).strip().lower() not in past_topics]
+            picked = fresh_ev[0] if fresh_ev else (evidence[0] if evidence else None)
+            primary_url = picked["url"] if picked else f"https://www.reddit.com/r/{seed['subreddit']}"
+            source_platform = picked["source_platform"] if picked else "seed_registry"
+            top_title = picked["title"] if picked else f"Untold story behind {seed['niche']}"
+            pub_ts = picked.get("published_at") if picked else now
 
             measured_views = [e["views"] for e in evidence if isinstance(e.get("views"), int)]
             total_views = sum(measured_views) if measured_views else 0

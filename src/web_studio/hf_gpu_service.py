@@ -199,6 +199,7 @@ def run_gpu_video_generation(
     caption_ass_path: str | None = None,
     duration_seconds: float = 5.0,
     output_path: str | None = None,
+    auto_download: bool = False,
 ) -> Dict[str, Any]:
     """Generate T2V/I2V video using cached Wan 2.1 / Magi-2 with character seed, dialogue lip-sync, and captions."""
     allowed_video_models = {"sand-ai/MAGI-2-preview", "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"}
@@ -208,6 +209,8 @@ def run_gpu_video_generation(
     cache_dir = os.environ.get("HF_HOME", "/data/hf_cache")
     local_dir = Path(cache_dir) / model_id.replace("/", "--")
     if not local_dir.exists():
+        if not auto_download:
+            return {"ok": False, "model": model_id, "used_gpu_pipeline": False, "error": "Model not cached locally"}
         dl = download_model_runtime(model_id)
         if not dl.get("ok"):
             return {"ok": False, "model": model_id, "error": dl.get("error", "Model download failed")}
