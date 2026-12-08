@@ -320,7 +320,11 @@ def prepare_story_assets(store: AutopilotStore, story_plan: Dict[str, Any]) -> D
     if not broll_assets:
         broll_assets = fetch_pixabay_broll_optional(niche_q, store)
     if not broll_assets and story_plan.get("niche_name"):
-        broll_assets = fetch_pixabay_broll_optional(str(story_plan["niche_name"]), store)
+        niche_words = [w for w in str(story_plan["niche_name"]).split() if w.isalnum()]
+        for q in (str(story_plan["niche_name"]), *(niche_words[:1]), "abstract neon"):
+            broll_assets = fetch_pixabay_broll_optional(q, store)
+            if broll_assets:
+                break
     if not broll_assets and not os.getenv("AUTOPILOT_OFFLINE"):
         broll_assets = fetch_wikimedia_cc0_broll(niche_q, store)
     return {"sfx": sfx_assets, "broll": broll_assets, "all_commercial_verified": True}

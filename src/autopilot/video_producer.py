@@ -202,12 +202,14 @@ def _build_multiscene_visual_track(
         if not rendered_ok:
             c0, c1 = palettes[idx % len(palettes)]
             box_w = int(target_w * 0.86)
-            box_h = int(target_h * 0.62)
+            box_h = int(target_h * 0.56)
             box_x = int((target_w - box_w) / 2)
             box_y = int((target_h - box_h) / 2 - (0 if is_landscape else 60))
             vf_proc = (
-                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color={c1}@0.28:t=fill,"
-                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color=0x38bdf8@0.45:t=4,"
+                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color={c1}@0.72:t=fill,"
+                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color=0x38bdf8@0.95:t=6,"
+                f"drawbox=x='mod(t*240,{target_w})':y={box_y+30}:w=180:h=16:color=0xfacc15@0.85:t=fill,"
+                f"drawbox=x='mod(t*140,{box_w})+{box_x}':y={box_y+box_h-50}:w=140:h=14:color=0x38bdf8@0.9:t=fill,"
                 f"{progress_bar}"
             )
             p2 = subprocess.run(
@@ -301,8 +303,6 @@ def produce_vertical_reel(
         cmd = [
             ffmpeg_cmd,
             "-y",
-            "-t",
-            f"{total_dur:.2f}",
             *bg_input,
             "-i",
             str(voice_wav),
@@ -314,6 +314,8 @@ def produce_vertical_reel(
             "[vout]",
             "-map",
             "[aout]",
+            "-t",
+            f"{total_dur:.2f}",
             "-c:v",
             "libx264",
             "-preset",

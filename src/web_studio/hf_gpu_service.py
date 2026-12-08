@@ -234,9 +234,13 @@ def run_gpu_video_generation(
 
     rendered_path = output_path
     used_gpu_pipeline = False
+    wan_error: str | None = None
     try:
         import torch  # type: ignore
-        from diffusers import WanPipeline  # type: ignore
+        try:
+            from diffusers import WanPipeline as _PipelineCls  # type: ignore
+        except ImportError:
+            from diffusers import DiffusionPipeline as _PipelineCls  # type: ignore
         from diffusers.utils import export_to_video  # type: ignore
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -246,7 +250,7 @@ def run_gpu_video_generation(
         cache_key = f"{load_src}:{device}"
         pipe = _WAN_PIPE_CACHE.get(cache_key)
         if pipe is None:
-            pipe = WanPipeline.from_pretrained(load_src, cache_dir=str(cache_dir), torch_dtype=dtype, local_files_only=local_only)
+            pipe = _PipelineCls.from_pretrained(load_src, cache_dir=str(cache_dir), torch_dtype=dtype, local_files_only=local_only)
             pipe = pipe.to(device)
             _WAN_PIPE_CACHE[cache_key] = pipe
         generator = torch.Generator(device=device).manual_seed(character_seed)
@@ -263,8 +267,9 @@ def run_gpu_video_generation(
         export_to_video(frames, raw_mp4, fps=16)
         rendered_path = raw_mp4
         used_gpu_pipeline = True
-    except Exception:
+    except Exception as exc:
         used_gpu_pipeline = False
+        wan_error = f"{type(exc).__name__}: {exc}"
 
     if used_gpu_pipeline and rendered_path and (dialogue_audio_path or caption_ass_path):
         import subprocess
@@ -290,6 +295,7 @@ def run_gpu_video_generation(
         "has_dialogue_audio": bool(dialogue_audio_path),
         "has_captions": bool(caption_ass_path),
         "used_gpu_pipeline": used_gpu_pipeline,
+        "wan_error": wan_error,
         "duration_seconds": duration_seconds,
         "model_dir": str(hub_dir if hub_dir.exists() else direct_dir),
         "output_path": rendered_path,
