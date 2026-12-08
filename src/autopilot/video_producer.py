@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from src.autopilot.asset_manager import prepare_story_assets, validate_assets_licensed
+from src.autopilot.qa_and_metadata import build_ffmpeg_seo_metadata_args, generate_platform_metadata
 from src.autopilot.store import AutopilotStore
 from src.autopilot.voice_synthesizer import synthesize_story_voiceover
 from src.config import OUTPUT_DIR, WORKSPACE_DIR, get_ffmpeg_paths
@@ -149,6 +150,7 @@ def produce_vertical_reel(
             "128k",
             "-movflags",
             "+faststart",
+            *build_ffmpeg_seo_metadata_args(generate_platform_metadata(story_plan).get("youtube")),
             str(out_mp4),
         ]
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
@@ -187,6 +189,7 @@ def produce_vertical_reel(
             "128k",
             "-movflags",
             "+faststart",
+            *build_ffmpeg_seo_metadata_args(generate_platform_metadata(story_plan).get("youtube")),
             str(out_mp4),
         ]
         proc2 = subprocess.run(cmd_fallback, capture_output=True, text=True, check=True, timeout=180)

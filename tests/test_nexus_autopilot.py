@@ -75,9 +75,9 @@ def test_full_cycle_ffmpeg_render_ffprobe_qa_and_kill_switch(tmp_path: Path):
     weights = get_niche_learning_weights(store)
     assert weights["Human Psychology"] > 0
 
-    # 5. Model benchmark records all 4 installed/recommended models
+    # 5. Model benchmark records all 5 installed/recommended models
     bms = benchmark_installed_models(store, run_live_load=False)
-    assert len(bms) == 4
+    assert len(bms) == 5
 
 
 def test_automation_api_routes():
@@ -115,3 +115,31 @@ def test_automation_api_routes():
     )
     assert sync_res.status_code == 200
     assert "youtube" in sync_res.json()["synced"]
+
+
+
+def test_magi2_preview_registered_and_engine_router():
+    from src.web_studio.hf_gpu_service import RECOMMENDED_MODELS, run_gpu_video_generation
+    from src.autopilot.engine_router import get_pipeline_engine_map
+    from src.autopilot.qa_and_metadata import build_ffmpeg_seo_metadata_args
+
+    ids = {m["id"] for m in RECOMMENDED_MODELS}
+    assert "sand-ai/MAGI-2-preview" in ids
+
+    bad = run_gpu_video_generation("test prompt", model_id="invalid/model")
+    assert bad["ok"] is False
+
+    engine_map = get_pipeline_engine_map()
+    assert engine_map["ok"] is True
+    assert "editing_and_encoding" in engine_map["stages"]
+    assert "ai_video_generation" in engine_map["stages"]
+    assert engine_map["stages"]["ai_video_generation"]["primary"] == "sand-ai/MAGI-2-preview"
+
+    meta_args = build_ffmpeg_seo_metadata_args({
+        "title": "Test Viral Short",
+        "description": "Auto-generated reel",
+        "tags": ["ai", "shorts", "viral"],
+    })
+    assert "-metadata" in meta_args
+    assert "title=Test Viral Short" in meta_args
+    assert "keywords=ai, shorts, viral" in meta_args

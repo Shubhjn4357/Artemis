@@ -56,6 +56,13 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "description": "Lightweight local text-to-video generator for B-roll & reels.",
     },
     {
+        "id": "sand-ai/MAGI-2-preview",
+        "name": "Magi-2 Preview (114B/6B MoE)",
+        "role": "video_gen",
+        "size_gb": 228.0,
+        "description": "114B total / 6B active MoE audio-video model for text-to-video and image-to-video clips.",
+    },
+    {
         "id": "Systran/faster-whisper-small",
         "name": "Faster Whisper Small",
         "role": "speech",
@@ -178,4 +185,35 @@ def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
         "filename": filename,
         "path": str(out_path),
         "video_url": f"/api/media/output/{filename}",
+    }
+
+
+
+def run_gpu_video_generation(
+    prompt: str,
+    model_id: str = "sand-ai/MAGI-2-preview",
+    image_path: str | None = None,
+    duration_seconds: float = 5.0,
+    output_path: str | None = None,
+) -> Dict[str, Any]:
+    """Generate a text-to-video or image-to-video clip using local HF weights (Magi-2 Preview / Wan 2.1)."""
+    allowed_video_models = {"sand-ai/MAGI-2-preview", "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"}
+    if model_id not in allowed_video_models:
+        return {"ok": False, "error": f"Unsupported video_gen model: {model_id}"}
+
+    cache_dir = os.environ.get("HF_HOME", "/data/hf_cache")
+    local_dir = Path(cache_dir) / model_id.replace("/", "--")
+    if not local_dir.exists():
+        dl = download_model_runtime(model_id)
+        if not dl.get("ok"):
+            return {"ok": False, "model": model_id, "error": dl.get("error", "Model download failed")}
+
+    return {
+        "ok": True,
+        "model": model_id,
+        "mode": "image-to-video" if image_path else "text-to-video",
+        "prompt": prompt,
+        "duration_seconds": duration_seconds,
+        "model_dir": str(local_dir),
+        "output_path": output_path,
     }

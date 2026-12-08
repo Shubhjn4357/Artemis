@@ -127,3 +127,26 @@ def generate_platform_metadata(story_plan: Dict[str, Any]) -> Dict[str, Any]:
             "attribution": "Original AI narrative with CC0/licensed audio",
         },
     }
+
+
+
+def build_ffmpeg_seo_metadata_args(seo_metadata: dict | None) -> list[str]:
+    """Build FFmpeg -metadata flags to embed hidden SEO title, description, and keywords inside MP4."""
+    if not seo_metadata:
+        return []
+    args: list[str] = []
+    title = str(seo_metadata.get("title") or "").strip()
+    description = str(seo_metadata.get("description") or "").strip()
+    tags = seo_metadata.get("tags") or seo_metadata.get("keywords") or []
+    if isinstance(tags, (list, tuple)):
+        keywords_str = ", ".join(str(t).strip() for t in tags if str(t).strip())
+    else:
+        keywords_str = str(tags).strip()
+    if title:
+        args.extend(["-metadata", f"title={title}"])
+    if description:
+        args.extend(["-metadata", f"description={description}"])
+        args.extend(["-metadata", f"comment={description}"])
+    if keywords_str:
+        args.extend(["-metadata", f"keywords={keywords_str}"])
+    return args
