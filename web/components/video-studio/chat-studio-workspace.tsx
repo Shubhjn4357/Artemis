@@ -71,17 +71,6 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const [busy, setBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
 
-  const loadRegistries = useCallback(async () => {
-    const [vRes, sRes, pRes] = await Promise.all([
-      fetch("/api/voices/registry", { cache: "no-store" }),
-      fetch("/api/styles/registry", { cache: "no-store" }),
-      fetch("/api/video-projects", { cache: "no-store" }),
-    ]);
-    if (vRes.ok) setVoices(((await vRes.json()) as { voices?: VoiceOption[] }).voices ?? []);
-    if (sRes.ok) setStyles(((await sRes.json()) as { styles?: StyleTemplateItem[] }).styles ?? []);
-    if (pRes.ok) setProjects(((await pRes.json()) as { projects?: VideoProjectItem[] }).projects ?? []);
-  }, []);
-
   const loadProject = useCallback(async (projectId: string) => {
     const res = await fetch(`/api/video-projects/${projectId}`, { cache: "no-store" });
     if (!res.ok) return;
@@ -93,10 +82,32 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
     if (data.project) {
       setActiveProject(data.project);
       setDraftConfig(data.project.config);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("artemis_active_studio_project", data.project.id);
+      }
     }
     setMessages(data.messages ?? []);
     setVersions(data.versions ?? []);
   }, []);
+
+  const loadRegistries = useCallback(async () => {
+    const [vRes, sRes, pRes] = await Promise.all([
+      fetch("/api/voices/registry", { cache: "no-store" }),
+      fetch("/api/styles/registry", { cache: "no-store" }),
+      fetch("/api/video-projects", { cache: "no-store" }),
+    ]);
+    if (vRes.ok) setVoices(((await vRes.json()) as { voices?: VoiceOption[] }).voices ?? []);
+    if (sRes.ok) setStyles(((await sRes.json()) as { styles?: StyleTemplateItem[] }).styles ?? []);
+    if (pRes.ok) {
+      const list = ((await pRes.json()) as { projects?: VideoProjectItem[] }).projects ?? [];
+      setProjects(list);
+      const savedId = typeof window !== "undefined" ? localStorage.getItem("artemis_active_studio_project") : null;
+      const target = list.find((p) => p.id === savedId) ?? list[0];
+      if (target) {
+        void loadProject(target.id);
+      }
+    }
+  }, [loadProject]);
 
   useEffect(() => {
     void loadRegistries();
@@ -271,16 +282,57 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
       </aside>
 
       {/* Center Conversational Workspace */}
-      <div className="flex flex-1 flex-col min-w-0">
-        {/* Top Bar */}
-        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5 bg-background">
+      <div className="flex flex-1 flex-col min-w-0 min-h-0">
+        {/* Compact Integrated Toolbar */}
+        <div className="shrink-0 flex items-center justify-between gap-2 border-b border-border px-3 sm:px-5 py-2 bg-background">
           <div className="flex items-center gap-2 min-w-0">
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button type="button" size="icon" variant="ghost" className="lg:hidden size-8 shrink-0" aria-label="Projects">
+                  <History className="size-4" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72 p-3 bg-card text-card-foreground border-border">
+                <SheetHeader>
+                  <SheetTitle>Saved Projects</SheetTitle>
+                </SheetHeader>
+                <div className="mt-3 space-y-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-start gap-2"
+                    onClick={() => {
+                      localStorage.removeItem("artemis_active_studio_project");
+                      setActiveProject(null);
+                      setMessages([]);
+                      setVersions([]);
+                    }}
+                  >
+                    <MessageSquarePlus className="size-4" />
+                    New Video Project
+                  </Button>
+                  {projects.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => void loadProject(p.id)}
+                      className={`w-full text-left rounded-lg px-2.5 py-2 text-xs transition-colors ${
+                        activeProject?.id === p.id ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/60"
+                      }`}
+                    >
+                      <div className="truncate">{p.title}</div>
+                      <div className="text-[10px] opacity-75 capitalize">{p.status.replace("_", " ")}</div>
+                    </button>
+                  ))}
+                </div>
+              </SheetContent>
+            </Sheet>
             <Sparkles className="size-4 text-primary shrink-0" />
             <h1 className="text-sm font-semibold truncate">
               {activeProject ? activeProject.title : "Chat-to-Video Studio"}
             </h1>
             {activeProject && (
-              <Badge variant="outline" className="text-[11px] capitalize">
+              <Badge variant="outline" className="hidden sm:inline-flex text-[11px] capitalize">
                 {activeProject.status.replace("_", " ")}
               </Badge>
             )}
@@ -313,7 +365,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
         </div>
 
         {/* Scrollable Chat + Preview Feed */}
-        <div className="flex-1 overflow-y-auto px-4 py-5 space-y-5 max-w-4xl w-full mx-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-4 space-y-4 max-w-4xl w-full mx-auto">
           {!activeProject && (
             <div className="py-10 space-y-6">
               <div className="space-y-2">
@@ -429,8 +481,8 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
           )}
         </div>
 
-        {/* Chat Composer */}
-        <div className="border-t border-border bg-background p-3 sm:p-4">
+        {/* Always-Visible Bottom Chat Composer */}
+        <div className="shrink-0 border-t border-border bg-background px-3 py-2.5 sm:px-5 sm:py-3">
           <div className="max-w-4xl mx-auto space-y-2">
             {showRefInput && activeProject && (
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2">

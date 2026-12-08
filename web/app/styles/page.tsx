@@ -42,15 +42,24 @@ export default function StylesGalleryPage() {
               <StudioSurface key={st.template_id} className="flex flex-col justify-between gap-4 bg-card text-card-foreground border-border">
                 <div className="space-y-3">
                   <div
-                    className="h-28 w-full rounded-xl border border-border/60 p-3 flex flex-col justify-between"
+                    className="h-32 w-full rounded-xl border border-border/60 p-3 flex flex-col justify-between relative overflow-hidden"
                     style={{ background: st.preview_gradient }}
                   >
-                    <Badge variant="secondary" className="w-fit text-[10px]">
-                      {st.category}
-                    </Badge>
-                    <span className="text-xs font-semibold text-white/95 drop-shadow">
-                      {st.subtitle_treatment}
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="secondary" className="w-fit text-[10px]">
+                        {st.category}
+                      </Badge>
+                      <div className="flex items-center gap-1">
+                        {st.palette.slice(0, 4).map((hex) => (
+                          <span key={hex} className="size-2.5 rounded-full border border-white/40" style={{ backgroundColor: hex }} />
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mx-auto w-3/4 rounded-md bg-black/55 px-2.5 py-1 text-center backdrop-blur-xs">
+                      <span className="text-[11px] font-bold tracking-tight text-amber-300">
+                        {st.subtitle_treatment}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="space-y-1">
