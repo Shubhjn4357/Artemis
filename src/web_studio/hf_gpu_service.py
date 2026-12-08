@@ -105,6 +105,9 @@ def get_storage_bucket_info() -> Dict[str, Any]:
 
 
 def download_model_runtime(model_id: str) -> Dict[str, Any]:
+    if not Path("/data").is_dir() and os.getenv("ALLOW_LOCAL_MODEL_DOWNLOAD", "").lower() != "true":
+        raise RuntimeError("Model downloads are restricted to the Hugging Face /data server bucket (skipped on local PC).")
+
     from huggingface_hub import snapshot_download
 
     allowed = {m["id"] for m in RECOMMENDED_MODELS}
@@ -112,7 +115,8 @@ def download_model_runtime(model_id: str) -> Dict[str, Any]:
         raise ValueError(f"Unsupported model_id: {model_id}")
 
     t0 = time.time()
-    local_path = snapshot_download(repo_id=model_id)
+    hf_cache = os.getenv("HF_HOME", "/data/hf_cache")
+    local_path = snapshot_download(repo_id=model_id, cache_dir=hf_cache)
     return {
         "ok": True,
         "model_id": model_id,
@@ -213,11 +217,14 @@ def run_gpu_video_generation(
     if model_id not in allowed_video_models:
         return {"ok": False, "error": f"Unsupported video_gen model: {model_id}"}
 
-    cache_dir = os.environ.get("HF_HOME", "/data/hf_cache")
-    local_dir = Path(cache_dir) / model_id.replace("/", "--")
-    if not local_dir.exists():
-        if not auto_download:
-            return {"ok": False, "model": model_id, "used_gpu_pipeline": False, "error": "Model not cached locally"}
+    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
+    slug = model_id.replace("/", "--")
+    hub_dir = cache_dir / "hub" / f"models--{slug}"
+    direct_dir = cache_dir / slug
+    cached_exists = hub_dir.exists() or direct_dir.exists()
+    if not cached_exists:
+        if not (auto_download and Path("/data").is_dir()):
+            return {"ok": False, "model": model_id, "used_gpu_pipeline": False, "error": "Model not cached on /data server"}
         dl = download_model_runtime(model_id)
         if not dl.get("ok"):
             return {"ok": False, "model": model_id, "error": dl.get("error", "Model download failed")}
@@ -231,13 +238,15 @@ def run_gpu_video_generation(
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
         dtype = torch.float16 if device == "cuda" else torch.float32
-        pipe = WanPipeline.from_pretrained(str(local_dir), torch_dtype=dtype)
+        local_only = not Path("/data").is_dir()
+        load_src = str(direct_dir) if direct_dir.exists() else model_id
+        pipe = WanPipeline.from_pretrained(load_src, cache_dir=str(cache_dir), torch_dtype=dtype, local_files_only=local_only)
         pipe = pipe.to(device)
         generator = torch.Generator(device=device).manual_seed(character_seed)
         num_frames = max(16, int(duration_seconds * 16))
         result = pipe(prompt=prompt, num_frames=num_frames, generator=generator)
         frames = result.frames[0]
-        raw_mp4 = rendered_path or str(local_dir / "wan_output.mp4")
+        raw_mp4 = rendered_path or str(cache_dir / "wan_output.mp4")
         export_to_video(frames, raw_mp4, fps=16)
         rendered_path = raw_mp4
         used_gpu_pipeline = True

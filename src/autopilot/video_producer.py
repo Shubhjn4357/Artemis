@@ -98,8 +98,9 @@ def generate_scene_clips_with_continuity(
 ) -> List[str]:
     """Generate per-scene Wan 2.1 clips with shared character_seed and camera-move prompts when cached & GPU is available."""
     import os
-    cache_dir = os.environ.get("HF_HOME", "/data/hf_cache")
-    if not (Path(cache_dir) / "Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists():
+    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
+    slug = "Wan-AI--Wan2.1-T2V-1.3B-Diffusers"
+    if not (cache_dir / slug).exists() and not (cache_dir / "hub" / f"models--{slug}").exists():
         return []
     from src.web_studio.hf_gpu_service import run_gpu_video_generation
 
