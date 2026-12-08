@@ -8,6 +8,9 @@ import {
   Bot,
   Calendar,
   Film,
+  MessageSquare,
+  Mic,
+  Palette,
   Search,
   Settings,
   Shield,
@@ -27,7 +30,7 @@ import { cn } from "@/lib/utils";
 
 type NavConfig = {
   href: string;
-  labelKey: "create" | "autopilot" | "director" | "sniper" | "editor" | "creator" | "animation" | "library" | "voice" | "social" | "analytics" | "agents" | "settings";
+  labelKey: "studio" | "create" | "autopilot" | "director" | "sniper" | "editor" | "creator" | "animation" | "library" | "voice" | "styles" | "social" | "analytics" | "agents" | "settings";
   icon: typeof Film;
   match: (path: string) => boolean;
   mobile?: boolean;
@@ -35,8 +38,11 @@ type NavConfig = {
 };
 
 const NAV: NavConfig[] = [
+  { href: "/studio", labelKey: "studio", icon: MessageSquare, match: (p) => p.startsWith("/studio") },
   { href: "/", labelKey: "create", icon: Sparkles, match: (p) => p === "/" || p.startsWith("/ai-creator") },
   { href: "/autopilot", labelKey: "autopilot", icon: Bot, match: (p) => p.startsWith("/autopilot") },
+  { href: "/voice", labelKey: "voice", icon: Mic, match: (p) => p.startsWith("/voice"), mobile: false },
+  { href: "/styles", labelKey: "styles", icon: Palette, match: (p) => p.startsWith("/styles"), mobile: false },
   { href: "/editor", labelKey: "editor", icon: SlidersHorizontal, match: (p) => p.startsWith("/editor") || p.startsWith("/director") || /^\/tasks\/[^/]+\/edit/.test(p) },
   { href: "/library", labelKey: "library", icon: Film, match: (p) => p.startsWith("/library") || (p.startsWith("/tasks") && !p.endsWith("/edit")) },
   { href: "/social", labelKey: "social", icon: Calendar, match: (p) => p.startsWith("/social") || p.startsWith("/schedule") },
@@ -89,12 +95,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .filter((item) => !item.social || socialAccess === true)
     .map((item) => {
       const labelMap: Record<string, string> = {
-        create: "Create",
+        studio: "Chat Studio",
+        create: "Create Video",
         autopilot: "Autopilot",
+        voice: "Voice Library",
+        styles: "Style Templates",
         director: "Director",
         animation: "Studio 3D",
         editor: "Editor",
-        library: "Library",
+        library: "My Videos",
         social: "Social",
         settings: "Settings",
       };

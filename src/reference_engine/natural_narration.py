@@ -198,10 +198,10 @@ def authorize_voice_clone_profile(
 
 def _pace_to_rate(pace: str) -> str:
     if pace == "brisk":
-        return "+10%"
+        return "+18%"
     if pace == "slow":
-        return "-7%"
-    return "+3%"
+        return "+4%"
+    return "+12%"
 
 
 async def _synth_lines_edge_async(lines: List[Dict[str, Any]], voice_id: str, tmp_dir: Path) -> List[Path]:
@@ -240,7 +240,10 @@ def synthesize_natural_narration(
 ) -> Dict[str, Any]:
     """Synthesizes multi-paced natural narration with intentional pauses and FFmpeg mastering."""
     auth = authorize_voice_clone_profile(voice_mode, user_authorized=user_authorized, reference_wav=reference_wav)
-    voice_id = "en-IN-PrabhatNeural" if hinglish else auth.get("voice_id", "en-US-AndrewMultilingualNeural")
+    if hinglish:
+        voice_id = "hi-IN-SwaraNeural" if "Swara" in str(auth.get("voice_id", "")) or "Ava" in str(auth.get("voice_id", "")) else "hi-IN-MadhurNeural"
+    else:
+        voice_id = auth.get("voice_id", "en-US-AndrewMultilingualNeural")
     import shutil
     tmp_dir = output_wav.parent / f"{output_wav.stem}_parts"
     if tmp_dir.exists():

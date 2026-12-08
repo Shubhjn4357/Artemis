@@ -15,7 +15,6 @@ import {
   PanelLeftOpen,
   Plus,
   Search,
-  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth-client";
@@ -127,13 +126,6 @@ export function Sidebar({ user, items, onOpenPalette, immersive = false }: Sideb
             <item.icon className="size-4 shrink-0" />
           </SidebarLinkItem>
         ))}
-        <SidebarLinkItem
-          compact={isCompact}
-          href="/landing"
-          label="Landing Page"
-        >
-          <Globe className="size-4 shrink-0 text-muted-foreground" />
-        </SidebarLinkItem>
       </nav>
 
       {/* Quick Search Palette Trigger */}
