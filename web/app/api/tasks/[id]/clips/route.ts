@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveBackendUrl } from "@/lib/backend-url";
 import { listAllClips } from "@/lib/db/repositories/projects";
 
 export const dynamic = "force-dynamic";
 
-const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
-
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -36,7 +35,8 @@ export async function GET(
 
     // Fallback: search clips specifically belonging to this task from FastAPI backend
     try {
-      const taskClipsRes = await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}/clips`);
+      const backendUrl = await resolveBackendUrl(req);
+      const taskClipsRes = await fetch(`${backendUrl}/api/tasks/${encodeURIComponent(id)}/clips`);
       if (taskClipsRes.ok) {
         const taskClipsData = await taskClipsRes.json();
         const clips = Array.isArray(taskClipsData.clips) ? taskClipsData.clips : [];
@@ -51,7 +51,7 @@ export async function GET(
         }
       }
 
-      const pyRes = await fetch(`${BACKEND_BASE}/api/clips`);
+      const pyRes = await fetch(`${backendUrl}/api/clips`);
       if (pyRes.ok) {
         const pyData = await pyRes.json();
         const allClips = Array.isArray(pyData.clips) ? pyData.clips : [];

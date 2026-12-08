@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveBackendUrl } from "@/lib/backend-url";
 import { updateProjectRecord } from "@/lib/db/repositories/projects";
 import { cancelJobById } from "@/lib/db/repositories/queue";
 
 export const dynamic = "force-dynamic";
 
-const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
-
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -20,7 +19,8 @@ export async function POST(
 
     // Notify FastAPI backend if running
     try {
-      await fetch(`${BACKEND_BASE}/api/tasks/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+      const backendUrl = await resolveBackendUrl(req);
+      await fetch(`${backendUrl}/api/tasks/${encodeURIComponent(id)}/cancel`, { method: "POST" });
     } catch {
       // Backend optional
     }

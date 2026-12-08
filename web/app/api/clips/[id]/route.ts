@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { resolveBackendUrl } from "@/lib/backend-url";
 import { findClipById } from "@/lib/db/repositories/projects";
 
 export const dynamic = "force-dynamic";
 
-const BACKEND_BASE = process.env.BACKEND_API_URL || "http://127.0.0.1:8000";
-
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -30,7 +29,8 @@ export async function GET(
 
     // Fallback: fetch from FastAPI
     try {
-      const pyRes = await fetch(`${BACKEND_BASE}/api/clips/${encodeURIComponent(id)}`);
+      const backendUrl = await resolveBackendUrl(req);
+      const pyRes = await fetch(`${backendUrl}/api/clips/${encodeURIComponent(id)}`);
       if (pyRes.ok) {
         const pyData = await pyRes.json();
         return NextResponse.json(pyData);
