@@ -94,6 +94,24 @@ def test_dynamic_shorts_longform_and_magi2_benchmark():
     route = select_best_engine_for_task("lightweight_broll", magi)
     assert route["selected_engine"] == "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
 
+    # Regression check: cached Wan2.1 directory must not raise local_dir NameError
+    from src.web_studio.hf_gpu_service import run_gpu_video_generation
+    fake_cache = Path(__file__).parent / "_tmp_hf_cache"
+    (fake_cache / "hub" / "models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers").mkdir(parents=True, exist_ok=True)
+    import os, shutil
+    old_hf = os.environ.get("HF_HOME")
+    os.environ["HF_HOME"] = str(fake_cache)
+    try:
+        res_wan = run_gpu_video_generation("test scene", auto_download=False)
+        assert res_wan["ok"] is True
+        assert "model_dir" in res_wan
+    finally:
+        if old_hf is None:
+            os.environ.pop("HF_HOME", None)
+        else:
+            os.environ["HF_HOME"] = old_hf
+        shutil.rmtree(fake_cache, ignore_errors=True)
+
 
 def test_reference_and_magi2_api_endpoints(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("REFERENCE_PROFILES_DIR", str(tmp_path / "api_profiles"))

@@ -278,6 +278,6 @@ def run_gpu_video_generation(
         "has_captions": bool(caption_ass_path),
         "used_gpu_pipeline": used_gpu_pipeline,
         "duration_seconds": duration_seconds,
-        "model_dir": str(local_dir),
+        "model_dir": str(hub_dir if hub_dir.exists() else direct_dir),
         "output_path": rendered_path,
     }

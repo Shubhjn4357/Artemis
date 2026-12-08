@@ -11,8 +11,10 @@ from src.reference_engine.schemas import Magi2BenchmarkReport
 
 def benchmark_magi2_preview() -> Magi2BenchmarkReport:
     """Inspects host RAM/VRAM and /data/hf_cache to verify Magi-2 Preview feasibility before routing."""
-    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache")) / "sand-ai--MAGI-2-preview"
-    cached = cache_dir.exists() and any(cache_dir.iterdir()) if cache_dir.exists() else False
+    base_cache = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
+    cache_dir = base_cache / "sand-ai--MAGI-2-preview"
+    hub_dir = base_cache / "hub" / "models--sand-ai--MAGI-2-preview"
+    cached = (cache_dir.exists() and any(cache_dir.iterdir())) or (hub_dir.exists() and any(hub_dir.iterdir()))
 
     sys_ram_gb = 0.0
     try:
