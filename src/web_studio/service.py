@@ -87,6 +87,7 @@ def get_system_telemetry() -> Dict[str, Any]:
         "active_encoder": hw.get("active_encoder", "libx264"),
         "tier": tier,
         "available_ram_mb": round(avail_mb, 1),
+        "available_memory_mb": round(avail_mb, 1),
         "ram_total_mb": ram_total_mb,
         "ram_used_pct": ram_used_pct,
         "disk_free_gb": round(du.free / (1024 ** 3), 2),
