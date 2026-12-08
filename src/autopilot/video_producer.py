@@ -61,6 +61,43 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return out_ass
 
 
+def resolve_aspect_dimensions(aspect_ratio: str = "9:16") -> tuple[int, int]:
+    """Return (width, height) for 9:16 vertical, 16:9 horizontal, or 1:1 square."""
+    ratio = (aspect_ratio or "9:16").strip()
+    if ratio == "16:9":
+        return 1920, 1080
+    if ratio == "1:1":
+        return 1080, 1080
+    return 1080, 1920
+
+
+def generate_scene_clips_with_continuity(
+    scenes: List[Dict[str, Any]],
+    work_tmp: Path,
+    job_id: str,
+    character_seed: int = 42,
+) -> List[str]:
+    """Generate per-scene Wan 2.1 clips with shared character_seed and camera-move prompts when GPU is available."""
+    from src.web_studio.hf_gpu_service import run_gpu_video_generation
+
+    clips: List[str] = []
+    for idx, scene in enumerate(scenes):
+        desc = str(scene.get("visual_prompt") or scene.get("text") or scene.get("caption") or "").strip()
+        cam = str(scene.get("camera_move") or "smooth cinematic camera pan, character continuity, studio lighting")
+        prompt = f"{desc}. {cam}".strip(". ")
+        out_clip = str(work_tmp / f"{job_id}_scene_{idx}.mp4")
+        res = run_gpu_video_generation(
+            prompt=prompt,
+            model_id="Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+            character_seed=character_seed,
+            duration_seconds=max(2.0, float(scene.get("duration_sec", 4.0))),
+            output_path=out_clip,
+        )
+        if res.get("used_gpu_pipeline") and res.get("output_path") and Path(res["output_path"]).exists():
+            clips.append(str(res["output_path"]))
+    return clips
+
+
 def produce_vertical_reel(
     store: AutopilotStore,
     story_plan: Dict[str, Any],
@@ -78,6 +115,7 @@ def produce_vertical_reel(
     work_tmp.mkdir(parents=True, exist_ok=True)
 
     total_dur = max(25.0, float(story_plan.get("total_duration_sec", 30.0)))
+    target_w, target_h = resolve_aspect_dimensions(str(story_plan.get("aspect_ratio", "9:16")))
     scenes = story_plan.get("scenes", [])
     ass_path = build_animated_ass_subtitles(scenes, work_tmp / f"{job_id}_captions.ass")
     out_mp4 = OUTPUT_DIR / f"nexus_{job_id}.mp4"
