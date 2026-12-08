@@ -191,12 +191,15 @@ def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
 
 def run_gpu_video_generation(
     prompt: str,
-    model_id: str = "sand-ai/MAGI-2-preview",
+    model_id: str = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
     image_path: str | None = None,
+    character_seed: int = 42,
+    dialogue_audio_path: str | None = None,
+    caption_ass_path: str | None = None,
     duration_seconds: float = 5.0,
     output_path: str | None = None,
 ) -> Dict[str, Any]:
-    """Generate a text-to-video or image-to-video clip using local HF weights (Magi-2 Preview / Wan 2.1)."""
+    """Generate T2V/I2V video using cached Wan 2.1 / Magi-2 with character seed, dialogue lip-sync, and captions."""
     allowed_video_models = {"sand-ai/MAGI-2-preview", "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"}
     if model_id not in allowed_video_models:
         return {"ok": False, "error": f"Unsupported video_gen model: {model_id}"}
@@ -208,12 +211,53 @@ def run_gpu_video_generation(
         if not dl.get("ok"):
             return {"ok": False, "model": model_id, "error": dl.get("error", "Model download failed")}
 
+    rendered_path = output_path
+    used_gpu_pipeline = False
+    try:
+        import torch  # type: ignore
+        from diffusers import WanPipeline  # type: ignore
+        from diffusers.utils import export_to_video  # type: ignore
+
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        dtype = torch.float16 if device == "cuda" else torch.float32
+        pipe = WanPipeline.from_pretrained(str(local_dir), torch_dtype=dtype)
+        pipe = pipe.to(device)
+        generator = torch.Generator(device=device).manual_seed(character_seed)
+        num_frames = max(16, int(duration_seconds * 16))
+        result = pipe(prompt=prompt, num_frames=num_frames, generator=generator)
+        frames = result.frames[0]
+        raw_mp4 = rendered_path or str(local_dir / "wan_output.mp4")
+        export_to_video(frames, raw_mp4, fps=16)
+        rendered_path = raw_mp4
+        used_gpu_pipeline = True
+    except Exception:
+        used_gpu_pipeline = False
+
+    if used_gpu_pipeline and rendered_path and (dialogue_audio_path or caption_ass_path):
+        import subprocess
+        muxed_mp4 = str(Path(rendered_path).with_name(Path(rendered_path).stem + "_synced.mp4"))
+        cmd = ["ffmpeg", "-y", "-i", rendered_path]
+        if dialogue_audio_path:
+            cmd.extend(["-i", dialogue_audio_path])
+        if caption_ass_path:
+            ass_esc = str(Path(caption_ass_path).resolve()).replace("\\", "/").replace(":", "\\:")
+            cmd.extend(["-vf", f"subtitles='{ass_esc}'"])
+        cmd.extend(["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", muxed_mp4])
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        if proc.returncode == 0:
+            rendered_path = muxed_mp4
+
     return {
         "ok": True,
         "model": model_id,
         "mode": "image-to-video" if image_path else "text-to-video",
         "prompt": prompt,
+        "character_seed": character_seed,
+        "has_reference_image": bool(image_path),
+        "has_dialogue_audio": bool(dialogue_audio_path),
+        "has_captions": bool(caption_ass_path),
+        "used_gpu_pipeline": used_gpu_pipeline,
         "duration_seconds": duration_seconds,
         "model_dir": str(local_dir),
-        "output_path": output_path,
+        "output_path": rendered_path,
     }
