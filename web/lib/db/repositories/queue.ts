@@ -108,13 +108,18 @@ export async function getQueueTelemetry() {
   await ensureDatabase();
   const all = await db.select().from(queueJobs).orderBy(desc(queueJobs.createdAt)).limit(50);
 
-  // Auto-recover jobs stuck in running/queued after a backend redeploy or timeout (>10 min)
-  const cutoffMs = Date.now() - 10 * 60 * 1000;
-  const nowIso = new Date().toISOString();
+  // Auto-recover truly abandoned jobs, while allowing long-running YouTube Live / Sniper streams up to 12 hours
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
   for (const job of all) {
     if (job.status === "running" || job.status === "queued") {
+      const isLiveJob =
+        /live|sniper/i.test(job.type || "") ||
+        /live|sniper/i.test(job.title || "") ||
+        /live|sniper/i.test(job.paramsJson || "");
+      const maxAgeMs = isLiveJob ? 12 * 60 * 60 * 1000 : 60 * 60 * 1000;
       const updatedMs = Date.parse(job.updatedAt || job.createdAt || "");
-      if (Number.isFinite(updatedMs) && updatedMs < cutoffMs) {
+      if (Number.isFinite(updatedMs) && nowMs - updatedMs > maxAgeMs) {
         await db
           .update(queueJobs)
           .set({
