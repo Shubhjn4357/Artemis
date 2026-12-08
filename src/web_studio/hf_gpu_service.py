@@ -130,8 +130,14 @@ def run_gpu_edit_plan(prompt: str, model_id: str = "Qwen/Qwen2.5-1.5B-Instruct")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if device == "cuda" else torch.float32
 
-    tok = AutoTokenizer.from_pretrained(model_id)
-    model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype, device_map="auto" if device == "cuda" else None)
+    local_only = not Path("/data").exists()
+    tok = AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
+    model = AutoModelForCausalLM.from_pretrained(
+        model_id,
+        torch_dtype=dtype,
+        device_map="auto" if device == "cuda" else None,
+        local_files_only=local_only,
+    )
 
     sys_prompt = (
         "You are an expert video editor. Return ONLY valid JSON with keys: "
@@ -165,7 +171,8 @@ def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
         raise RuntimeError("CUDA GPU is required for Wan2.1 video generation (available on Hugging Face ZeroGPU).")
 
     model_id = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
-    pipe = WanPipeline.from_pretrained(model_id, torch_dtype=torch.bfloat16)
+    local_only = not Path("/data").exists()
+    pipe = WanPipeline.from_pretrained(model_id, torch_dtype=dtype if "dtype" in locals() else torch.bfloat16, local_files_only=local_only)
     pipe.to("cuda")
 
     frames = pipe(
