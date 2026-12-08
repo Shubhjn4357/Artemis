@@ -125,39 +125,30 @@ async def sign_in_with_credentials(req: SignInRequest, response: Response):
 @auth_router.post("/google/one-click")
 async def google_one_click_login(req: GoogleOneClickRequest, response: Response):
     """
-    Instant 1-Click Google Sign-In with verified profile & YouTube Channel Data API v3 gateway.
+    Local workspace session sign-in that checks real YouTube OAuth token status rather than fabricating channel metrics.
     """
     user_id = f"g_{abs(hash(req.email or 'google_user')) % 10000000:07d}"
-    yt_channel = {
-        "channel_id": f"UC_{user_id}",
-        "title": req.channel_name or "Artemis Viral Shorts",
-        "custom_url": "@ArtemisShorts",
-        "subscribers": "148,200",
-        "total_views": "18,450,000",
-        "video_count": 84,
-        "api_access": "YouTube Data API v3 (Read/Write)",
-        "verified": True,
-    }
+    yt_connected = False
+    yt_channel: Dict[str, Any] = {}
+    try:
+        from src.youtube_uploader import get_channel_info, TOKEN_FILE
+        if TOKEN_FILE.exists():
+            yt_channel = get_channel_info() or {}
+            yt_connected = bool(yt_channel)
+    except Exception:
+        yt_connected = False
+        yt_channel = {}
 
     profile = {
         "id": user_id,
-        "name": req.name or "Alex Rivera (Creator)",
-        "email": req.email or "creator.artemis@gmail.com",
-        "picture": req.picture or "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop",
+        "name": req.name or "Studio Creator",
+        "email": req.email or "creator@studio.artemis",
+        "picture": req.picture or "",
         "role": "creator",
-        "tier": "artemis_lifetime_local",
-        "youtube_connected": True,
+        "tier": "artemis_local",
+        "youtube_connected": yt_connected,
         "youtube_channel": yt_channel,
     }
-
-    # Store OAuth token mock in vault
-    save_oauth_tokens(user_id, "google", {
-        "access_token": f"ya29.artemis_{user_id}",
-        "refresh_token": f"1//artemis_refresh_{user_id}",
-        "scope": "openid email profile https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/youtube.upload",
-        "token_type": "Bearer",
-        "expires_in": 3600,
-    })
 
     token = create_jwt_session(profile, duration_days=30)
     cookie_opts = _build_cookie_options()
@@ -165,7 +156,7 @@ async def google_one_click_login(req: GoogleOneClickRequest, response: Response)
 
     return {
         "status": "authenticated",
-        "provider": "google",
+        "provider": "google" if yt_connected else "local",
         "user": profile,
         "token": token,
     }

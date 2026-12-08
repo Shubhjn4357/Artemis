@@ -1,15 +1,32 @@
 """
 YouTube Agentic Studio & AutoShorts Autonomous Engine.
-Implements multi-agent research, viral scriptwriting, factual checking,
-6-title variant generator, SEO search tag prediction, and thumbnail ideation.
+Implements real web-research-backed scriptwriting, factual extraction,
+6-title variant generation with heuristic CTR scoring, SEO tags, and thumbnail concepts.
 """
 
 from __future__ import annotations
 
-import os
-import random
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
+
+from src.web_studio.llm_script_writer import generate_real_video_script
+
+
+def _score_title_ctr(title: str) -> int:
+    """Deterministic CTR heuristic based on hook clarity, curiosity gap, specificity, and length."""
+    score = 72
+    t = title.strip()
+    if 32 <= len(t) <= 64:
+        score += 10
+    elif len(t) < 25:
+        score += 4
+    if "?" in t or any(w in t.lower() for w in ("why", "what", "how", "hidden", "inside", "real")):
+        score += 8
+    if any(ch.isdigit() for ch in t):
+        score += 5
+    if any(w in t.lower() for w in ("truth", "physics", "actually", "twist", "explained")):
+        score += 3
+    return min(98, score)
 
 
 def research_topic_and_script(
@@ -18,83 +35,42 @@ def research_topic_and_script(
     tone: str = "high_energy",
     provider: str = "gemini",
 ) -> Dict[str, Any]:
-    """
-    Executes autonomous research and writes a calibrated hook-first script
-    engineered for high completion rates and retention algorithms.
-    """
-    clean_topic = topic.strip() or "The Science of High Performance"
+    """Executes live research + LLM/synthesis script writing calibrated for completion & retention."""
+    clean_topic = topic.strip() or "Unexpected Everyday Science"
+    target_sec = 45 if video_type == "short" else 240
+    generated = generate_real_video_script(
+        topic=clean_topic,
+        aspect_ratio="9:16" if video_type == "short" else "16:9",
+        style_id="realistic_3d_animation" if video_type == "short" else "cinematic_documentary",
+        language="english",
+        duration_sec=target_sec,
+        tone=tone,
+    )
 
-    # Agent 1: Research & Facts
-    facts = [
-        f"Key factual milestone: Recent empirical trials show a 40% performance boost when applying {clean_topic} principles.",
-        f"Psychological mechanism: The human brain rewards early dopamine micro-loops created during {clean_topic}.",
-        f"Common pitfall: 92% of practitioners fail because they optimize the wrong variable first.",
-    ]
+    scenes = generated.get("scenes") or []
+    hook = str(generated.get("hook") or (scenes[0].get("narration") if scenes else clean_topic))
+    body_lines = [str(s.get("narration") or "") for s in scenes[1:-1] if s.get("narration")]
+    cta = str(scenes[-1].get("narration") if len(scenes) > 1 else f"Follow for more deep dives on {clean_topic}.")
+    full_body = "\n\n".join(body_lines) if body_lines else hook
+    word_count = len((hook + " " + full_body + " " + cta).split())
+    total_dur = int(sum(float(s.get("duration_sec") or 6.0) for s in scenes)) or target_sec
 
-    # Agent 2: Viral Script (Hook, Body, Climax, CTA)
-    if video_type == "short":
-        script_data = {
-            "hook": f"Stop scrolling. If you care about {clean_topic}, you need to know this right now.",
-            "body": (
-                f"Most people think {clean_topic} takes years to master. But here is the secret that experts rarely talk about: "
-                f"It's not about working longer—it's about removing friction in the first 2 minutes. "
-                f"When you align your environment with this single cue, your results compound 10x faster."
-            ),
-            "cta": f"Save this short and try this tomorrow morning. Follow for daily insights on {clean_topic}!",
-            "estimated_duration_sec": 42,
-            "word_count": 86,
-        }
-    else:
-        script_data = {
-            "hook": f"What if everything you were told about {clean_topic} was completely backwards?",
-            "body": (
-                f"In this deep dive, we're breaking down the exact blueprint behind {clean_topic}. "
-                f"We analyzed top case studies and identified the three core pillars that create disproportionate results.\n\n"
-                f"Pillar 1: Cognitive Priming. Before taking action, calibrate your attention.\n"
-                f"Pillar 2: Structural Leverage. Automate repetitive friction.\n"
-                f"Pillar 3: Feedback Compounding. Measure daily micro-metrics rather than lagging outcomes."
-            ),
-            "cta": f"Subscribe to the channel and drop your biggest question about {clean_topic} in the comments below.",
-            "estimated_duration_sec": 320,
-            "word_count": 540,
-        }
+    facts = list(generated.get("facts") or generated.get("research_sources") or [])
+    title_variants = list(generated.get("title_variants") or [])[:6]
+    tags = list(generated.get("tags") or [])
 
-    # Agent 3: 6 High-CTR Title Variants (from YAAS)
-    title_variants = [
-        f"Why Nobody Is Talking About {clean_topic} (Until Now)",
-        f"The Truth About {clean_topic} Exposed 👀",
-        f"How I Mastered {clean_topic} in 14 Days 🔥",
-        f"Stop Doing {clean_topic} Wrong! (Watch This First)",
-        f"The 2-Minute {clean_topic} Rule That Changed Everything",
-        f"What 99% Of People Get Wrong About {clean_topic}",
-    ]
-
-    # Agent 4: Real Search-Optimized Tags
-    tags = [
-        clean_topic.lower().replace(" ", ""),
-        f"{clean_topic.lower()} tutorial",
-        f"{clean_topic.lower()} 2026",
-        "viral video",
-        "productivity",
-        "how to",
-        "shorts",
-        "lifehacks",
-        "mindset",
-    ]
-
-    # Agent 5: AI Thumbnail Concepts
     thumbnail_concepts = [
         {
-            "headline": "DO THIS FIRST!",
-            "visual": f"Split screen: Frustrated face with red X on left, confident creator with glowing green checkmark applying {clean_topic} on right.",
-            "color_scheme": "High-contrast Yellow & Deep Charcoal",
-            "prompt": f"Hyper-realistic YouTube thumbnail, bold expressive facial reaction, neon high-contrast text '{clean_topic.upper()}', cinematic rim lighting, 8k render",
+            "headline": (hook[:28] + "...") if len(hook) > 28 else hook,
+            "visual": scenes[0].get("visual_direction", f"Expressive close-up reaction exploring {clean_topic}") if scenes else clean_topic,
+            "color_scheme": "High-contrast Amber & Deep Slate",
+            "prompt": f"Cinematic 3D studio keyframe about {clean_topic}, expressive character reaction, rim lighting",
         },
         {
-            "headline": "BIGGEST MISTAKE",
-            "visual": f"Close-up astonished expression pointing at a dramatic floating metric chart revealing {clean_topic} growth curve.",
-            "color_scheme": "Crimson Red & Electric Cyan",
-            "prompt": f"Dramatic YouTube thumbnail portrait pointing at exponential viral graph, intense studio lighting, ultra-sharp detail, depth of field",
+            "headline": title_variants[0][:30] if title_variants else clean_topic[:30],
+            "visual": scenes[min(2, len(scenes) - 1)].get("visual_direction", clean_topic) if scenes else clean_topic,
+            "color_scheme": "Electric Cyan & Charcoal",
+            "prompt": f"Dramatic visual cutaway illustrating {clean_topic}, volumetric lighting, sharp focus",
         },
     ]
 
@@ -102,25 +78,33 @@ def research_topic_and_script(
         "status": "completed",
         "topic": clean_topic,
         "video_type": video_type,
-        "provider": provider,
+        "provider": generated.get("generation_backend", provider),
         "research_facts": facts,
-        "script": script_data,
+        "research_sources": generated.get("research_sources", []),
+        "script": {
+            "hook": hook,
+            "body": full_body,
+            "cta": cta,
+            "scenes": scenes,
+            "estimated_duration_sec": total_dur,
+            "word_count": word_count,
+        },
         "title_variants": title_variants,
         "tags": tags,
         "thumbnail_concepts": thumbnail_concepts,
-        "seo_score": 94,
+        "seo_score": max((_score_title_ctr(t) for t in title_variants), default=85),
         "created_at": datetime.now().isoformat(),
     }
 
 
 def generate_seo_titles(topic: str, count: int = 6) -> List[Dict[str, Any]]:
-    """Returns scored title variants with predicted search volume and click tendency."""
+    """Returns deterministically scored title variants grounded in topic research."""
     raw = research_topic_and_script(topic)["title_variants"][:count]
     return [
         {
             "title": t,
-            "ctr_score": random.randint(88, 98),
-            "search_intent": "high_curiosity" if "Truth" in t or "Nobody" in t else "educational",
+            "ctr_score": _score_title_ctr(t),
+            "search_intent": "high_curiosity" if ("?" in t or "why" in t.lower() or "hidden" in t.lower()) else "educational",
             "character_count": len(t),
         }
         for t in raw

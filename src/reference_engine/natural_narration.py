@@ -97,76 +97,45 @@ def write_conversational_beats(
     target_minutes: float = 14.0,
     language: str = "auto",
 ) -> List[Dict[str, Any]]:
-    """Generates natural spoken-delivery beats in English or Hinglish with varied storytelling arcs."""
+    """Generates natural spoken-delivery beats via live LLM + web research (Wikipedia/News/DDG)."""
     if depth == "documentary":
         return write_longform_documentary_beats(topic, niche_name, hook_text, target_minutes=target_minutes)
 
     clean_topic = (topic or f"this shift in {niche_name}").strip()
     topic_seed = sum(ord(ch) for ch in clean_topic)
     use_hinglish = (language == "hinglish") or (language == "auto" and (topic_seed % 2 == 1))
-    variant = topic_seed % 3
+    lang_code = "hinglish" if use_hinglish else "english"
 
-    if use_hinglish:
-        arc_templates = [
-            [
-                ("hook", hook_text if hook_text.endswith(("?", "!")) else f"{hook_text}?", "curious", "brisk", "high"),
-                ("setup", f"Sach batau toh {clean_topic[:48]} ke peeche ki story kisi ne notice hi nahi ki.", "conversational", "moderate", "medium"),
-                ("mechanism", f"Jaise hi aap {niche_name} ka asli mechanism dekhte ho, poori picture clear ho jaati hai.", "focused", "moderate", "medium"),
-                ("demonstration", "Ek chhota sa change poore system ko kaise palat deta hai, step by step samjho.", "analytical", "slow", "medium"),
-                ("turning_point", "Aur yahin par aata hai sabse bada twist jo log miss kar rahe the.", "intrigued", "brisk", "high"),
-                ("payoff", f"Isiliye {niche_name} mein yeh pattern sabse fast grow kar raha hai.", "confident", "moderate", "medium"),
-            ],
-            [
-                ("hook", f"Socho agar {clean_topic[:46]} kal hi reality ban jaye?", "curious", "brisk", "high"),
-                ("setup", f"Aksar log sirf headline padhte hain, par {niche_name} ke andar kuch aur hi chal raha hai.", "conversational", "moderate", "medium"),
-                ("mechanism", "Pehle do signals bilkul normal lagte hain, lekin teesre step pe graph seedha upar jaata hai.", "focused", "moderate", "medium"),
-                ("demonstration", "Animation ke through dekho ki yeh chain reaction real time mein kaise kaam karta hai.", "analytical", "slow", "medium"),
-                ("turning_point", "Yahan par aake purane saare rules toot jaate hain.", "intrigued", "brisk", "high"),
-                ("payoff", "Agli baar jab yeh trend dikhega, toh aap pehle hi samajh jaoge kyun ho raha hai.", "confident", "moderate", "medium"),
-            ],
-        ]
-        chosen = arc_templates[variant % len(arc_templates)]
-    else:
-        arc_templates = [
-            [
-                ("hook", hook_text if hook_text.endswith(("?", "!")) else f"{hook_text}.", "curious", "brisk", "high"),
-                ("setup", f"What looks obvious on the surface of {clean_topic[:46]} hides a much sharper trigger underneath.", "conversational", "moderate", "medium"),
-                ("mechanism", f"Zoom into {niche_name} frame by frame and one quiet feedback loop drives the entire jump.", "focused", "moderate", "medium"),
-                ("demonstration", "Notice how fast small constraints stack up once the turning threshold crosses zero.", "analytical", "slow", "medium"),
-                ("turning_point", "Right there is the hinge point almost everyone overlooked.", "intrigued", "brisk", "high"),
-                ("payoff", f"Follow that single rule and the whole shift inside {niche_name} makes instant sense.", "confident", "moderate", "medium"),
-            ],
-            [
-                ("hook", hook_text if hook_text.endswith(("?", "!")) else f"{hook_text}?", "curious", "brisk", "high"),
-                ("setup", f"Think back to how {niche_name} worked a few years ago versus what just changed inside {clean_topic[:42]}.", "conversational", "moderate", "medium"),
-                ("mechanism", "Instead of brute force, the real edge comes from timing every transition to the second.", "focused", "moderate", "medium"),
-                ("demonstration", "Watch the sequence unfold step by step as each layer triggers the next.", "analytical", "slow", "medium"),
-                ("turning_point", "That single swap flips the entire outcome upside down.", "intrigued", "brisk", "high"),
-                ("payoff", "Now you can spot the same pattern whenever a new breakthrough shows up.", "confident", "moderate", "medium"),
-            ],
-            [
-                ("hook", f"Nobody expected {clean_topic[:48]} to rewrite the rules this fast.", "curious", "brisk", "high"),
-                ("setup", f"Behind the hype around {niche_name}, there's one simple experiment that proved it works.", "conversational", "moderate", "medium"),
-                ("mechanism", "Break it into three moving parts and the complexity disappears right away.", "focused", "moderate", "medium"),
-                ("demonstration", "First comes the spark, then the compounding reaction nobody predicted.", "analytical", "slow", "medium"),
-                ("turning_point", "By the final frame, old assumptions don't even hold up anymore.", "intrigued", "brisk", "high"),
-                ("payoff", "And that's why teams building here are quietly rewriting their roadmap.", "confident", "moderate", "medium"),
-            ],
-        ]
-        chosen = arc_templates[variant % len(arc_templates)]
+    from src.web_studio.llm_script_writer import generate_real_video_script
 
-    selected = chosen if depth in ("detailed", "long_form") else [*chosen[:3], chosen[-1]]
+    generated = generate_real_video_script(
+        topic=clean_topic,
+        style_id=niche_name.lower().replace(" ", "_") or "realistic_3d_animation",
+        language=lang_code,
+        duration_sec=50 if depth in ("detailed", "long_form") else 30,
+    )
+    raw_scenes = generated.get("scenes") or []
+    if depth not in ("detailed", "long_form") and len(raw_scenes) > 4:
+        raw_scenes = [*raw_scenes[:3], raw_scenes[-1]]
+
     beats: List[Dict[str, Any]] = []
     seen_lines: set[str] = set()
-    for purpose, line, emo, pace, energy in selected:
-        norm = line.strip().lower()
-        if norm in seen_lines:
+    for idx, sc in enumerate(raw_scenes):
+        line = str(sc.get("narration") or sc.get("caption") or "").strip()
+        if idx == 0 and hook_text and len(hook_text.strip()) > 12:
+            line = hook_text.strip()
+        norm = line.lower()
+        if not line or norm in seen_lines:
             continue
         seen_lines.add(norm)
+        purpose = str(sc.get("purpose") or ("hook" if idx == 0 else "mechanism"))
+        emo = "curious" if idx == 0 else ("confident" if idx == len(raw_scenes) - 1 else "conversational")
+        pace = "brisk" if idx in (0, len(raw_scenes) - 1) else "moderate"
+        energy = "high" if idx == 0 else "medium"
         beats.append({
             "purpose": purpose,
-            "line": line.strip(),
-            "language": "hinglish" if use_hinglish else "english",
+            "line": line,
+            "language": lang_code,
             "delivery": DeliveryDirection(
                 emotion=emo,
                 pace=pace,  # type: ignore[arg-type]
@@ -175,7 +144,7 @@ def write_conversational_beats(
                 pause_before_ms=140,
                 pause_after_ms=300,
             ),
-            "visual_action_sec": 1.6,
+            "visual_action_sec": float(sc.get("duration_sec") or 1.6),
             "overlap_with_speech": True,
         })
     return beats

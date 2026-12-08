@@ -289,9 +289,9 @@ def publish_post_now(post_id: str) -> Optional[Dict[str, Any]]:
                     target["error"] = yt_res.get("message")
             else:
                 receipt["synced"] = False
-                receipt["note"] = f"Video file for clip {clip_id} not found locally; recorded simulated receipt."
-                target["status"] = "published"
-                target["published_at"] = datetime.now().isoformat()
+                receipt["note"] = f"Video file for clip {clip_id} not found locally; render the clip before publishing."
+                target["status"] = "failed"
+                target["error"] = receipt["note"]
                 target["publish_receipt"] = receipt
         except Exception as yt_err:
             print(f"[!] Warning: YouTube live upload attempt error: {yt_err}")

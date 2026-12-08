@@ -12,8 +12,6 @@ from src.autopilot.store import get_autopilot_store
 from src.autopilot.video_producer import produce_vertical_reel, resolve_aspect_dimensions
 from src.config import OUTPUT_DIR, WORKSPACE_DIR, get_ffmpeg_paths
 from src.reference_engine.analyzers import analyze_camera_direction
-from src.reference_engine.dynamic_timeline import assemble_dynamic_scene_plan
-from src.reference_engine.natural_narration import write_conversational_beats
 from src.video_studio.schemas import RevisionScope, VideoProductionConfig, VideoProjectModel
 from src.video_studio.store import VideoStudioStore
 
@@ -62,91 +60,66 @@ def _build_detailed_visual_prompt(
 
 
 def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0) -> Dict[str, Any]:
-    """Builds a topic-specific, research-grounded script + detailed storyboard using Qwen 2.5 1.5B when cached."""
+    """Builds a topic-specific, research-grounded script + detailed storyboard via LLM / live web research."""
     cfg = project.config
-    depth, target_mins = _config_to_duration_depth(cfg)
+    _, target_mins = _config_to_duration_depth(cfg)
+    duration_sec = int(cfg.duration.seconds or max(24, round(target_mins * 60)))
     lang = "hinglish" if "hinglish" in cfg.voice.language.lower() or "hindi" in cfg.voice.language.lower() else "english"
 
-    # 1. Ground in live web research when available
-    research_notes: List[str] = []
-    try:
-        from src.autopilot.research_connectors import fetch_google_news_and_trends
-        hits = fetch_google_news_and_trends(project.prompt[:60], limit=2)
-        research_notes = [h["title"] for h in hits if h.get("title")]
-    except Exception:
-        research_notes = []
+    from src.web_studio.llm_script_writer import generate_real_video_script
 
-    # 2. Try Qwen 2.5 1.5B Instruct on HF /data server for bespoke script & scene breakdown
-    qwen_scenes: List[Dict[str, Any]] = []
-    qwen_hook = ""
-    if Path("/data").is_dir():
-        try:
-            from src.web_studio.hf_gpu_service import run_gpu_edit_plan
-            prompt_ctx = (
-                f"Create a {cfg.aspect_ratio} {cfg.visual_style.template_id} video script in {lang} about: {project.prompt}. "
-                f"Research context: {'; '.join(research_notes) or 'original storytelling'}. "
-                f"Variation #{variation_seed}. Include humor/drama where fitting."
-            )
-            res = run_gpu_edit_plan(prompt_ctx)
-            plan_obj = res.get("plan")
-            if isinstance(plan_obj, dict) and isinstance(plan_obj.get("scenes"), list) and plan_obj["scenes"]:
-                qwen_hook = str(plan_obj.get("hook") or "")
-                qwen_scenes = plan_obj["scenes"]
-        except Exception:
-            qwen_scenes = []
-
-    hook = qwen_hook or (project.prompt.strip().rstrip(".") + "?")
-    if len(hook) > 85:
-        hook = f"What happens when {project.prompt[:65].strip()}?"
-
-    beats = write_conversational_beats(
+    generated = generate_real_video_script(
         topic=project.prompt,
-        niche_name=cfg.visual_style.template_id.replace("_", " ").title(),
-        hook_text=hook,
-        depth=depth,
-        target_minutes=target_mins,
+        aspect_ratio=cfg.aspect_ratio,
+        style_id=cfg.visual_style.template_id,
         language=lang,
-    )
-    cams = analyze_camera_direction({"aspect_preference": cfg.aspect_ratio})
-    dyn = assemble_dynamic_scene_plan(
-        story_id=f"plan-{uuid.uuid4().hex[:8]}",
-        topic=project.prompt,
-        niche_name=cfg.visual_style.template_id,
-        beats=beats,
-        camera_cycle=cams,
-        aspect_ratio=cfg.aspect_ratio if cfg.aspect_ratio != "4:5" else "9:16",
-        profile_type="long_form" if cfg.aspect_ratio == "16:9" else "shorts",
+        duration_sec=duration_sec,
+        tone="engaging",
+        variation_seed=variation_seed,
     )
 
+    raw_scenes = generated.get("scenes") or []
+    hook = str(generated.get("hook") or project.prompt.strip().rstrip(".") + "?").strip()
+    research_notes = [str(s) for s in (generated.get("research_sources") or generated.get("facts") or [])]
+
+    cams = analyze_camera_direction({"aspect_preference": cfg.aspect_ratio})
     scenes: List[Dict[str, Any]] = []
-    for idx, sc in enumerate(dyn.scenes, start=1):
-        q_sc = qwen_scenes[idx - 1] if idx - 1 < len(qwen_scenes) and isinstance(qwen_scenes[idx - 1], dict) else {}
-        narration = str(q_sc.get("caption") or sc.narration).strip()
-        cam_move = sc.camera.movement
-        detailed_visual = str(q_sc.get("visual") or "").strip() or _build_detailed_visual_prompt(
+    running_t = 0.0
+    for idx, r_sc in enumerate(raw_scenes, start=1):
+        if not isinstance(r_sc, dict):
+            continue
+        narration = str(r_sc.get("narration") or r_sc.get("caption") or "").strip()
+        if not narration:
+            continue
+        dur = float(r_sc.get("duration_sec") or 6.0)
+        purpose = str(r_sc.get("purpose") or ("hook" if idx == 1 else "beat")).strip()
+        cam_spec = cams[(idx - 1) % len(cams)] if cams else None
+        cam_move = cam_spec.movement if cam_spec else "dolly_in"
+        detailed_visual = str(r_sc.get("visual_direction") or r_sc.get("visual") or "").strip() or _build_detailed_visual_prompt(
             project.prompt,
             cfg.visual_style.template_id,
-            sc.purpose,
+            purpose,
             cam_move,
             narration,
             idx + variation_seed,
         )
         scenes.append(
             {
-                "scene_index": idx,
-                "start_sec": sc.start_sec,
-                "duration_sec": float(q_sc.get("duration_sec") or sc.duration),
-                "purpose": sc.purpose,
+                "scene_index": len(scenes) + 1,
+                "start_sec": round(float(r_sc.get("start_sec") if r_sc.get("start_sec") is not None else running_t), 2),
+                "duration_sec": dur,
+                "purpose": purpose,
                 "narration": narration,
                 "visual_direction": detailed_visual,
                 "caption_text": narration,
-                "animation": sc.animation,
-                "camera": sc.camera.model_dump(),
-                "delivery": sc.delivery.model_dump(),
-                "sfx_cue": sc.sound[0] if sc.sound else "whoosh",
+                "animation": "kinetic_slide" if idx % 2 else "zoom_pulse",
+                "camera": cam_spec.model_dump() if cam_spec else {"movement": cam_move, "easing": "ease_in_out"},
+                "delivery": {"emotion": "curious" if idx == 1 else "conversational", "pace": "brisk", "energy": "high"},
+                "sfx_cue": str(r_sc.get("sfx_cue") or "whoosh"),
                 "zoom_mode": "ken_burns" if cam_move in ("orbit", "parallax") else "punch_in",
             }
         )
+        running_t += dur
 
     return {
         "id": f"prev-{uuid.uuid4().hex[:8]}",
@@ -159,6 +132,7 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
         "language": lang,
         "voice_id": cfg.voice.voice_id,
         "winning_hook": hook,
+        "generation_backend": generated.get("generation_backend", "live_research_synthesis"),
         "research_sources": research_notes,
         "total_duration_sec": round(sum(s["duration_sec"] for s in scenes), 2),
         "scenes": scenes,

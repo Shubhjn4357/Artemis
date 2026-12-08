@@ -43,7 +43,7 @@ async def api_generate_script(req: ScriptGenerateRequest):
 
 @agentic_router.post("/seo-titles")
 async def api_get_seo_titles(req: TitlesRequest):
-    """Predicts high-CTR curiosity title variants with simulated viral scores."""
+    """Predicts high-CTR curiosity title variants with heuristic CTR & curiosity scores."""
     titles = generate_seo_titles(topic=req.topic, count=req.count or 6)
     return {"topic": req.topic, "titles": titles}
 
