@@ -15,13 +15,10 @@ from typing import Any, Dict, List
 
 from src.config import OUTPUT_DIR, WORKSPACE_DIR
 
-if os.getenv("USE_HF_ZEROGPU", "").lower() == "true":
-    try:
-        import spaces  # type: ignore
-        HAS_ZEROGPU = True
-    except Exception:
-        HAS_ZEROGPU = False
-else:
+try:
+    import spaces  # type: ignore
+    HAS_ZEROGPU = True
+except Exception:
     HAS_ZEROGPU = False
 
 if not HAS_ZEROGPU:

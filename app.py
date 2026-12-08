@@ -20,11 +20,28 @@ if Path("/data").is_dir():
     os.environ.setdefault("WORKSPACE_DIR", "/data/workspace")
     os.environ.setdefault("OUTPUT_DIR", "/data/output")
 
-if os.getenv("USE_HF_ZEROGPU", "").lower() == "true":
+try:
+    import spaces  # noqa: F401 - ZeroGPU requires early import
     try:
-        import spaces  # noqa: F401 - ZeroGPU requires early import when enabled
-    except ImportError:
+        import functools
+        import spaces.zero.gradio as _sg  # type: ignore
+        for _attr_name in dir(_sg):
+            _obj = getattr(_sg, _attr_name, None)
+            if isinstance(_obj, type) and hasattr(_obj, "start_rpc"):
+                _orig_rpc = _obj.start_rpc
+
+                @functools.wraps(_orig_rpc)
+                def _safe_start_rpc(self, *args, __orig=_orig_rpc, **kwargs):
+                    try:
+                        return __orig(self, *args, **kwargs)
+                    except TimeoutError:
+                        return None
+
+                _obj.start_rpc = _safe_start_rpc
+    except Exception:
         pass
+except ImportError:
+    pass
 
 import gradio as gr
 import uvicorn
