@@ -88,8 +88,10 @@ def publish_artifact_idempotent(
     space_host = os.getenv("SPACE_HOST", "").strip()
     public_base = (os.getenv("PUBLIC_BACKEND_URL") or (f"https://{space_host}" if space_host else "")).rstrip("/")
 
-    for platform in ("youtube", "instagram"):
-        if not platforms.get(platform, False):
+    for platform in ("youtube", "instagram", "instagram-standalone", "facebook", "twitch"):
+        if platform in ("youtube", "instagram") and not platforms.get(platform, True):
+            continue
+        if platform == "instagram-standalone" and not platforms.get("instagram", True):
             continue
         idem_key = f"{artifact_id}:{platform}"
         with store._conn() as conn:

@@ -13,6 +13,7 @@ from typing import Any, Dict, List
 
 from src.autopilot.asset_manager import prepare_story_assets, validate_assets_licensed
 from src.autopilot.store import AutopilotStore
+from src.autopilot.voice_synthesizer import synthesize_story_voiceover
 from src.config import OUTPUT_DIR, WORKSPACE_DIR, get_ffmpeg_paths
 
 
@@ -36,7 +37,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: HookStyle,Arial,62,&H00FFFFFF,&H0000D7FF,&H00101828,&H96000000,-1,0,0,0,100,100,0,0,3,6,0,2,80,80,320,1
+Style: HookStyle,Arial,64,&H0000D7FF,&H00FFFFFF,&H00101828,&H96000000,-1,0,0,0,100,100,0,0,3,6,0,2,80,80,340,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -84,6 +85,11 @@ def produce_vertical_reel(
     sfx_map = assets.get("sfx", {})
     primary_sfx = next(iter(sfx_map.values()))["local_path"]
 
+    # Synthesize natural human voiceover (English or Hinglish)
+    voice_wav = work_tmp / f"{job_id}_voice.wav"
+    cfg = store.get_config()
+    synthesize_story_voiceover(story_plan, voice_wav, preferred_languages=cfg.get("languages"))
+
     # Escape path for FFmpeg subtitles filter on Windows/Linux
     ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
 
@@ -91,24 +97,29 @@ def produce_vertical_reel(
         first_broll = broll_list[0]
         if first_broll.get("category") == "broll_image":
             bg_input = ["-loop", "1", "-framerate", "30", "-i", first_broll["local_path"]]
+            video_base = (
+                "[0:v]scale=1280:2276:force_original_aspect_ratio=increase,crop=1280:2276,"
+                "zoompan=z='min(zoom+0.0008,1.14)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,setsar=1,vignette=PI/5"
+            )
         else:
             bg_input = ["-stream_loop", "-1", "-i", first_broll["local_path"]]
-        video_base = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30"
+            video_base = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,vignette=PI/5"
     else:
-        # Animated dark editorial gradient + subtle Ken Burns motion pulse (non-black frame guaranteed)
         bg_input = [
             "-f",
             "lavfi",
             "-i",
-            f"gradients=s=1080x1920:r=30:d={total_dur:.2f}:c0=#0f172a:c1=#1d4ed8:c2=#0ea5e9:speed=0.05",
+            f"gradients=s=1080x1920:r=30:d={total_dur:.2f}:c0=#0f172a:c1=#1d4ed8:c2=#0ea5e9:speed=0.06",
         ]
-        video_base = "[0:v]fps=30,eq=contrast=1.08:saturation=1.15"
+        video_base = "[0:v]fps=30,setsar=1,eq=contrast=1.08:saturation=1.15,vignette=PI/5"
 
     # Build fallback-safe video filter in case FFmpeg build lacks gradients source
     try:
         filter_complex = (
             f"{video_base},subtitles='{ass_escaped}'[vout];"
-            f"[1:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume=0.35[aout]"
+            f"[1:a]atrim=0:{total_dur:.2f},volume=1.0[voice];"
+            f"[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume=0.22[sfx];"
+            f"[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2[aout]"
         )
         cmd = [
             ffmpeg_cmd,
@@ -116,6 +127,8 @@ def produce_vertical_reel(
             "-t",
             f"{total_dur:.2f}",
             *bg_input,
+            "-i",
+            str(voice_wav),
             "-i",
             primary_sfx,
             "-filter_complex",

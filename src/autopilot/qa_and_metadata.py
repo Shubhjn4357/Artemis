@@ -117,7 +117,7 @@ def generate_platform_metadata(story_plan: Dict[str, Any]) -> Dict[str, Any]:
             "keywords": [niche, "Shorts", "Explainer", topic[:35]],
             "category_id": "28" if "tech" in niche.lower() or "science" in niche.lower() else "22",
             "hashtags": ["#Shorts", f"#{niche_tag}"],
-            "privacy_status": "private",
+            "privacy_status": "public",
             "made_for_kids": False,
         },
         "instagram": {

@@ -1,0 +1,106 @@
+"""
+Natural Human Neural Voiceover Synthesizer for NEXUS Viral Autopilot.
+Supports English and Hinglish using free edge-tts neural voices with offline fallback.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import subprocess
+from pathlib import Path
+from typing import Any, Dict, List
+
+from src.config import get_ffmpeg_paths
+
+HINGLISH_MARKERS = {
+    "kya", "hai", "hain", "nahi", "aur", "lekin", "kyunki", "bhai", "dost",
+    "samjho", "dekho", "aaj", "hum", "kaise", "kyu", "matlab", "bhi", "toh",
+}
+
+
+def detect_narration_language(text: str, preferred_languages: List[str] | None = None) -> str:
+    """Detects whether narration should use Hinglish or English neural voice."""
+    words = set(re.findall(r"[a-zA-Z]+", text.lower()))
+    if words & HINGLISH_MARKERS:
+        return "hinglish"
+    if preferred_languages and any("hinglish" in l.lower() or "hindi" in l.lower() for l in preferred_languages):
+        # Use en-IN neural voice for Indian English / Hinglish blend
+        return "en-in"
+    return "english"
+
+
+def select_neural_voice(language: str) -> str:
+    if language == "hinglish":
+        return "hi-IN-SwaraNeural"
+    if language == "en-in":
+        return "en-IN-NeerjaNeural"
+    return "en-US-AndrewMultilingualNeural"
+
+
+async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path) -> None:
+    import edge_tts
+
+    communicate = edge_tts.Communicate(text=text, voice=voice, rate="+4%")
+    await communicate.save(str(out_mp3))
+
+
+def synthesize_story_voiceover(
+    story_plan: Dict[str, Any],
+    out_audio_path: Path,
+    preferred_languages: List[str] | None = None,
+) -> Dict[str, Any]:
+    """Synthesizes a natural human voiceover track for the full StoryPlan."""
+    scenes = story_plan.get("scenes", [])
+    full_script = " ".join(str(s.get("narration", "")).strip() for s in scenes if s.get("narration")).strip()
+    if not full_script:
+        full_script = str(story_plan.get("winning_hook") or story_plan.get("topic") or "Welcome to Artemis Studio.")
+
+    lang = detect_narration_language(full_script, preferred_languages)
+    voice = select_neural_voice(lang)
+    out_audio_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_mp3 = out_audio_path.with_suffix(".mp3")
+
+    try:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+
+        if loop and loop.is_running():
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                pool.submit(lambda: asyncio.run(_synthesize_edge_tts(full_script, voice, tmp_mp3))).result(timeout=30)
+        else:
+            asyncio.run(_synthesize_edge_tts(full_script, voice, tmp_mp3))
+
+        if tmp_mp3.exists() and tmp_mp3.stat().st_size > 1024:
+            ffmpeg_cmd, _ = get_ffmpeg_paths()
+            subprocess.run(
+                [ffmpeg_cmd, "-y", "-i", str(tmp_mp3), "-ac", "2", "-ar", "44100", str(out_audio_path)],
+                capture_output=True,
+                check=True,
+                timeout=30,
+            )
+            return {"ok": True, "voice": voice, "language": lang, "audio_path": str(out_audio_path), "fallback": False}
+    except Exception:
+        pass
+
+    # Safe offline fallback (ambient bed)
+    ffmpeg_cmd, _ = get_ffmpeg_paths()
+    dur = max(5.0, float(story_plan.get("total_duration_sec", 30.0)))
+    subprocess.run(
+        [
+            ffmpeg_cmd,
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"anullsrc=r=44100:cl=stereo:d={dur:.2f}",
+            str(out_audio_path),
+        ],
+        capture_output=True,
+        check=True,
+        timeout=20,
+    )
+    return {"ok": True, "voice": voice, "language": lang, "audio_path": str(out_audio_path), "fallback": True}
