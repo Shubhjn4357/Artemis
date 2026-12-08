@@ -1,0 +1,113 @@
+/**
+ * Strict TypeScript contracts and runtime validators for NEXUS Viral Autopilot APIs.
+ */
+
+export interface AutomationConfig {
+  enabled: boolean;
+  research_enabled: boolean;
+  content_generation_enabled: boolean;
+  auto_publish: boolean;
+  region: string[];
+  languages: string[];
+  research_interval_hours: number;
+  daily_publish_limit: number;
+  video_format: string;
+  target_duration_seconds: number;
+  maximum_duration_seconds: number;
+  platforms: { youtube: boolean; instagram: boolean };
+  source_policy: string;
+  resume_failed_jobs: boolean;
+  duplicate_protection: boolean;
+}
+
+export interface StorageProbe {
+  mount_path: string;
+  writable: boolean;
+  free_mb: number;
+  sufficient: boolean;
+}
+
+export interface VideoJobRecord {
+  id: string;
+  stage: string;
+  status: string;
+  attempt_count: number;
+  error_detail: string | null;
+  output_ref: string | null;
+  updated_at: string;
+}
+
+export interface ResearchCycleRecord {
+  id: string;
+  status: string;
+  winning_niche: string | null;
+  started_at: string;
+  completed_at: string | null;
+}
+
+export interface AutomationStatusResponse {
+  ok: boolean;
+  config: AutomationConfig;
+  ui_status: string;
+  cycle_running: boolean;
+  latest_job: VideoJobRecord | null;
+  latest_cycle: ResearchCycleRecord | null;
+  storage: StorageProbe;
+}
+
+export interface ResearchCandidatePayload {
+  id: string;
+  batch: "A" | "B" | "C" | string;
+  niche_name: string;
+  category: string;
+  source_platform: string;
+  primary_url: string;
+  top_topic?: string;
+  evidence_coverage?: number;
+  selected_format?: string;
+}
+
+export interface ResearchCandidateItem {
+  id: string;
+  batch: string;
+  niche_name: string;
+  category: string;
+  source_platform: string;
+  primary_url: string;
+  score: number;
+  confidence: number;
+  stage_reached: number;
+  payload: ResearchCandidatePayload;
+}
+
+export interface ContentOpportunityItem {
+  id: string;
+  niche_name: string;
+  topic: string;
+  selected_format: string;
+  selected_angle: { title: string; hook: string; progression: string; score: number };
+}
+
+export interface PublishingJobItem {
+  id: string;
+  platform: string;
+  status: string;
+  published_url: string | null;
+  last_error: string | null;
+  updated_at: string;
+}
+
+export interface AutomationEventItem {
+  id: string;
+  stage: string;
+  level: string;
+  message: string;
+  created_at: string;
+}
+
+export function validateStatusPayload(raw: unknown): AutomationStatusResponse | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (!obj.config || typeof obj.config !== "object") return null;
+  return raw as AutomationStatusResponse;
+}

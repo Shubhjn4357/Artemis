@@ -1,0 +1,73 @@
+import { NextRequest, NextResponse } from "next/server";
+import { resolveBackendUrl } from "@/lib/backend-url";
+
+const ALLOWED_ACTIONS = new Set([
+  "status",
+  "config",
+  "enable",
+  "disable",
+  "cron-tick",
+  "research/latest",
+  "research/candidates",
+  "ideas",
+  "videos",
+  "publishing",
+  "events",
+  "models/health",
+  "models/benchmark",
+  "performance",
+]);
+
+async function proxyAutomation(
+  req: NextRequest,
+  context: { params: Promise<{ action: string[] }> },
+) {
+  const { action } = await context.params;
+  const subPath = (action || []).join("/");
+  if (!ALLOWED_ACTIONS.has(subPath)) {
+    return NextResponse.json({ ok: false, error: "Unsupported automation endpoint" }, { status: 404 });
+  }
+
+  const backendUrl = await resolveBackendUrl(req);
+  const target = `${backendUrl}/api/automation/${subPath}${req.nextUrl.search}`;
+
+  try {
+    const method = req.method;
+    const hasBody = method !== "GET" && method !== "HEAD";
+    const bodyText = hasBody ? await req.text() : undefined;
+
+    const upstream = await fetch(target, {
+      method,
+      headers: {
+        ...(hasBody ? { "Content-Type": "application/json" } : {}),
+      },
+      body: bodyText,
+      signal: AbortSignal.timeout(15000),
+      cache: "no-store",
+    });
+
+    const data = await upstream.json().catch(() => ({ ok: upstream.ok }));
+    return NextResponse.json(data, { status: upstream.status });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        ok: false,
+        offline: true,
+        error: err instanceof Error ? err.message : "Backend unreachable",
+      },
+      { status: 503 },
+    );
+  }
+}
+
+export async function GET(req: NextRequest, ctx: { params: Promise<{ action: string[] }> }) {
+  return proxyAutomation(req, ctx);
+}
+
+export async function POST(req: NextRequest, ctx: { params: Promise<{ action: string[] }> }) {
+  return proxyAutomation(req, ctx);
+}
+
+export async function PATCH(req: NextRequest, ctx: { params: Promise<{ action: string[] }> }) {
+  return proxyAutomation(req, ctx);
+}

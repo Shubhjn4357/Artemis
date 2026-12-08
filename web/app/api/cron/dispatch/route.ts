@@ -144,6 +144,17 @@ export async function handleCronDispatch(req: NextRequest) {
     }
   }
 
+  // Trigger NEXUS Autopilot cycle on Python backend if Master Switch is ON
+  try {
+    const backendUrl = await resolveBackendUrl(req);
+    await fetch(`${backendUrl}/api/automation/cron-tick`, {
+      method: "POST",
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    // Backend may be sleeping; next cron tick or manual wake will resume
+  }
+
   return NextResponse.json({
     ok: true,
     processed: dueTasks.length,

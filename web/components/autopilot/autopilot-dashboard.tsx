@@ -1,0 +1,283 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { Activity, Bot, CheckCircle2, Flame, Power, RefreshCw, Sparkles } from "lucide-react";
+import { AutopilotFlowSvg } from "@/components/autopilot/autopilot-flow-svg";
+import {
+  CollapsiblePanel,
+  InteractiveReply,
+  PageSkeleton,
+  StudioPageHeader,
+  StudioSurface,
+} from "@/components/studio/studio-surface";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { useAsyncAction } from "@/hooks/use-async-action";
+import { usePollingResource } from "@/hooks/use-polling-resource";
+import {
+  validateStatusPayload,
+  type AutomationEventItem,
+  type AutomationStatusResponse,
+  type ContentOpportunityItem,
+  type PublishingJobItem,
+  type ResearchCandidateItem,
+} from "@/lib/automation-types";
+
+interface AutopilotBundle {
+  status: AutomationStatusResponse | null;
+  candidates: ResearchCandidateItem[];
+  opportunities: ContentOpportunityItem[];
+  publishing: PublishingJobItem[];
+  events: AutomationEventItem[];
+  offline: boolean;
+}
+
+export function AutopilotDashboard() {
+  const [bundleOffline, setBundleOffline] = useState(false);
+
+  const fetchAll = useCallback(async (): Promise<AutopilotBundle> => {
+    const [stRes, candRes, ideaRes, pubRes, evtRes] = await Promise.all([
+      fetch("/api/automation/status", { cache: "no-store" }),
+      fetch("/api/automation/research/candidates", { cache: "no-store" }),
+      fetch("/api/automation/ideas", { cache: "no-store" }),
+      fetch("/api/automation/publishing", { cache: "no-store" }),
+      fetch("/api/automation/events", { cache: "no-store" }),
+    ]);
+
+    if (stRes.status === 503) {
+      setBundleOffline(true);
+      return { status: null, candidates: [], opportunities: [], publishing: [], events: [], offline: true };
+    }
+    setBundleOffline(false);
+
+    const stJson = stRes.ok ? validateStatusPayload(await stRes.json()) : null;
+    const candJson = candRes.ok ? await candRes.json() : { candidates: [] };
+    const ideaJson = ideaRes.ok ? await ideaRes.json() : { opportunities: [] };
+    const pubJson = pubRes.ok ? await pubRes.json() : { publishing_jobs: [] };
+    const evtJson = evtRes.ok ? await evtRes.json() : { events: [] };
+
+    return {
+      status: stJson,
+      candidates: Array.isArray(candJson.candidates) ? candJson.candidates : [],
+      opportunities: Array.isArray(ideaJson.opportunities) ? ideaJson.opportunities : [],
+      publishing: Array.isArray(pubJson.publishing_jobs) ? pubJson.publishing_jobs : [],
+      events: Array.isArray(evtJson.events) ? evtJson.events : [],
+      offline: false,
+    };
+  }, []);
+
+  const { data, loading, refreshing, refresh } = usePollingResource(fetchAll, {
+    pollIntervalMs: 12000,
+  });
+
+  const toggleAction = useAsyncAction(
+    async ({ setProgress }, nextEnabled: boolean) => {
+      setProgress(40);
+      const endpoint = nextEnabled ? "/api/automation/enable" : "/api/automation/disable";
+      const res = await fetch(endpoint, { method: "POST" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Could not update Autopilot state.");
+      }
+      setProgress(90);
+      await refresh(true);
+      return nextEnabled;
+    },
+    {
+      successMessage: (enabled) =>
+        enabled
+          ? "Viral Autopilot enabled. Research cycle started."
+          : "Viral Autopilot paused. Active jobs checkpointed.",
+      autoClearMs: 4500,
+    },
+  );
+
+  if (loading && !data) {
+    return <PageSkeleton variant="cards" cards={4} />;
+  }
+
+  const st = data?.status;
+  const enabled = Boolean(st?.config?.enabled);
+  const uiStatus = bundleOffline || data?.offline ? "Backend Sleeping / Offline" : st?.ui_status || "Paused";
+  const isRunning = Boolean(st?.cycle_running || st?.latest_job?.status === "running");
+  const candidates = data?.candidates ?? [];
+  const nextOpp = data?.opportunities?.[0] ?? null;
+
+  const batches = (["A", "B", "C"] as const).map((b) => ({
+    key: b,
+    label: b === "A" ? "Batch A · Tech & Knowledge" : b === "B" ? "Batch B · Human Interest" : "Batch C · Animated Stories",
+    items: candidates.filter((c) => c.batch === b),
+  }));
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 space-y-6">
+      <StudioPageHeader
+        title="Viral Autopilot"
+        subtitle="Autonomous niche research, storytelling, 9:16 production, QA, and multi-platform publishing."
+        icon={<Bot className="size-5" />}
+        actions={
+          <div className="flex items-center gap-3">
+            <Badge variant={enabled ? "default" : "secondary"}>{uiStatus}</Badge>
+            <Button variant="ghost" size="sm" onClick={() => void refresh()} disabled={refreshing}>
+              <RefreshCw className={`size-4 mr-1.5 ${refreshing ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Master Control */}
+      <StudioSurface className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span
+            className={`inline-flex size-10 items-center justify-center rounded-xl ${
+              enabled ? "bg-primary text-primary-foreground" : "bg-background/70 text-muted-foreground"
+            }`}
+          >
+            <Power className="size-5" />
+          </span>
+          <div>
+            <p className="text-sm font-bold tracking-wide">
+              MASTER SYSTEM: {enabled ? "ON" : "OFF"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {enabled
+                ? "Automatically discovers trends, creates verified 9:16 videos, and publishes on schedule."
+                : "Paused. No new research cycles or scheduled uploads will be submitted."}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium text-muted-foreground">
+            {enabled ? "Enabled" : "Paused"}
+          </span>
+          <Switch
+            checked={enabled}
+            disabled={toggleAction.running}
+            onCheckedChange={(checked) => void toggleAction.run(checked)}
+            aria-label="Master Autopilot Switch"
+          />
+        </div>
+      </StudioSurface>
+
+      <InteractiveReply
+        running={toggleAction.running}
+        progress={toggleAction.progress}
+        loadingLabel="Updating Autopilot Master Switch..."
+        reply={toggleAction.reply}
+        onDismiss={toggleAction.clearReply}
+      />
+
+      {/* Flow + Next Concept + Storage */}
+      <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+        <AutopilotFlowSvg stage={st?.latest_job?.stage} isRunning={isRunning} />
+
+        <div className="space-y-4">
+          <StudioSurface className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold flex items-center gap-2">
+                <Sparkles className="size-4 text-primary" />
+                Next Video Concept Preview
+              </h2>
+              {st?.latest_cycle?.winning_niche && (
+                <Badge variant="secondary">Winner: {st.latest_cycle.winning_niche}</Badge>
+              )}
+            </div>
+
+            {nextOpp ? (
+              <div className="space-y-2 text-xs">
+                <p className="text-sm font-semibold text-foreground">{nextOpp.topic}</p>
+                <p className="text-muted-foreground">
+                  Format: <strong>{nextOpp.selected_format}</strong> · Hook: &ldquo;{nextOpp.selected_angle?.hook}&rdquo;
+                </p>
+                <p className="text-muted-foreground">
+                  Story: {nextOpp.selected_angle?.progression}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Turn ON Viral Autopilot to discover 15 candidates and generate the next winning video concept.
+              </p>
+            )}
+          </StudioSurface>
+
+          <StudioSurface className="space-y-2">
+            <h2 className="text-sm font-semibold flex items-center gap-2">
+              <Activity className="size-4 text-primary" />
+              Recent Activity &amp; Storage
+            </h2>
+            <div className="grid gap-2 sm:grid-cols-2 text-xs">
+              <div className="rounded-xl bg-background/60 p-3">
+                <p className="text-muted-foreground">Mount &amp; Capacity</p>
+                <p className="font-semibold mt-0.5">
+                  {st?.storage
+                    ? `${st.storage.mount_path} (${(st.storage.free_mb / 1024).toFixed(1)} GB free)`
+                    : "Waiting for backend"}
+                </p>
+              </div>
+              <div className="rounded-xl bg-background/60 p-3">
+                <p className="text-muted-foreground">Publishing Queue</p>
+                <p className="font-semibold mt-0.5">
+                  {(data?.publishing?.length ?? 0)} tracked platform job(s)
+                </p>
+              </div>
+            </div>
+
+            {(data?.events ?? []).slice(0, 4).map((ev) => (
+              <div key={ev.id} className="flex items-center justify-between gap-2 text-xs py-1 text-muted-foreground">
+                <span className="truncate">
+                  <strong className="text-foreground">[{ev.stage}]</strong> {ev.message}
+                </span>
+                <CheckCircle2 className="size-3.5 shrink-0 text-primary" />
+              </div>
+            ))}
+          </StudioSurface>
+        </div>
+      </div>
+
+      {/* 3 Research Batches */}
+      <CollapsiblePanel
+        title="Three-Stage Research Tournament (15 Candidates)"
+        subtitle="Batch A, Batch B, and Batch C live discovered niches & scores"
+        badge={candidates.length > 0 ? `${candidates.length} discovered` : undefined}
+        icon={<Flame className="size-4 text-primary" />}
+        defaultOpen
+      >
+        {candidates.length === 0 ? (
+          <p className="text-xs text-muted-foreground py-2">
+            No completed research cycle yet. Enable Autopilot above to run the 3-batch tournament.
+          </p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-3 pt-2">
+            {batches.map((b) => (
+              <div key={b.key} className="rounded-xl bg-background/60 p-3 space-y-2">
+                <p className="text-xs font-semibold text-foreground">{b.label}</p>
+                {b.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`rounded-lg p-2 text-xs space-y-0.5 ${
+                      item.stage_reached === 3
+                        ? "bg-primary/15 text-foreground"
+                        : item.stage_reached === 2
+                          ? "bg-muted/60 text-foreground"
+                          : "bg-muted/30 text-muted-foreground"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-medium truncate">{item.niche_name}</span>
+                      <span className="font-mono font-semibold">{item.score.toFixed(1)}</span>
+                    </div>
+                    <p className="text-[11px] truncate opacity-80">
+                      {item.payload?.top_topic || item.source_platform}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </CollapsiblePanel>
+    </div>
+  );
+}

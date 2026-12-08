@@ -80,6 +80,7 @@ export function CommandPalette({
         href: `/?workflow=${shortcut.id}`,
         icon: shortcut.icon,
       })),
+      { id: "autopilot", label: "Viral Autopilot", hint: "Autonomous research, creation & publishing", href: "/autopilot", icon: Sparkles },
       { id: "editor", label: "Pro Editor & Director", hint: "AI storyboard, color grading, keyframes & timeline", href: "/editor", icon: Film },
       { id: "artemis-plans", label: "Artemis Styles & Pricing", hint: "Director styles, 30-day planner & plans", href: "/makeable", icon: Sparkles },
       { id: "library", label: "Library", hint: "Projects, clips & Google Drive", href: "/library", icon: Film },

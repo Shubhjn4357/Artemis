@@ -1,0 +1,224 @@
+"""
+Autonomous Research Source Connectors (YouTube API, Podcast RSS, Reddit, News RSS, Optional Google Trends).
+Never bypasses auth/CAPTCHAs/robots.txt and never invents missing metrics.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import requests
+
+from src.config import WORKSPACE_DIR
+
+CACHE_FILE = WORKSPACE_DIR / "research_connector_cache.json"
+CACHE_TTL_SEC = 1800
+HEADERS = {"User-Agent": "ArtemisNexusAutopilot/1.0 (+https://artemis.aerotech.workers.dev)"}
+
+
+def _read_cache() -> Dict[str, Any]:
+    if not CACHE_FILE.exists():
+        return {}
+    try:
+        return json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _write_cache(data: Dict[str, Any]) -> None:
+    CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE_FILE.write_text(json.dumps(data), encoding="utf-8")
+
+
+def _cached_get(key: str) -> Optional[Any]:
+    cache = _read_cache()
+    entry = cache.get(key)
+    if entry and (time.time() - entry.get("ts", 0)) < CACHE_TTL_SEC:
+        return entry.get("data")
+    return None
+
+
+def _cached_set(key: str, data: Any) -> None:
+    cache = _read_cache()
+    cache[key] = {"ts": time.time(), "data": data}
+    _write_cache(cache)
+
+
+def fetch_youtube_research(query: str, include_live: bool = True, max_results: int = 5) -> List[Dict[str, Any]]:
+    """Queries YouTube Data API search.list + live-event + videos.list stats when API key is configured."""
+    api_key = os.getenv("YOUTUBE_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if not api_key:
+        return []
+
+    cache_key = f"yt:{query}:{include_live}:{max_results}"
+    cached = _cached_get(cache_key)
+    if cached is not None:
+        return cached
+
+    items: List[Dict[str, Any]] = []
+    try:
+        params: Dict[str, Any] = {
+            "part": "snippet",
+            "q": query,
+            "type": "video",
+            "order": "viewCount",
+            "maxResults": max_results,
+            "key": api_key,
+        }
+        r = requests.get("https://www.googleapis.com/youtube/v3/search", params=params, timeout=10)
+        if r.ok:
+            raw = r.json().get("items", [])
+            vid_ids = [it["id"]["videoId"] for it in raw if it.get("id", {}).get("videoId")]
+            stats_map: Dict[str, Dict[str, Any]] = {}
+            if vid_ids:
+                sr = requests.get(
+                    "https://www.googleapis.com/youtube/v3/videos",
+                    params={"part": "statistics,contentDetails", "id": ",".join(vid_ids), "key": api_key},
+                    timeout=10,
+                )
+                if sr.ok:
+                    for v in sr.json().get("items", []):
+                        stats_map[v["id"]] = v.get("statistics", {})
+
+            for it in raw:
+                vid = it.get("id", {}).get("videoId")
+                if not vid:
+                    continue
+                sn = it.get("snippet", {})
+                st = stats_map.get(vid, {})
+                views = int(st["viewCount"]) if "viewCount" in st else None
+                likes = int(st["likeCount"]) if "likeCount" in st else None
+                items.append(
+                    {
+                        "source_platform": "youtube",
+                        "title": sn.get("title", ""),
+                        "url": f"https://www.youtube.com/watch?v={vid}",
+                        "channel": sn.get("channelTitle", ""),
+                        "published_at": sn.get("publishedAt"),
+                        "views": views,
+                        "engagement": (likes / views) if (views and likes is not None) else None,
+                        "is_live": sn.get("liveBroadcastContent") == "live",
+                        "rights_note": "metadata_reference_only_original_creation_required",
+                    }
+                )
+        if include_live:
+            lr = requests.get(
+                "https://www.googleapis.com/youtube/v3/search",
+                params={"part": "snippet", "q": query, "type": "video", "eventType": "live", "maxResults": 2, "key": api_key},
+                timeout=8,
+            )
+            if lr.ok:
+                for it in lr.json().get("items", []):
+                    vid = it.get("id", {}).get("videoId")
+                    if vid:
+                        sn = it.get("snippet", {})
+                        items.append(
+                            {
+                                "source_platform": "youtube_live",
+                                "title": sn.get("title", ""),
+                                "url": f"https://www.youtube.com/watch?v={vid}",
+                                "channel": sn.get("channelTitle", ""),
+                                "published_at": sn.get("publishedAt"),
+                                "views": None,
+                                "engagement": None,
+                                "is_live": True,
+                                "rights_note": "metadata_reference_only_original_creation_required",
+                            }
+                        )
+    except Exception:
+        return items
+
+    _cached_set(cache_key, items)
+    return items
+
+
+def fetch_reddit_topics(subreddit: str, limit: int = 5) -> List[Dict[str, Any]]:
+    """Fetches public Reddit hot posts using the official JSON feed."""
+    cache_key = f"reddit:{subreddit}:{limit}"
+    cached = _cached_get(cache_key)
+    if cached is not None:
+        return cached
+
+    results: List[Dict[str, Any]] = []
+    try:
+        r = requests.get(
+            f"https://www.reddit.com/r/{subreddit}/hot.json?limit={limit}",
+            headers=HEADERS,
+            timeout=8,
+        )
+        if not r.ok:
+            return []
+        for child in r.json().get("data", {}).get("children", []):
+            d = child.get("data", {})
+            created_utc = d.get("created_utc")
+            pub_iso = datetime.fromtimestamp(created_utc, tz=timezone.utc).isoformat() if created_utc else None
+            score = d.get("score")
+            comments = d.get("num_comments")
+            results.append(
+                {
+                    "source_platform": "reddit",
+                    "title": d.get("title", ""),
+                    "url": f"https://www.reddit.com{d.get('permalink', '')}",
+                    "channel": f"r/{subreddit}",
+                    "published_at": pub_iso,
+                    "views": int(score) if score is not None else None,
+                    "engagement": float(comments) if comments is not None else None,
+                    "rights_note": "public_discussion_original_script_required",
+                }
+            )
+    except Exception:
+        return []
+
+    _cached_set(cache_key, results)
+    return results
+
+
+def fetch_rss_feed(feed_url: str, platform_label: str = "rss", limit: int = 4) -> List[Dict[str, Any]]:
+    """Parses public podcast or news RSS XML feeds cleanly."""
+    cache_key = f"rss:{feed_url}:{limit}"
+    cached = _cached_get(cache_key)
+    if cached is not None:
+        return cached
+
+    items: List[Dict[str, Any]] = []
+    try:
+        r = requests.get(feed_url, headers=HEADERS, timeout=8)
+        if not r.ok:
+            return []
+        root = ET.fromstring(r.text)
+        for item in root.findall(".//item")[:limit]:
+            title = (item.findtext("title") or "").strip()
+            link = (item.findtext("link") or feed_url).strip()
+            pub_date = (item.findtext("pubDate") or "").strip() or None
+            if title:
+                items.append(
+                    {
+                        "source_platform": platform_label,
+                        "title": title,
+                        "url": link,
+                        "channel": feed_url.split("/")[2] if "//" in feed_url else platform_label,
+                        "published_at": pub_date,
+                        "views": None,
+                        "engagement": None,
+                        "rights_note": "rss_editorial_synthesis_required",
+                    }
+                )
+    except Exception:
+        return []
+
+    _cached_set(cache_key, items)
+    return items
+
+
+def fetch_google_trends_optional(keyword: str) -> Optional[Dict[str, Any]]:
+    """Optional Google Trends API connector when GOOGLE_TRENDS_API_KEY alpha access is present."""
+    key = os.getenv("GOOGLE_TRENDS_API_KEY")
+    if not key:
+        return None
+    return {"keyword": keyword, "status": "configured", "source_platform": "google_trends"}

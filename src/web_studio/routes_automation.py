@@ -1,0 +1,255 @@
+"""
+FastAPI Router for NEXUS Viral Autopilot (/api/automation/*).
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException
+from pydantic import BaseModel
+
+from src.autopilot.coordinator import disable_autopilot, enable_autopilot, run_autopilot_cycle
+from src.autopilot.learning import get_performance_summary, record_performance_snapshot
+from src.autopilot.models_orchestrator import benchmark_installed_models, get_models_health
+from src.autopilot.store import get_autopilot_store, verify_storage_capacity
+from src.web_studio.api_responses import api_success
+
+automation_router = APIRouter(prefix="/api/automation", tags=["automation"])
+
+_cycle_lock = threading.Lock()
+_cycle_running = False
+
+
+def _run_cycle_bg(offline_research: bool = False, skip_publish: bool = False) -> None:
+    global _cycle_running
+    with _cycle_lock:
+        if _cycle_running:
+            return
+        _cycle_running = True
+    try:
+        run_autopilot_cycle(offline_research=offline_research, skip_publish=skip_publish)
+    finally:
+        with _cycle_lock:
+            _cycle_running = False
+
+
+class ConfigPatchRequest(BaseModel):
+    research_enabled: Optional[bool] = None
+    content_generation_enabled: Optional[bool] = None
+    auto_publish: Optional[bool] = None
+    daily_publish_limit: Optional[int] = None
+    target_duration_seconds: Optional[int] = None
+    platforms: Optional[Dict[str, bool]] = None
+
+
+class PerformancePostRequest(BaseModel):
+    niche_name: str
+    hook_type: str = "curiosity_gap"
+    video_format: str = "viral_explainer"
+    platform: str = "youtube"
+    views: int = 0
+    retention_pct: float = 50.0
+    shares: int = 0
+    saves: int = 0
+
+
+def _derive_ui_status(enabled: bool, latest_job: Optional[Dict[str, Any]]) -> str:
+    if not enabled:
+        return "Paused"
+    if not latest_job or latest_job.get("status") != "running":
+        return "Idle (Armed)" if enabled else "Paused"
+    stage = str(latest_job.get("stage", "")).upper()
+    if stage in ("DISCOVER", "RESEARCH", "RANK", "SELECT"):
+        return "Researching"
+    if stage in ("PLAN", "SOURCE", "TRANSCRIBE", "GENERATE", "RENDER", "QUALITY_CHECK", "METADATA"):
+        return "Creating"
+    if stage in ("PUBLISH", "VERIFY"):
+        return "Publishing"
+    return "Researching"
+
+
+@automation_router.get("/status")
+async def get_automation_status():
+    store = get_autopilot_store()
+    cfg = store.get_config()
+    with store._conn() as conn:
+        job_row = conn.execute("SELECT * FROM video_jobs ORDER BY updated_at DESC LIMIT 1").fetchone()
+        cycle_row = conn.execute("SELECT * FROM research_cycles ORDER BY started_at DESC LIMIT 1").fetchone()
+    latest_job = dict(job_row) if job_row else None
+    latest_cycle = dict(cycle_row) if cycle_row else None
+    ui_status = _derive_ui_status(bool(cfg.get("enabled")), latest_job)
+    return api_success(
+        {
+            "config": cfg,
+            "ui_status": ui_status,
+            "cycle_running": _cycle_running,
+            "latest_job": latest_job,
+            "latest_cycle": latest_cycle,
+            "storage": verify_storage_capacity(min_free_mb=50),
+        }
+    )
+
+
+@automation_router.patch("/config")
+async def patch_automation_config(req: ConfigPatchRequest):
+    store = get_autopilot_store()
+    patch = {k: v for k, v in req.model_dump().items() if v is not None}
+    cfg = store.update_config(patch)
+    return api_success({"config": cfg})
+
+
+@automation_router.post("/enable")
+async def post_enable_automation(background_tasks: BackgroundTasks):
+    store = get_autopilot_store()
+    cfg = enable_autopilot(store)
+    if not _cycle_running:
+        background_tasks.add_task(_run_cycle_bg, False, False)
+    return api_success({"config": cfg, "ui_status": "Researching", "cycle_started": True})
+
+
+@automation_router.post("/disable")
+async def post_disable_automation():
+    store = get_autopilot_store()
+    cfg = disable_autopilot(store)
+    return api_success({"config": cfg, "ui_status": "Paused"})
+
+
+@automation_router.post("/cron-tick")
+async def post_cron_tick(background_tasks: BackgroundTasks):
+    store = get_autopilot_store()
+    cfg = store.get_config()
+    if not cfg.get("enabled", False):
+        return api_success({"status": "paused", "ran": False})
+    if not _cycle_running:
+        background_tasks.add_task(_run_cycle_bg, False, False)
+        return api_success({"status": "triggered", "ran": True})
+    return api_success({"status": "already_running", "ran": False})
+
+
+@automation_router.get("/research/latest")
+async def get_latest_research():
+    store = get_autopilot_store()
+    with store._conn() as conn:
+        cycle = conn.execute("SELECT * FROM research_cycles ORDER BY started_at DESC LIMIT 1").fetchone()
+        if not cycle:
+            return api_success({"cycle": None, "rankings": []})
+        ranks = conn.execute(
+            "SELECT * FROM ranking_snapshots WHERE cycle_id=? ORDER BY stage ASC",
+            (cycle["id"],),
+        ).fetchall()
+    return api_success(
+        {
+            "cycle": dict(cycle),
+            "rankings": [{**dict(r), "rankings": json.loads(r["rankings_json"])} for r in ranks],
+        }
+    )
+
+
+@automation_router.get("/research/candidates")
+async def get_research_candidates():
+    store = get_autopilot_store()
+    with store._conn() as conn:
+        cycle = conn.execute("SELECT id FROM research_cycles ORDER BY started_at DESC LIMIT 1").fetchone()
+        if not cycle:
+            return api_success({"cycle_id": None, "candidates": []})
+        rows = conn.execute(
+            "SELECT * FROM research_candidates WHERE cycle_id=? ORDER BY batch ASC, score DESC",
+            (cycle["id"],),
+        ).fetchall()
+    items = [{**dict(r), "payload": json.loads(r["payload_json"])} for r in rows]
+    return api_success({"cycle_id": cycle["id"], "candidates": items})
+
+
+@automation_router.get("/ideas")
+async def get_automation_ideas():
+    store = get_autopilot_store()
+    with store._conn() as conn:
+        opps = conn.execute("SELECT * FROM content_opportunities ORDER BY created_at DESC LIMIT 10").fetchall()
+        plans = conn.execute("SELECT * FROM story_plans ORDER BY created_at DESC LIMIT 10").fetchall()
+    return api_success(
+        {
+            "opportunities": [
+                {
+                    **dict(o),
+                    "selected_angle": json.loads(o["selected_angle_json"]),
+                    "alternatives": json.loads(o["alternatives_json"]),
+                }
+                for o in opps
+            ],
+            "story_plans": [{**dict(p), "plan": json.loads(p["plan_json"])} for p in plans],
+        }
+    )
+
+
+@automation_router.get("/videos")
+async def get_automation_videos():
+    store = get_autopilot_store()
+    with store._conn() as conn:
+        jobs = conn.execute("SELECT * FROM video_jobs ORDER BY updated_at DESC LIMIT 15").fetchall()
+        arts = conn.execute("SELECT * FROM video_artifacts ORDER BY created_at DESC LIMIT 15").fetchall()
+    return api_success(
+        {
+            "jobs": [{**dict(j), "checkpoint": json.loads(j["checkpoint_json"])} for j in jobs],
+            "artifacts": [
+                {
+                    **dict(a),
+                    "qa_report": json.loads(a["qa_report_json"]),
+                    "metadata": json.loads(a["metadata_json"]),
+                }
+                for a in arts
+            ],
+        }
+    )
+
+
+@automation_router.get("/publishing")
+async def get_automation_publishing():
+    store = get_autopilot_store()
+    with store._conn() as conn:
+        rows = conn.execute("SELECT * FROM publishing_jobs ORDER BY updated_at DESC LIMIT 20").fetchall()
+    return api_success({"publishing_jobs": [dict(r) for r in rows]})
+
+
+@automation_router.get("/events")
+async def get_automation_events():
+    store = get_autopilot_store()
+    return api_success({"events": store.list_events(limit=30)})
+
+
+@automation_router.get("/models/health")
+async def get_automation_models_health():
+    store = get_autopilot_store()
+    return api_success(get_models_health(store))
+
+
+@automation_router.post("/models/benchmark")
+async def run_automation_model_benchmark(run_live_load: bool = False):
+    store = get_autopilot_store()
+    results = benchmark_installed_models(store, run_live_load=run_live_load)
+    return api_success({"benchmarks": results})
+
+
+@automation_router.get("/performance")
+async def get_automation_performance():
+    store = get_autopilot_store()
+    return api_success(get_performance_summary(store))
+
+
+@automation_router.post("/performance")
+async def post_automation_performance(req: PerformancePostRequest):
+    store = get_autopilot_store()
+    rec = record_performance_snapshot(
+        store,
+        niche_name=req.niche_name,
+        hook_type=req.hook_type,
+        video_format=req.video_format,
+        platform=req.platform,
+        views=req.views,
+        retention_pct=req.retention_pct,
+        shares=req.shares,
+        saves=req.saves,
+    )
+    return api_success({"snapshot": rec})

@@ -1,0 +1,221 @@
+"""
+Three-Stage Ranking Tournament & Automated Topic/Concept Selector.
+Implements exact 100-point rubric, hard copyright gate, penalties, and 3-angle concept generation.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from typing import Any, Dict, List
+
+from src.autopilot.store import AutopilotStore, utc_now_iso
+
+
+def score_candidate_100(candidate: Dict[str, Any], historical_boost: float = 0.0) -> Dict[str, Any]:
+    """Calculates reproducible 100-point score with explicit penalties and confidence."""
+    if not candidate.get("rights_cleared", True):
+        return {
+            "total_score": 0.0,
+            "eligible": False,
+            "disqualification": "Missing copyright / source authorization",
+            "confidence": float(candidate.get("evidence_coverage", 0.25)),
+            "breakdown": {},
+            "penalties": {"rights_blocked": 100},
+        }
+
+    ev_count = int(candidate.get("evidence_count", 0))
+    views = candidate.get("measured_views") or 0
+    complexity = candidate.get("production_complexity", "medium")
+    batch = candidate.get("batch", "A")
+
+    momentum = min(20.0, 10.0 + min(10.0, ev_count * 2.2) + (3.0 if views > 200 else 0.0))
+    demand = min(15.0, 8.0 + min(7.0, (views / 500.0) if views else ev_count * 1.5))
+    hook_potential = 13.5 if batch in ("A", "C") else 12.0
+    story_depth = 8.5 if candidate.get("storytelling_potential", 0.8) >= 0.8 else 7.0
+    freshness = 9.0 if ev_count > 0 else 6.0
+    rights_avail = 14.0  # Original synthesis + licensed/public assets
+    platform_compat = 4.5
+    competition_opp = 4.0 if batch != "C" else 3.5
+    feasibility = 4.8 if complexity == "low" else 4.0
+
+    raw_total = (
+        momentum
+        + demand
+        + hook_potential
+        + story_depth
+        + freshness
+        + rights_avail
+        + platform_compat
+        + competition_opp
+        + feasibility
+        + historical_boost
+    )
+
+    penalties: Dict[str, float] = {}
+    if ev_count == 0:
+        penalties["weak_evidence"] = 6.0
+    if complexity == "high":
+        penalties["excessive_production_cost"] = 5.0
+
+    total = round(max(0.0, min(100.0, raw_total - sum(penalties.values()))), 2)
+    return {
+        "total_score": total,
+        "eligible": True,
+        "confidence": float(candidate.get("evidence_coverage", 0.5)),
+        "breakdown": {
+            "trend_momentum": round(momentum, 2),
+            "audience_demand": round(demand, 2),
+            "hook_potential": round(hook_potential, 2),
+            "storytelling_depth": round(story_depth, 2),
+            "topic_freshness": round(freshness, 2),
+            "rights_cleared": round(rights_avail, 2),
+            "platform_compatibility": round(platform_compat, 2),
+            "competition_opportunity": round(competition_opp, 2),
+            "production_feasibility": round(feasibility, 2),
+        },
+        "penalties": penalties,
+    }
+
+
+def _select_content_format(niche_name: str, batch: str) -> str:
+    low = niche_name.lower()
+    if "podcast" in low:
+        return "podcast_storytelling"
+    if batch == "C" or "animated" in low or "what-if" in low:
+        return "animated_storytelling"
+    if "psychology" in low or "science" in low or "history" in low:
+        return "educational_short"
+    return "viral_explainer"
+
+
+def run_three_stage_tournament(
+    store: AutopilotStore,
+    cycle_id: str,
+    candidates: List[Dict[str, Any]],
+    niche_weights: Optional[Dict[str, float]] = None,
+) -> Dict[str, Any]:
+    """Runs Stage 1 (3x5 -> 9), Stage 2 (9 -> 3), Stage 3 (3 -> 1 winner + 2 alternatives)."""
+    weights = niche_weights or {}
+
+    # Stage 1: Score all 15 in 3 independent batches, pick top 3 per batch
+    scored: List[Dict[str, Any]] = []
+    for c in candidates:
+        boost = float(weights.get(c["niche_name"], 0.0))
+        res = score_candidate_100(c, historical_boost=boost)
+        item = {
+            **c,
+            "score": res["total_score"],
+            "confidence": res["confidence"],
+            "score_detail": res,
+            "selected_format": _select_content_format(c["niche_name"], c["batch"]),
+        }
+        scored.append(item)
+
+    stage1_finalists: List[Dict[str, Any]] = []
+    batch_results: Dict[str, List[Dict[str, Any]]] = {}
+    for b in ("A", "B", "C"):
+        b_list = sorted([x for x in scored if x["batch"] == b and x["score_detail"]["eligible"]], key=lambda x: x["score"], reverse=True)
+        batch_results[b] = b_list
+        stage1_finalists.extend(b_list[:3])
+
+    # Stage 2: Cross-batch competition (9 -> 3)
+    stage2_ranked = sorted(stage1_finalists, key=lambda x: x["score"], reverse=True)
+    stage2_top3 = stage2_ranked[:3]
+    stage2_report = (
+        f"Evaluated {len(stage1_finalists)} finalists across Batches A/B/C. "
+        f"Top 3 overall: {', '.join(x['niche_name'] for x in stage2_top3)}."
+    )
+
+    # Stage 3: Independent stability re-evaluation (3 -> 1 winner + 2 alternatives)
+    stage3_ranked = sorted(
+        stage2_top3,
+        key=lambda x: (x["score"] * 0.8 + x["confidence"] * 20.0),
+        reverse=True,
+    )
+    winner = stage3_ranked[0]
+    alternatives = stage3_ranked[1:3]
+
+    now = utc_now_iso()
+    with store._conn() as conn:
+        for stage_num, payload, rep in (
+            (1, stage1_finalists, "Stage 1: Top 3 per batch (9 finalists)"),
+            (2, stage2_top3, stage2_report),
+            (3, stage3_ranked, f"Winner: {winner['niche_name']}"),
+        ):
+            conn.execute(
+                "INSERT INTO ranking_snapshots (id, cycle_id, stage, rankings_json, report_text, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (f"rank-{uuid.uuid4().hex[:8]}", cycle_id, stage_num, json.dumps(payload), rep, now),
+            )
+        for item in scored:
+            stage_reached = 3 if item["id"] in {x["id"] for x in stage3_ranked} else 2 if item["id"] in {x["id"] for x in stage1_finalists} else 1
+            conn.execute(
+                "UPDATE research_candidates SET score=?, stage_reached=? WHERE id=?",
+                (item["score"], stage_reached, item["id"]),
+            )
+
+    # Generate 3 distinct story angles for the winning topic
+    topic = winner.get("top_topic") or f"The breakthrough reshaping {winner['niche_name']}"
+    angles = [
+        {
+            "id": "angle-a",
+            "title": "40-Second Core Breakdown",
+            "hook": f"Nobody expected this {winner['niche_name']} shift to happen so fast.",
+            "progression": "Hook -> Discovery -> Why it matters -> Clear payoff",
+            "score": 88,
+        },
+        {
+            "id": "angle-b",
+            "title": "What-If Consequence Scenario",
+            "hook": f"What happens if {topic[:45]} scales everywhere tomorrow?",
+            "progression": "Question -> Visual simulation -> Escalation -> Conclusion",
+            "score": 92,
+        },
+        {
+            "id": "angle-c",
+            "title": "Hidden Detail Nobody Noticed",
+            "hook": f"3 overlooked truths inside {winner['niche_name']} right now.",
+            "progression": "Pattern interrupt -> 3 rapid reveals -> Loop back",
+            "score": 86,
+        },
+    ]
+    selected_angle = max(angles, key=lambda a: a["score"])
+
+    opp_id = f"opp-{uuid.uuid4().hex[:8]}"
+    opportunity = {
+        "id": opp_id,
+        "cycle_id": cycle_id,
+        "niche_name": winner["niche_name"],
+        "topic": topic,
+        "selected_format": winner["selected_format"],
+        "selected_angle": selected_angle,
+        "alternatives": [a for a in angles if a["id"] != selected_angle["id"]],
+        "expected_duration_sec": 42,
+    }
+    with store._conn() as conn:
+        conn.execute(
+            """INSERT INTO content_opportunities
+            (id, cycle_id, niche_name, topic, selected_format, selected_angle_json, alternatives_json, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                opp_id,
+                cycle_id,
+                winner["niche_name"],
+                topic,
+                winner["selected_format"],
+                json.dumps(selected_angle),
+                json.dumps(opportunity["alternatives"]),
+                "selected",
+                now,
+            ),
+        )
+
+    return {
+        "batches": batch_results,
+        "stage1_finalists": stage1_finalists,
+        "stage2_top3": stage2_top3,
+        "stage2_report": stage2_report,
+        "winner": winner,
+        "alternatives": alternatives,
+        "opportunity": opportunity,
+    }

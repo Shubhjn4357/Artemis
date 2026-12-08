@@ -1,0 +1,100 @@
+"""
+End-to-End Integration Tests for NEXUS Viral Autopilot (Phases 1-12).
+Verifies 15-candidate discovery, 3-stage tournament, kill switch, idempotency,
+real FFmpeg 1080x1920 MP4 rendering + FFprobe QA, learning feedback, and API routes.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from fastapi.testclient import TestClient
+
+from src.autopilot.coordinator import disable_autopilot, enable_autopilot, run_autopilot_cycle
+from src.autopilot.discovery import discover_15_candidates
+from src.autopilot.learning import get_niche_learning_weights, record_performance_snapshot
+from src.autopilot.models_orchestrator import benchmark_installed_models
+from src.autopilot.publisher import publish_artifact_idempotent
+from src.autopilot.qa_and_metadata import generate_platform_metadata, run_automated_qa
+from src.autopilot.store import AutopilotStore
+from src.autopilot.tournament import run_three_stage_tournament, score_candidate_100
+from src.web_studio.server import app
+
+
+def test_discovery_and_three_stage_tournament(tmp_path: Path):
+    store = AutopilotStore(db_path=tmp_path / "autopilot_test.db")
+    candidates = discover_15_candidates(store, "cyc-1", offline_mode=True)
+    assert len(candidates) == 15
+    assert len([c for c in candidates if c["batch"] == "A"]) == 5
+    assert len([c for c in candidates if c["batch"] == "B"]) == 5
+    assert len([c for c in candidates if c["batch"] == "C"]) == 5
+
+    # Hard copyright gate rejects unauthorized sources even if popular
+    blocked = score_candidate_100({"rights_cleared": False, "measured_views": 1000000})
+    assert blocked["eligible"] is False and blocked["total_score"] == 0.0
+
+    t_res = run_three_stage_tournament(store, "cyc-1", candidates)
+    assert len(t_res["stage1_finalists"]) == 9
+    assert len(t_res["stage2_top3"]) == 3
+    assert t_res["winner"]["niche_name"]
+    assert len(t_res["alternatives"]) == 2
+    assert len(t_res["opportunity"]["alternatives"]) == 2
+
+
+def test_full_cycle_ffmpeg_render_ffprobe_qa_and_kill_switch(tmp_path: Path):
+    store = AutopilotStore(db_path=tmp_path / "autopilot_full.db")
+
+    # 1. Kill switch blocks cycle when disabled unless forced
+    res_paused = run_autopilot_cycle(store, offline_research=True, skip_publish=True, force_run=False)
+    assert res_paused["status"] == "paused"
+
+    # 2. Enable and run full cycle including real FFmpeg 1080x1920 MP4 + FFprobe QA
+    enable_autopilot(store)
+    result = run_autopilot_cycle(store, offline_research=True, skip_publish=True)
+    assert result["status"] == "completed"
+    assert result["qa"]["passed"] is True
+    assert result["qa"]["probe"]["width"] == 1080
+    assert result["qa"]["probe"]["height"] == 1920
+    assert Path(result["artifact"]["file_path"]).exists()
+
+    meta = generate_platform_metadata(result["qa"] and {"niche_name": result["winner"]["niche_name"], "topic": result["opportunity"]["topic"], "winning_hook": "Test hook"})
+    assert "youtube" in meta and "instagram" in meta
+
+    # 3. Disable (kill switch) prevents queued publishing from running
+    disable_autopilot(store)
+    pub_blocked = publish_artifact_idempotent(
+        store,
+        artifact_id=result["artifact"]["artifact_id"],
+        file_path=result["artifact"]["file_path"],
+        metadata=result["metadata"],
+        platforms={"youtube": True, "instagram": True},
+    )
+    assert pub_blocked[0]["status"] == "aborted_kill_switch"
+
+    # 4. Learning feedback updates niche weights
+    record_performance_snapshot(store, "Human Psychology", "curiosity_gap", "educational_short", "youtube", views=5000, retention_pct=78.0, shares=40)
+    weights = get_niche_learning_weights(store)
+    assert weights["Human Psychology"] > 0
+
+    # 5. Model benchmark records all 4 installed/recommended models
+    bms = benchmark_installed_models(store, run_live_load=False)
+    assert len(bms) == 4
+
+
+def test_automation_api_routes():
+    client = TestClient(app)
+    for path in (
+        "/api/automation/status",
+        "/api/automation/research/latest",
+        "/api/automation/research/candidates",
+        "/api/automation/ideas",
+        "/api/automation/videos",
+        "/api/automation/publishing",
+        "/api/automation/events",
+        "/api/automation/models/health",
+        "/api/automation/performance",
+    ):
+        r = client.get(path)
+        assert r.status_code == 200, f"{path} failed: {r.text}"
+
+    assert client.post("/api/automation/disable").status_code == 200
+    assert client.post("/api/automation/models/benchmark").status_code == 200
