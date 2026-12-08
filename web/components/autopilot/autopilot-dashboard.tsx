@@ -200,6 +200,26 @@ export function AutopilotDashboard() {
                 Turn ON Viral Autopilot to discover 15 candidates and generate the next winning video concept.
               </p>
             )}
+
+            {(st as unknown as { telemetry?: { ram_used_pct?: number; available_ram_mb?: number; disk_free_gb?: number; disk_total_gb?: number; cpu_percent?: number } })?.telemetry && (
+              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50 text-[11px] font-mono text-muted-foreground">
+                <div>RAM: {(st as unknown as { telemetry: { ram_used_pct?: number; available_ram_mb?: number } }).telemetry.ram_used_pct ?? 0}% ({(st as unknown as { telemetry: { available_ram_mb?: number } }).telemetry.available_ram_mb ?? 0} MB free)</div>
+                <div>ROM: {(st as unknown as { telemetry: { disk_free_gb?: number; disk_total_gb?: number } }).telemetry.disk_free_gb ?? 0} / {(st as unknown as { telemetry: { disk_total_gb?: number } }).telemetry.disk_total_gb ?? 0} GB</div>
+                <div>CPU: {(st as unknown as { telemetry: { cpu_percent?: number } }).telemetry.cpu_percent ?? 0}%</div>
+              </div>
+            )}
+
+            {(st as unknown as { latest_artifact?: { preview_url?: string } })?.latest_artifact?.preview_url && (
+              <div className="pt-2 border-t border-border/50">
+                <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Live Rendered Preview</p>
+                <video
+                  src={(st as unknown as { latest_artifact: { preview_url: string } }).latest_artifact.preview_url}
+                  controls
+                  playsInline
+                  className="w-full max-h-64 rounded-lg bg-black object-contain"
+                />
+              </div>
+            )}
           </StudioSurface>
 
           <StudioSurface className="space-y-2">

@@ -113,9 +113,15 @@ async def get_automation_status():
     with store._conn() as conn:
         job_row = conn.execute("SELECT * FROM video_jobs ORDER BY updated_at DESC LIMIT 1").fetchone()
         cycle_row = conn.execute("SELECT * FROM research_cycles ORDER BY started_at DESC LIMIT 1").fetchone()
+        art_row = conn.execute("SELECT * FROM video_artifacts ORDER BY created_at DESC LIMIT 1").fetchone()
     latest_job = dict(job_row) if job_row else None
     latest_cycle = dict(cycle_row) if cycle_row else None
+    latest_artifact = dict(art_row) if art_row else None
+    if latest_artifact and latest_artifact.get("file_path"):
+        fname = str(latest_artifact["file_path"]).replace("\\", "/").split("/")[-1]
+        latest_artifact["preview_url"] = f"/api/media/{fname}"
     ui_status = _derive_ui_status(bool(cfg.get("enabled")), latest_job)
+    from src.web_studio.service import get_system_telemetry
     return api_success(
         {
             "config": cfg,
@@ -123,6 +129,8 @@ async def get_automation_status():
             "cycle_running": _cycle_running,
             "latest_job": latest_job,
             "latest_cycle": latest_cycle,
+            "latest_artifact": latest_artifact,
+            "telemetry": get_system_telemetry(),
             "storage": verify_storage_capacity(min_free_mb=50),
         }
     )

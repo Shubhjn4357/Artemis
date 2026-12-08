@@ -18,7 +18,8 @@ from typing import Any, Dict, Iterator, List, Optional
 
 from src.config import OUTPUT_DIR, WORKSPACE_DIR
 
-AUTOPILOT_DB_PATH = Path(os.getenv("AUTOPILOT_DB_PATH", str(WORKSPACE_DIR / "nexus_autopilot.db")))
+_DEFAULT_DATA_DIR = Path("/data") if Path("/data").exists() else WORKSPACE_DIR
+AUTOPILOT_DB_PATH = Path(os.getenv("AUTOPILOT_DB_PATH", str(_DEFAULT_DATA_DIR / "nexus_autopilot.db")))
 
 DEFAULT_CONFIG: Dict[str, Any] = {
     "enabled": False,
