@@ -167,7 +167,7 @@ def _build_multiscene_visual_track(
         src_path = wan_clip or (broll["local_path"] if broll else None)
         is_image = (not wan_clip) and bool(broll and broll.get("category") == "broll_image")
 
-        progress_bar = f"drawbox=x=0:y=0:w='max(12,iw*t/{sc_dur:.2f})':h=10:color=0x38bdf8@0.9:t=fill"
+        progress_bar = f"drawbox=x=0:y=0:w={target_w}:h=8:color=0x38bdf8@0.85:t=fill"
         rendered_ok = False
         if src_path and Path(src_path).exists():
             src_ratio = dst_ratio
@@ -205,15 +205,15 @@ def _build_multiscene_visual_track(
             box_h = int(target_h * 0.56)
             box_x = int((target_w - box_w) / 2)
             box_y = int((target_h - box_h) / 2 - (0 if is_landscape else 60))
+            # Universal FFmpeg filter graph (compatible with FFmpeg 4/5/6/7/8) using split+overlay sliding bar
             vf_proc = (
-                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color={c1}@0.72:t=fill,"
-                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color=0x38bdf8@0.95:t=6,"
-                f"drawbox=x='mod(t*240,{target_w})':y={box_y+30}:w=180:h=16:color=0xfacc15@0.85:t=fill,"
-                f"drawbox=x='mod(t*140,{box_w})+{box_x}':y={box_y+box_h-50}:w=140:h=14:color=0x38bdf8@0.9:t=fill,"
-                f"{progress_bar}"
+                f"[0:v]drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color={c1}@0.78:t=fill,"
+                f"drawbox=x={box_x}:y={box_y}:w={box_w}:h={box_h}:color=0x38bdf8@0.95:t=6[base];"
+                f"color=c=0xfacc15:s=180x14:r=30:d={sc_dur:.2f}[bar];"
+                f"[base][bar]overlay=x='mod(t*260,{target_w})':y={box_y+26}:shortest=1[v]"
             )
             p2 = subprocess.run(
-                [ffmpeg_cmd, "-y", "-f", "lavfi", "-i", f"color=c={c0}:s={target_w}x{target_h}:r=30:d={sc_dur:.2f}", "-vf", vf_proc, "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out_seg)],
+                [ffmpeg_cmd, "-y", "-f", "lavfi", "-i", f"color=c={c0}:s={target_w}x{target_h}:r=30:d={sc_dur:.2f}", "-filter_complex", vf_proc, "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(out_seg)],
                 capture_output=True, text=True, timeout=45,
             )
             if p2.returncode == 0 and out_seg.exists():
@@ -334,7 +334,8 @@ def produce_vertical_reel(
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
         if proc.returncode != 0:
             raise RuntimeError(proc.stderr[-300:])
-    except Exception:
+    except Exception as exc:
+        store.log_event("FFMPEG_WARN", f"Primary render fell back: {exc}", level="warning", job_id=job_id)
         # Universal lavfi color+drawbox fallback supported by every FFmpeg binary
         universal_vf = (
             f"drawbox=x=60:y=160:w=960:h=1600:color=0x1e293b@0.85:t=fill,"
