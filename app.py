@@ -7,7 +7,20 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 from pathlib import Path
+
+_orig_excepthook = getattr(threading, "excepthook", None)
+
+
+def _filter_start_rpc_timeout(args):
+    if issubclass(args.exc_type, TimeoutError) and args.thread and "start_rpc" in (args.thread.name or ""):
+        return
+    if _orig_excepthook:
+        _orig_excepthook(args)
+
+
+threading.excepthook = _filter_start_rpc_timeout
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

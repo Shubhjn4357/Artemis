@@ -109,6 +109,21 @@ def ensure_licensed_sfx(store: AutopilotStore, cue: str) -> Dict[str, Any]:
     )
 
 
+def _is_valid_video_file(path: Path) -> bool:
+    """Verify downloaded MP4 has valid moov atom & video stream via ffprobe."""
+    if not path.exists() or path.stat().st_size < 4096:
+        return False
+    try:
+        _, ffprobe_cmd = get_ffmpeg_paths()
+        pr = subprocess.run(
+            [ffprobe_cmd, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+            capture_output=True, text=True, timeout=10,
+        )
+        return pr.returncode == 0 and float((pr.stdout or "0").strip() or 0) > 0.2
+    except Exception:
+        return False
+
+
 def _get_recent_used_asset_ids(store: AutopilotStore) -> set[str]:
     try:
         with store._conn() as conn:
@@ -145,11 +160,13 @@ def fetch_pexels_broll_optional(query: str, store: AutopilotStore, max_clips: in
             dl_url = files[0]["link"]
             vid_id = v["id"]
             local_path = NEXUS_ASSETS_DIR / f"pexels_{vid_id}.mp4"
+            if local_path.exists() and not _is_valid_video_file(local_path):
+                local_path.unlink(missing_ok=True)
             if not local_path.exists():
                 vr = requests.get(dl_url, timeout=25)
                 if vr.ok:
                     local_path.write_bytes(vr.content)
-            if local_path.exists():
+            if _is_valid_video_file(local_path):
                 creator = v.get("user", {}).get("name", "Pexels Creator")
                 registered.append(
                     _register_asset(
@@ -163,6 +180,8 @@ def fetch_pexels_broll_optional(query: str, store: AutopilotStore, max_clips: in
                         duration_sec=float(v.get("duration", 10)),
                     )
                 )
+            elif local_path.exists():
+                local_path.unlink(missing_ok=True)
         return registered
     except Exception:
         return []
@@ -202,11 +221,13 @@ def fetch_pixabay_broll_optional(query: str, store: AutopilotStore, max_clips: i
                 continue
             vid_id = hit["id"]
             local_path = NEXUS_ASSETS_DIR / f"pixabay_{vid_id}.mp4"
+            if local_path.exists() and not _is_valid_video_file(local_path):
+                local_path.unlink(missing_ok=True)
             if not local_path.exists():
                 vr = requests.get(vid["url"], timeout=25)
                 if vr.ok:
                     local_path.write_bytes(vr.content)
-            if local_path.exists():
+            if _is_valid_video_file(local_path):
                 creator = hit.get("user", "Pixabay Creator")
                 registered.append(
                     _register_asset(
@@ -220,6 +241,8 @@ def fetch_pixabay_broll_optional(query: str, store: AutopilotStore, max_clips: i
                         duration_sec=float(hit.get("duration", 10)),
                     )
                 )
+            elif local_path.exists():
+                local_path.unlink(missing_ok=True)
         return registered
     except Exception:
         return []
