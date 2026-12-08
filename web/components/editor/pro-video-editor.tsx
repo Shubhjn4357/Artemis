@@ -166,18 +166,19 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
 
   useEffect(() => {
     if (!playing) return;
-    if (localVideoUrl && videoRef.current) {
-      videoRef.current.playbackRate = speed;
-      void videoRef.current.play().catch(() => {});
+    const videoEl = videoRef.current;
+    if (localVideoUrl && videoEl) {
+      videoEl.playbackRate = speed;
+      void videoEl.play().catch(() => {});
     }
     let last = performance.now();
     let raf = 0;
     const tick = (now: number) => {
       const dt = ((now - last) / 1000) * speed;
       last = now;
-      if (localVideoUrl && videoRef.current) {
-        setCurrentTime(videoRef.current.currentTime);
-        if (videoRef.current.ended) setPlaying(false);
+      if (localVideoUrl && videoEl) {
+        setCurrentTime(videoEl.currentTime);
+        if (videoEl.ended) setPlaying(false);
       } else {
         setCurrentTime((prev) => {
           const next = prev + dt;
@@ -193,7 +194,7 @@ export function ProVideoEditor({ initialTab = "director" }: { initialTab?: Inspe
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
-      if (localVideoUrl && videoRef.current && !videoRef.current.paused) videoRef.current.pause();
+      if (localVideoUrl && videoEl && !videoEl.paused) videoEl.pause();
     };
   }, [playing, localVideoUrl, speed, totalDuration]);
 

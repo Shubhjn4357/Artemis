@@ -16,7 +16,7 @@ export function usePollingResource<T>(
   const pollMs = options?.pollIntervalMs ?? 0;
 
   const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,14 +40,17 @@ export function usePollingResource<T>(
 
   useEffect(() => {
     if (!enabled) {
-      setLoading(false);
       return;
     }
-    void refresh(true);
+    const timer = setTimeout(() => void refresh(true), 0);
     if (pollMs > 0) {
       const id = setInterval(() => void refresh(true), pollMs);
-      return () => clearInterval(id);
+      return () => {
+        clearTimeout(timer);
+        clearInterval(id);
+      };
     }
+    return () => clearTimeout(timer);
   }, [enabled, pollMs, refresh]);
 
   return { data, setData, loading, refreshing, error, refresh };

@@ -30,7 +30,9 @@ export function LumaScope({
         counts[bucket]++;
       }
       const peak = Math.max(1, ...counts);
-      setBins(counts.map((c) => Math.max(6, Math.round((c / peak) * 100))));
+      const nextBins = counts.map((c) => Math.max(6, Math.round((c / peak) * 100)));
+      const raf = requestAnimationFrame(() => setBins(nextBins));
+      return () => cancelAnimationFrame(raf);
     } catch {
       // Ignore cross-origin canvas taint
     }

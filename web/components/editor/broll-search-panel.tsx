@@ -86,7 +86,8 @@ export function BrollSearchPanel({
                   className="w-full h-full object-cover"
                 />
               ) : item.preview ? (
-                <img src={item.preview} alt={item.title || "B-roll"} className="w-full h-full object-cover" />
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={item.preview} alt={item.title || "B-roll"} loading="lazy" className="w-full h-full object-cover" />
               ) : (
                 <Film className="size-4 text-muted-foreground" />
               )}
