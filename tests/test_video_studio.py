@@ -43,9 +43,21 @@ def test_studio_project_persistence_generation_version_restore_and_export(tmp_pa
     assert proj["status"] == "preview_ready"
     assert len(proj["preview_plan"]["scenes"]) >= 3
 
-    # 2. Update settings & preview
+    # 2. Update settings & preview + chat message refinement
     s_res = client.patch(f"/api/video-projects/{proj['id']}/settings", json={"config": {**proj["config"], "aspect_ratio": "9:16"}})
     assert s_res.status_code == 200
+
+    m_res = client.post(f"/api/video-projects/{proj['id']}/messages", json={"content": "Fix the second scene with a calmer voice"})
+    assert m_res.status_code == 200
+    m_payload = m_res.json()
+    assert m_payload["ok"] is True
+    assert m_payload["project"]["id"] == proj["id"]
+    assert len(m_payload["project"]["preview_plan"]["scenes"]) >= 3
+    assert len(m_payload["messages"]) >= 3
+
+    p_res = client.post(f"/api/video-projects/{proj['id']}/preview")
+    assert p_res.status_code == 200
+    assert len(p_res.json()["project"]["preview_plan"]["scenes"]) >= 3
 
     # 3. Direct render execution + independent export + version restore check
     store = st_mod.get_video_studio_store()

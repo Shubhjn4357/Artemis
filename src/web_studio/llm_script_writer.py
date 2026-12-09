@@ -458,6 +458,7 @@ def generate_real_video_script(
     tone: str = "engaging",
     variation_seed: int = 0,
     character_guidance: str = "",
+    interactive_chat: bool = False,
 ) -> Dict[str, Any]:
     """Generates a real research-grounded script via Qwen (HF /data), Gemini, OpenAI/DeepSeek/HF, Ollama, or live web synthesis."""
     research = gather_live_research(topic)
@@ -473,14 +474,15 @@ def generate_real_video_script(
     if gem and gem.get("scenes"):
         result, backend = gem, "gemini"
 
-    # 2. HF ZeroGPU Qwen 2.5 1.5B if /data is mounted
+    # 2. HF ZeroGPU Qwen 2.5 1.5B if /data is mounted (skip cold 134s shard load during synchronous interactive chat!)
     if result is None and Path("/data").is_dir():
         try:
-            from src.web_studio.hf_gpu_service import run_gpu_edit_plan
-            qwen_res = run_gpu_edit_plan(f"{sys_msg}\n\n{user_msg}")
-            plan = qwen_res.get("plan")
-            if isinstance(plan, dict) and plan.get("scenes"):
-                result, backend = plan, "qwen_hf_gpu"
+            from src.web_studio.hf_gpu_service import is_qwen_warm, run_gpu_edit_plan
+            if not interactive_chat or is_qwen_warm():
+                qwen_res = run_gpu_edit_plan(user_msg, sys_prompt=sys_msg)
+                plan = qwen_res.get("plan")
+                if isinstance(plan, dict) and plan.get("scenes"):
+                    result, backend = plan, "qwen_hf_gpu"
         except Exception:
             pass
 

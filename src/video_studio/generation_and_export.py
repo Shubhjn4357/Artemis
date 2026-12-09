@@ -57,7 +57,15 @@ def _build_detailed_visual_prompt(
     return prompt
 
 
-def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0) -> Dict[str, Any]:
+def _safe_float_sec(val: Any, default: float = 6.0) -> float:
+    if isinstance(val, (int, float)):
+        return max(1.5, float(val))
+    import re
+    m = re.search(r"\d+(?:\.\d+)?", str(val or ""))
+    return max(1.5, float(m.group(0))) if m else default
+
+
+def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0, interactive_chat: bool = False) -> Dict[str, Any]:
     """Builds a topic-specific, research-grounded script + detailed storyboard via LLM / live web research."""
     cfg = project.config
     _, target_mins = _config_to_duration_depth(cfg)
@@ -77,6 +85,7 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
         tone="engaging",
         variation_seed=variation_seed,
         character_guidance=char_dir,
+        interactive_chat=interactive_chat,
     )
 
     raw_scenes = generated.get("scenes") or []
@@ -92,7 +101,7 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
         narration = str(r_sc.get("narration") or r_sc.get("caption") or "").strip()
         if not narration:
             continue
-        dur = float(r_sc.get("duration_sec") or 6.0)
+        dur = _safe_float_sec(r_sc.get("duration_sec") or r_sc.get("duration"), 6.0)
         purpose = str(r_sc.get("purpose") or ("hook" if idx == 1 else "beat")).strip()
         cam_spec = cams[(idx - 1) % len(cams)] if cams else None
         cam_move = cam_spec.movement if cam_spec else "dolly_in"
@@ -104,10 +113,11 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
             narration,
             idx + variation_seed,
         )
+        start_val = _safe_float_sec(r_sc.get("start_sec"), running_t) if r_sc.get("start_sec") is not None else running_t
         scenes.append(
             {
                 "scene_index": len(scenes) + 1,
-                "start_sec": round(float(r_sc.get("start_sec") if r_sc.get("start_sec") is not None else running_t), 2),
+                "start_sec": round(start_val, 2),
                 "duration_sec": dur,
                 "purpose": purpose,
                 "narration": narration,

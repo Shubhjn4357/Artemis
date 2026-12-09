@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any, Dict, List
 
@@ -44,31 +45,53 @@ RESEARCH_SEEDS: Dict[str, List[Dict[str, str]]] = {
 }
 
 
+def _is_relevant_to_category(title: str, category: str) -> bool:
+    """Rejects unrelated trend/news titles (e.g. random celeb gossip) when user focuses on a specific category."""
+    if not category.strip():
+        return True
+    low = (title or "").lower()
+    compact_title = re.sub(r"[^a-z0-9]+", "", low)
+    raw_tokens = re.findall(r"[a-z0-9]+", category.lower())
+    stop = {"the", "and", "for", "with", "cartoon", "movie", "anime", "story", "video", "series", "show"}
+    meaningful = [t for t in raw_tokens if t not in stop] or raw_tokens
+    compact_phrase = "".join(meaningful)
+    if len(compact_phrase) >= 4 and compact_phrase in compact_title:
+        return True
+    for tok in meaningful:
+        if len(tok) < 3:
+            continue
+        if re.search(rf"\b{re.escape(tok)}\b", low):
+            return True
+        if len(tok) >= 4 and tok in compact_title:
+            return True
+    return False
+
+
 def _build_category_seeds(category: str) -> Dict[str, List[Dict[str, str]]]:
-    """Builds 15 focused research seeds across Batches A/B/C when the user sets an optional category."""
+    """Builds 15 focused research seeds across Batches A/B/C tailored cleanly to any user category."""
     cat = category.strip()
     cat_label = f"Category: {cat}"
     return {
         "A": [
-            {"niche": f"{cat}: Lost Megastructures & Engineering", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} lost city megastructure engineering", "fallback_topic": f"How {cat} builders engineered impossible monuments without steel tools"},
-            {"niche": f"{cat}: Unsolved Mysteries", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} unsolved archaeological mystery", "fallback_topic": f"The biggest unsolved archaeological mystery inside {cat}"},
-            {"niche": f"{cat}: Rise & Golden Age", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} rise capital golden age", "fallback_topic": f"How {cat} grew into an unstoppable superpower before anyone noticed"},
-            {"niche": f"{cat}: Hidden Ruins Rediscovered", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} hidden ruins lidar discovery", "fallback_topic": f"What buried scans revealed underneath {cat} ruins"},
-            {"niche": f"{cat}: Forgotten Science & Calendars", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} astronomy mathematics invention", "fallback_topic": f"The shocking astronomy and math secret inside {cat}"},
+            {"niche": f"{cat}: Origins & Lore", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} origins story", "fallback_topic": f"How {cat} began and changed everything behind the scenes"},
+            {"niche": f"{cat}: Unsolved Mysteries", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} mystery theory", "fallback_topic": f"The biggest unsolved mystery inside {cat}"},
+            {"niche": f"{cat}: Iconic Characters & Rivals", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} main character villain", "fallback_topic": f"Why {cat}'s main rivalry became unforgettable"},
+            {"niche": f"{cat}: Hidden Details & Easter Eggs", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} hidden details secrets", "fallback_topic": f"Hidden details inside {cat} most viewers never catch"},
+            {"niche": f"{cat}: Power Mechanics & Rules", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} powers abilities explained", "fallback_topic": f"How the core mechanics of {cat} actually work"},
         ],
         "B": [
-            {"niche": f"{cat}: Daily Life & Trade Routes", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} daily life trade economy", "fallback_topic": f"What a normal day actually looked like inside {cat}"},
-            {"niche": f"{cat}: Sudden Collapse & Fall", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} sudden collapse disappearance", "fallback_topic": f"Why {cat} vanished almost overnight when nothing could stop it"},
-            {"niche": f"{cat}: Myth vs Real Evidence", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} myth archaeological evidence", "fallback_topic": f"Where the legend of {cat} collides with real physical evidence"},
-            {"niche": f"{cat}: Rulers & Strategists", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} ruler leader biography history", "fallback_topic": f"The boldest strategist who reshaped {cat}"},
-            {"niche": f"{cat}: Lost Scripts & Tablets", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} undeciphered script inscriptions", "fallback_topic": f"The strange carved messages left behind by {cat}"},
+            {"niche": f"{cat}: Biggest Turning Point", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} turning point evolution", "fallback_topic": f"The exact turning point that transformed {cat}"},
+            {"niche": f"{cat}: Creator Secrets", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} creator behind the scenes", "fallback_topic": f"How creators originally designed {cat} before launch"},
+            {"niche": f"{cat}: Fan Theories vs Canon", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} lore canon facts", "fallback_topic": f"Where popular theories about {cat} collide with canon facts"},
+            {"niche": f"{cat}: Strongest Moments", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} iconic moment breakdown", "fallback_topic": f"Breaking down the boldest moment in {cat}"},
+            {"niche": f"{cat}: Forgotten Trivia", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} obscure trivia facts", "fallback_topic": f"Real forgotten facts about {cat} almost nobody remembers"},
         ],
         "C": [
-            {"niche": f"{cat}: Animated City Walkthrough", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} city architecture reconstruction", "fallback_topic": f"Walking through the forgotten streets of {cat}"},
-            {"niche": f"{cat}: Tech Ahead of Its Era", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} advanced mechanism artifact", "fallback_topic": f"The impossible device crafted during {cat}"},
-            {"niche": f"{cat}: Turning-Point Battle", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} siege war turning point", "fallback_topic": f"One tactical mistake that sealed the fate of {cat}"},
-            {"niche": f"{cat}: Sacred Temples & Rituals", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} temple monument alignment", "fallback_topic": f"Why ancient builders aligned {cat} temples to the stars"},
-            {"niche": f"{cat}: What If It Survived?", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} history legacy impact", "fallback_topic": f"What our world would look like today if {cat} never fell"},
+            {"niche": f"{cat}: Deep Animated Recap", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} timeline recap", "fallback_topic": f"The complete timeline of {cat} in one fast breakdown"},
+            {"niche": f"{cat}: Untold Backstory", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} backstory history", "fallback_topic": f"The untold backstory behind {cat}"},
+            {"niche": f"{cat}: Strategy & Stakes", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} best confrontation", "fallback_topic": f"One risky choice that decided the outcome in {cat}"},
+            {"niche": f"{cat}: Worldbuilding Architecture", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} universe worldbuilding", "fallback_topic": f"Inside the worldbuilding and rules that make {cat} work"},
+            {"niche": f"{cat}: What-If Timeline", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} alternate timeline impact", "fallback_topic": f"What would happen inside {cat} if the biggest event never occurred?"},
         ],
     }
 
@@ -81,18 +104,27 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
     research_category = str(cfg.get("research_category") or "").strip()
     seed_batches = _build_category_seeds(research_category) if research_category else RESEARCH_SEEDS
 
+    direct_wiki_pool: List[Dict[str, Any]] = []
+    if research_category and not offline_mode:
+        direct_wiki_pool = fetch_wikipedia_topics(research_category, limit=12)
+
     with store._conn() as conn:
         past_topics = {
             str(r["topic"]).strip().lower()
             for r in conn.execute("SELECT topic FROM content_opportunities ORDER BY created_at DESC LIMIT 60").fetchall()
         }
 
+    wiki_cursor = 0
     for batch_key, seeds in seed_batches.items():
         for seed in seeds:
             evidence: List[Dict[str, Any]] = []
             if not offline_mode:
                 if research_category:
-                    evidence.extend(fetch_wikipedia_topics(seed["query"], limit=3))
+                    wiki_hits = fetch_wikipedia_topics(seed["query"], limit=3)
+                    evidence.extend(wiki_hits)
+                    if not wiki_hits and wiki_cursor < len(direct_wiki_pool):
+                        evidence.append(direct_wiki_pool[wiki_cursor])
+                        wiki_cursor += 1
                 evidence.extend(fetch_google_news_and_trends(seed["query"], limit=3))
                 if seed.get("subreddit"):
                     evidence.extend(fetch_reddit_topics(seed["subreddit"], limit=3))
@@ -104,6 +136,9 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                 trend_opt = fetch_google_trends_optional(research_category or seed["niche"])
                 if trend_opt and trend_opt not in evidence:
                     evidence.append(trend_opt)
+
+            if research_category:
+                evidence = [e for e in evidence if _is_relevant_to_category(str(e.get("title") or ""), research_category)]
 
             # Pick first fresh unseen title instead of repeating previous topics
             fresh_ev = [e for e in evidence if e.get("title") and str(e["title"]).strip().lower() not in past_topics]

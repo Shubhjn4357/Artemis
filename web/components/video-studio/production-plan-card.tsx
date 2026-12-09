@@ -73,21 +73,25 @@ export function ProductionPlanCard({
       <div className="space-y-2.5">
         {scenes.map((sc, idx) => {
           const isEditing = editingSceneIdx === idx;
+          const sceneIndex = sc.scene_index ?? idx + 1;
+          const scenePurpose = String(sc.purpose || "beat");
+          const sceneNarration = String(sc.narration || "");
+          const sceneVisual = String(sc.visual_direction || "");
           return (
             <div
-              key={`${sc.scene_index}-${sc.purpose}`}
+              key={`${sceneIndex}-${scenePurpose}-${idx}`}
               className="rounded-xl border border-border bg-background p-3 space-y-2"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex h-5 px-2 items-center rounded-md bg-muted text-[11px] font-mono font-semibold text-foreground">
-                    Scene {sc.scene_index}
+                    Scene {sceneIndex}
                   </span>
                   <span className="text-xs font-medium text-foreground capitalize">
-                    {sc.purpose.replace(/_/g, " ")}
+                    {scenePurpose.replace(/_/g, " ")}
                   </span>
                   <span className="text-[11px] text-muted-foreground tabular-nums">
-                    {sc.duration_sec}s
+                    {sc.duration_sec ?? 5}s
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -109,7 +113,7 @@ export function ProductionPlanCard({
                         onSavePlan({ ...plan, scenes: updatedScenes });
                         setEditingSceneIdx(null);
                       } else {
-                        setDraftText(sc.narration);
+                        setDraftText(sceneNarration);
                         setEditingSceneIdx(idx);
                       }
                     }}
@@ -127,11 +131,11 @@ export function ProductionPlanCard({
                   className="text-xs bg-card border-border min-h-[60px]"
                 />
               ) : (
-                <p className="text-xs text-foreground leading-relaxed">&ldquo;{sc.narration}&rdquo;</p>
+                <p className="text-xs text-foreground leading-relaxed">&ldquo;{sceneNarration}&rdquo;</p>
               )}
 
               <p className="text-[11px] text-muted-foreground">
-                Visual: {sc.visual_direction}
+                Visual: {sceneVisual}
               </p>
             </div>
           );

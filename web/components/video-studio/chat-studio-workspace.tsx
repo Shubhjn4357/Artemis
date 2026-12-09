@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Clock, Download, Globe, History, Link2, Loader2, MessageSquarePlus, Paperclip, Send, Settings2, Sparkles, Upload } from "lucide-react";
+import { AlertCircle, Clock, Download, Globe, History, Link2, Loader2, MessageSquarePlus, Paperclip, Send, Settings2, Sparkles, Upload, X } from "lucide-react";
+import { toast } from "sonner";
 import { ExportCenterDialog } from "@/components/video-studio/export-center-dialog";
 import { ProductionPlanCard } from "@/components/video-studio/production-plan-card";
 import { StudioSettingsPanel } from "@/components/video-studio/studio-settings-panel";
@@ -63,7 +64,17 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const [refUrl, setRefUrl] = useState("");
   const [showRefInput, setShowRefInput] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+
+  const safeJson = async (res: Response) => {
+    const raw = await res.text();
+    try {
+      return JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return { error: raw.slice(0, 220) || `HTTP ${res.status}` };
+    }
+  };
 
   const loadProject = useCallback(async (projectId: string) => {
     const res = await fetch(`/api/video-projects/${projectId}`, { cache: "no-store" });
@@ -171,7 +182,8 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
     const prompt = (textOverride ?? composerText).trim();
     if (!prompt || busy) return;
     setBusy(true);
-    setComposerText("");
+    setChatError(null);
+    if (!textOverride) setComposerText("");
     try {
       if (!activeProject) {
         const res = await fetch("/api/video-projects", {
@@ -179,24 +191,47 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prompt, config: draftConfig }),
         });
-        if (res.ok) {
-          const data = (await res.json()) as { project: VideoProjectItem; messages: ChatMessageItem[] };
-          setActiveProject(data.project);
-          setDraftConfig(data.project.config);
-          setMessages(data.messages ?? []);
-          setVersions([]);
-          void loadRegistries();
+        const data = (await safeJson(res)) as {
+          project?: VideoProjectItem;
+          messages?: ChatMessageItem[];
+          error?: string;
+          detail?: string;
+        };
+        if (!res.ok || !data.project) {
+          throw new Error(String(data.detail || data.error || `Request failed (${res.status})`));
         }
+        setActiveProject(data.project);
+        setDraftConfig(data.project.config);
+        setMessages(Array.isArray(data.messages) ? data.messages : []);
+        setVersions([]);
+        void loadRegistries();
       } else {
         const res = await fetch(`/api/video-projects/${activeProject.id}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ content: prompt, attachments: [] }),
         });
-        if (res.ok) {
-          await loadProject(activeProject.id);
+        const data = (await safeJson(res)) as {
+          project?: VideoProjectItem;
+          messages?: ChatMessageItem[];
+          error?: string;
+          detail?: string;
+        };
+        if (!res.ok) {
+          throw new Error(String(data.detail || data.error || `Message failed (${res.status})`));
         }
+        if (data.project && Array.isArray(data.messages)) {
+          setActiveProject(data.project);
+          setDraftConfig(data.project.config);
+          setMessages(data.messages);
+        }
+        await loadProject(activeProject.id);
       }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not process your chat request.";
+      setChatError(msg);
+      if (!textOverride) setComposerText(prompt);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -232,15 +267,22 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const handleApproveGenerate = async () => {
     if (!activeProject) return;
     setBusy(true);
+    setChatError(null);
     try {
       const res = await fetch(`/api/video-projects/${activeProject.id}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ revision_note: "Approved storyboard generation", story_plan: activeProject.preview_plan }),
       });
-      if (res.ok) {
-        await loadProject(activeProject.id);
+      const data = (await safeJson(res)) as { error?: string; detail?: string };
+      if (!res.ok) {
+        throw new Error(String(data.detail || data.error || `Generation failed (${res.status})`));
       }
+      await loadProject(activeProject.id);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not start video generation.";
+      setChatError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -285,6 +327,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   };
 
   const activeVersion = versions.find((v) => v.id === activeProject?.active_version_id) ?? versions.find((v) => v.status === "completed");
+  const latestFailedVersion = versions[0]?.status === "failed" ? versions[0] : null;
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh w-full overflow-hidden bg-background text-foreground">
@@ -505,6 +548,34 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
             <div className="rounded-xl border border-border bg-muted/40 p-3 flex items-center gap-2.5 text-xs text-foreground">
               <Loader2 className="size-4 animate-spin text-primary shrink-0" />
               <span>Rendering scenes, voice narration, and studio composition on the server...</span>
+            </div>
+          )}
+
+          {busy && !isGenerating && (
+            <div className="rounded-xl border border-border bg-muted/40 p-3 flex items-center gap-2.5 text-xs text-foreground">
+              <Loader2 className="size-4 animate-spin text-primary shrink-0" />
+              <span>Researching topic and preparing your script &amp; storyboard...</span>
+            </div>
+          )}
+
+          {latestFailedVersion?.error_detail && (
+            <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 flex items-start gap-2 text-xs text-destructive">
+              <AlertCircle className="size-4 shrink-0 mt-0.5" />
+              <span className="break-words">
+                Render v{latestFailedVersion.version_number} failed: {latestFailedVersion.error_detail}
+              </span>
+            </div>
+          )}
+
+          {chatError && (
+            <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 flex items-start justify-between gap-2 text-xs text-destructive">
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                <span className="break-words">{chatError}</span>
+              </div>
+              <button type="button" aria-label="Dismiss error" onClick={() => setChatError(null)} className="shrink-0">
+                <X className="size-3.5" />
+              </button>
             </div>
           )}
 

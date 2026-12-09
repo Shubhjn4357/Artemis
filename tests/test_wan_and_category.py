@@ -140,3 +140,16 @@ def test_autopilot_research_category_and_run_once_publish(tmp_path: Path, monkey
         force_publish=True,
     )
     assert not any(p.get("status") == "aborted_kill_switch" for p in pub_forced)
+
+
+def test_category_relevance_filter_rejects_offtopic_trends():
+    from src.autopilot.discovery import _is_relevant_to_category
+    assert _is_relevant_to_category("Ben 10 Omnitrix Alien Transformation Guide", "Cartoon ben10") is True
+    assert _is_relevant_to_category("Dafne Keen X-23 Casting Update", "Cartoon ben10") is False
+
+
+def test_safe_float_sec_and_storyboard_resilience():
+    from src.video_studio.generation_and_export import _safe_float_sec
+    assert _safe_float_sec("5s") == 5.0
+    assert _safe_float_sec("approx 4.5 seconds") == 4.5
+    assert _safe_float_sec(None, default=6.0) == 6.0

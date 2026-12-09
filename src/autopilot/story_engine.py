@@ -152,7 +152,14 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         narration = str(sc.get("narration") or sc.get("caption") or "").strip()
         if not narration:
             continue
-        seg_dur = round(max(3.0, float(sc.get("duration_sec") or 6.0)), 2)
+        import re as _re
+        raw_d = sc.get("duration_sec") or sc.get("duration") or 6.0
+        if isinstance(raw_d, (int, float)):
+            d_val = float(raw_d)
+        else:
+            m_d = _re.search(r"\d+(?:\.\d+)?", str(raw_d))
+            d_val = float(m_d.group(0)) if m_d else 6.0
+        seg_dur = round(max(3.0, d_val), 2)
         cam_spec = cameras[idx % len(cameras)] if cameras else None
         cam_move = cam_spec.movement if cam_spec else "dolly_in"
         zoom = "ken_burns" if cam_move in ("orbit", "parallax") else ("punch_out" if cam_move == "pull_back" else "punch_in")

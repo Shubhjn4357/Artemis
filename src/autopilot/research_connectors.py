@@ -236,30 +236,36 @@ def fetch_rss_feed(feed_url: str, platform_label: str = "rss", limit: int = 4) -
 
 
 def fetch_google_news_and_trends(query: str, limit: int = 4) -> List[Dict[str, Any]]:
-    """Scrapes public Google News Search RSS & Google Trends Daily RSS without needing API keys."""
+    """Scrapes public Google News Search RSS matching query tokens cleanly."""
     from urllib.parse import quote_plus
 
     q_url = f"https://news.google.com/rss/search?q={quote_plus(query)}&hl=en-US&gl=US&ceid=US:en"
     items = fetch_rss_feed(q_url, platform_label="google_news", limit=limit)
-    if len(items) < limit:
+    tokens = [tok for tok in query.lower().split() if len(tok) > 3]
+    if len(items) < limit and tokens:
         for geo in ("US", "IN"):
-            trends = fetch_rss_feed(f"https://trends.google.com/trending/rss?geo={geo}", platform_label="google_trends", limit=3)
+            trends = fetch_rss_feed(f"https://trends.google.com/trending/rss?geo={geo}", platform_label="google_trends", limit=5)
             for t in trends:
-                if any(tok in t["title"].lower() for tok in query.lower().split() if len(tok) > 3):
+                title_low = t["title"].lower()
+                if any(tok in title_low for tok in tokens):
                     items.append(t)
     return items[:limit]
 
 
 def fetch_google_trends_optional(keyword: str) -> Optional[Dict[str, Any]]:
-    """Fetches public Google Trends RSS match (or uses GOOGLE_TRENDS_API_KEY if set)."""
-    trends = fetch_rss_feed("https://trends.google.com/trending/rss?geo=US", platform_label="google_trends", limit=5)
+    """Fetches public Google Trends RSS match only when keyword tokens actually appear."""
+    tokens = [tok for tok in (keyword or "").lower().split() if len(tok) > 2]
+    if not tokens:
+        return None
+    trends = fetch_rss_feed("https://trends.google.com/trending/rss?geo=US", platform_label="google_trends", limit=8)
     for t in trends:
-        if keyword.split()[0].lower() in t["title"].lower():
+        title_low = t["title"].lower()
+        if any(tok in title_low for tok in tokens):
             return t
     key = os.getenv("GOOGLE_TRENDS_API_KEY")
     if key:
         return {"keyword": keyword, "status": "configured", "source_platform": "google_trends"}
-    return trends[0] if trends else None
+    return None
 
 
 def fetch_wikipedia_topics(query: str, limit: int = 5) -> List[Dict[str, Any]]:

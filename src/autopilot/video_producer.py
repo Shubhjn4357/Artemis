@@ -51,9 +51,9 @@ def build_animated_ass_subtitles(
     secondary_ass = _hex_to_ass_bgr(cap_style["primary_color"])
     uppercase = bool(cap_style.get("uppercase", False))
 
-    font_size = max(40, min(54, int(play_res_x * 0.05)))
+    font_size = max(44, min(64, int(play_res_x * 0.044)))
     margin_lr = max(90, int(play_res_x * 0.11))
-    margin_v = max(140, int(play_res_y * 0.15))
+    margin_v = max(84, int(play_res_y * 0.11))
     header = f"""[Script Info]
 Title: NEXUS Viral Autopilot Captions
 ScriptType: v4.00+
@@ -64,7 +64,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: HookStyle,Arial,{font_size},{primary_ass},{secondary_ass},&H000F172A,&HA0000000,-1,0,0,0,100,100,0,0,1,4,2,2,{margin_lr},{margin_lr},{margin_v},1
+Style: HookStyle,Arial,{font_size},{primary_ass},{secondary_ass},&H00090D16,&HB8090D16,-1,0,0,0,100,100,0,0,3,8,0,2,{margin_lr},{margin_lr},{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -402,6 +402,36 @@ def produce_vertical_reel(
     template_id = str(story_plan.get("format_type") or "cinematic_documentary")
     caption_style_id = str(story_plan.get("caption_style_id") or "kinetic_yellow_pop")
 
+    out_mp4 = OUTPUT_DIR / f"nexus_{job_id}.mp4"
+
+    broll_list = assets.get("broll", [])
+    sfx_map = assets.get("sfx", {})
+    primary_sfx = next(iter(sfx_map.values()))["local_path"]
+
+    # Synthesize natural human voiceover FIRST so video & captions lock tightly to actual audio duration
+    voice_wav = work_tmp / f"{job_id}_voice.wav"
+    cfg = store.get_config()
+    synthesize_story_voiceover(story_plan, voice_wav, preferred_languages=cfg.get("languages"))
+
+    actual_voice_dur = 0.0
+    if voice_wav.exists():
+        try:
+            import wave
+            with wave.open(str(voice_wav), "rb") as wf:
+                actual_voice_dur = wf.getnframes() / float(max(1, wf.getframerate()))
+        except Exception:
+            actual_voice_dur = 0.0
+    if actual_voice_dur > 2.0 and scenes:
+        scale = actual_voice_dur / max(1.0, scenes_dur or total_dur)
+        cur = 0.0
+        synced_scenes: List[Dict[str, Any]] = []
+        for s in scenes:
+            sd = round(max(1.2, float(s.get("duration_sec", s.get("duration", 4.0)) or 4.0) * scale), 3)
+            synced_scenes.append({**s, "start_sec": round(cur, 3), "duration_sec": sd})
+            cur += sd
+        scenes = synced_scenes
+        total_dur = max(4.0, round(actual_voice_dur + 0.35, 2))
+
     ass_path = build_animated_ass_subtitles(
         scenes,
         work_tmp / f"{job_id}_captions.ass",
@@ -410,16 +440,6 @@ def produce_vertical_reel(
         max_words_per_beat=max_words,
         caption_style_id=caption_style_id,
     )
-    out_mp4 = OUTPUT_DIR / f"nexus_{job_id}.mp4"
-
-    broll_list = assets.get("broll", [])
-    sfx_map = assets.get("sfx", {})
-    primary_sfx = next(iter(sfx_map.values()))["local_path"]
-
-    # Synthesize natural human voiceover (English or Hinglish)
-    voice_wav = work_tmp / f"{job_id}_voice.wav"
-    cfg = store.get_config()
-    synthesize_story_voiceover(story_plan, voice_wav, preferred_languages=cfg.get("languages"))
 
     # Escape path for FFmpeg subtitles filter on Windows/Linux
     ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")

@@ -140,32 +140,51 @@ def download_model_runtime(model_id: str) -> Dict[str, Any]:
     }
 
 
+_QWEN_CACHE: Dict[str, Any] = {}
+_WAN_PIPE_CACHE: Dict[str, Any] = {}
+
+
+def is_qwen_warm(model_id: str = "Qwen/Qwen2.5-1.5B-Instruct") -> bool:
+    return model_id in _QWEN_CACHE
+
+
 @spaces.GPU(duration=90)
-def run_gpu_edit_plan(prompt: str, model_id: str = "Qwen/Qwen2.5-1.5B-Instruct") -> Dict[str, Any]:
+def run_gpu_edit_plan(
+    prompt: str,
+    model_id: str = "Qwen/Qwen2.5-1.5B-Instruct",
+    sys_prompt: str | None = None,
+) -> Dict[str, Any]:
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
+    cache_dir = os.getenv("HF_HOME", "/data/hf_cache")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if device == "cuda" else torch.float32
-
     local_only = not Path("/data").exists()
-    tok = AutoTokenizer.from_pretrained(model_id, local_files_only=local_only)
-    model = AutoModelForCausalLM.from_pretrained(
-        model_id,
-        torch_dtype=dtype,
-        device_map="auto" if device == "cuda" else None,
-        local_files_only=local_only,
-    )
 
-    sys_prompt = (
+    cached = _QWEN_CACHE.get(model_id)
+    if cached is not None:
+        tok, model = cached
+    else:
+        tok = AutoTokenizer.from_pretrained(model_id, cache_dir=cache_dir, local_files_only=local_only)
+        model = AutoModelForCausalLM.from_pretrained(
+            model_id,
+            cache_dir=cache_dir,
+            torch_dtype=dtype,
+            device_map="auto" if device == "cuda" else None,
+            local_files_only=local_only,
+        )
+        _QWEN_CACHE[model_id] = (tok, model)
+
+    effective_sys = sys_prompt or (
         "You are an expert video editor. Return ONLY valid JSON with keys: "
-        "hook (string), scenes (list of {duration_sec, visual, caption, transition}), music_mood (string)."
+        "hook (string), scenes (list of {duration_sec, purpose, narration, visual_direction, sfx_cue}), music_mood (string)."
     )
-    messages = [{"role": "system", "content": sys_prompt}, {"role": "user", "content": prompt}]
+    messages = [{"role": "system", "content": effective_sys}, {"role": "user", "content": prompt}]
     text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = tok([text], return_tensors="pt").to(model.device)
     with torch.no_grad():
-        out = model.generate(**inputs, max_new_tokens=1100, temperature=0.55)
+        out = model.generate(**inputs, max_new_tokens=900, temperature=0.55)
     gen = tok.decode(out[0][inputs.input_ids.shape[1]:], skip_special_tokens=True).strip()
 
     parsed: Any = gen
@@ -215,7 +234,47 @@ def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
 
 
 
-_WAN_PIPE_CACHE: Dict[str, Any] = {}
+@spaces.GPU(duration=120)
+def _run_wan_diffusion_worker(
+    *,
+    load_src: str,
+    cache_dir: str,
+    local_only: bool,
+    prompt: str,
+    negative_prompt: str,
+    num_frames: int,
+    character_seed: int,
+    out_mp4: str,
+) -> str:
+    import torch  # type: ignore
+    try:
+        from diffusers import WanPipeline as _PipelineCls  # type: ignore
+    except ImportError:
+        from diffusers import DiffusionPipeline as _PipelineCls  # type: ignore
+    from diffusers.utils import export_to_video  # type: ignore
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA GPU required for Wan diffusion; skipping slow CPU inference.")
+    dtype = torch.bfloat16
+    cache_key = f"{load_src}:cuda"
+    pipe = _WAN_PIPE_CACHE.get(cache_key)
+    if pipe is None:
+        pipe = _PipelineCls.from_pretrained(load_src, cache_dir=cache_dir, torch_dtype=dtype, local_files_only=local_only)
+        pipe = pipe.to("cuda")
+        _WAN_PIPE_CACHE[cache_key] = pipe
+    generator = torch.Generator(device="cuda").manual_seed(character_seed)
+    kwargs: Dict[str, Any] = {
+        "prompt": prompt,
+        "num_frames": num_frames,
+        "num_inference_steps": 16,
+        "guidance_scale": 5.0,
+        "generator": generator,
+    }
+    if negative_prompt:
+        kwargs["negative_prompt"] = negative_prompt
+    frames = pipe(**kwargs).frames[0]
+    export_to_video(frames, out_mp4, fps=16)
+    return out_mp4
 
 
 def run_gpu_video_generation(
@@ -257,39 +316,23 @@ def run_gpu_video_generation(
     wan_error: str | None = None
     try:
         import torch  # type: ignore
-        try:
-            from diffusers import WanPipeline as _PipelineCls  # type: ignore
-        except ImportError:
-            from diffusers import DiffusionPipeline as _PipelineCls  # type: ignore
-        from diffusers.utils import export_to_video  # type: ignore
-
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        dtype = torch.bfloat16 if device == "cuda" else torch.float32
+        if not HAS_ZEROGPU and not torch.cuda.is_available():
+            raise RuntimeError("CUDA/ZeroGPU unavailable on CPU worker; falling back to Character Canvas.")
         local_only = not Path("/data").is_dir()
         load_src = str(direct_dir) if direct_dir.exists() else model_id
-        cache_key = f"{load_src}:{device}"
-        pipe = _WAN_PIPE_CACHE.get(cache_key)
-        if pipe is None:
-            pipe = _PipelineCls.from_pretrained(load_src, cache_dir=str(cache_dir), torch_dtype=dtype, local_files_only=local_only)
-            pipe = pipe.to(device)
-            _WAN_PIPE_CACHE[cache_key] = pipe
         from src.video_studio.wan_animator import enforce_4n_plus_1_frames
-        generator = torch.Generator(device=device).manual_seed(character_seed)
         num_frames = enforce_4n_plus_1_frames(duration_seconds, fps=16, cap=81)
-        kwargs: Dict[str, Any] = {
-            "prompt": prompt,
-            "num_frames": num_frames,
-            "num_inference_steps": 16,
-            "guidance_scale": 5.0,
-            "generator": generator,
-        }
-        if negative_prompt:
-            kwargs["negative_prompt"] = negative_prompt
-        result = pipe(**kwargs)
-        frames = result.frames[0]
         raw_mp4 = rendered_path or str(cache_dir / "wan_output.mp4")
-        export_to_video(frames, raw_mp4, fps=16)
-        rendered_path = raw_mp4
+        rendered_path = _run_wan_diffusion_worker(
+            load_src=load_src,
+            cache_dir=str(cache_dir),
+            local_only=local_only,
+            prompt=prompt,
+            negative_prompt=negative_prompt,
+            num_frames=num_frames,
+            character_seed=character_seed,
+            out_mp4=raw_mp4,
+        )
         used_gpu_pipeline = True
     except Exception as exc:
         used_gpu_pipeline = False
