@@ -120,6 +120,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     else:
         voice_id = configured_voice
 
+    from src.video_engine.orchestrator import prepare_production_blueprint
     from src.video_studio.wan_animator import resolve_character_anchor_prompt
 
     caption_style_id = str(cfg.get("caption_style_id") or "kinetic_yellow_pop")
@@ -130,20 +131,28 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     research_category = str(cfg.get("research_category") or "").strip()
     char_guidance = str(cfg.get("character_guidance") or "").strip() or resolve_character_anchor_prompt(character_preset)
 
-    generated = generate_real_video_script(
-        topic=topic,
+    plan_id = f"story-{uuid.uuid4().hex[:8]}"
+    blueprint = prepare_production_blueprint(
+        project_id=plan_id,
+        prompt=topic,
         aspect_ratio=aspect_ratio,
         style_id=template_id,
         language=lang_choice,
-        duration_sec=dur_sec,
-        tone="engaging",
-        variation_seed=prior_count,
+        duration_sec=float(dur_sec),
+        quality="high" if str(cfg.get("video_format")) == "16:9" else "standard",
+        voice_id=voice_id,
+        caption_style_id=caption_style_id,
+        video_model=video_model,
+        character_preset=character_preset,
         character_guidance=char_guidance,
+        negative_prompt=negative_prompt,
+        animation_mode=animation_mode,
+        variation_seed=prior_count,
+        interactive_chat=False,
     )
 
-    raw_scenes = generated.get("scenes") or []
+    raw_scenes = blueprint.get("scenes") or []
     cameras = analyze_camera_direction({"aspect_preference": aspect_ratio})
-    plan_id = f"story-{uuid.uuid4().hex[:8]}"
 
     scenes: List[StoryScene] = []
     cursor = 0.0
@@ -162,7 +171,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
             d_val = float(m_d.group(0)) if m_d else 6.0
         seg_dur = round(max(3.0, d_val), 2)
         cam_spec = cameras[idx % len(cameras)] if cameras else None
-        cam_move = cam_spec.movement if cam_spec else "dolly_in"
+        cam_move = (sc.get("camera", {}) or {}).get("movement") if isinstance(sc.get("camera"), dict) else (cam_spec.movement if cam_spec else "dolly_in")
         zoom = "ken_burns" if cam_move in ("orbit", "parallax") else ("punch_out" if cam_move == "pull_back" else "punch_in")
         sfx = str(sc.get("sfx_cue") or "whoosh")
         scenes.append(
@@ -177,8 +186,8 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
                 sfx_cue=sfx,
                 sfx_volume=0.55 if sfx == "cinematic_hit" else 0.4,
                 zoom_mode=zoom,
-                camera=cam_spec.model_dump() if cam_spec else {"movement": cam_move, "easing": "ease_in_out"},
-                delivery={"emotion": "curious" if idx == 0 else "conversational", "pace": "brisk", "energy": "high"},
+                camera=sc.get("camera") if isinstance(sc.get("camera"), dict) else (cam_spec.model_dump() if cam_spec else {"movement": cam_move, "easing": "ease_in_out"}),
+                delivery=sc.get("delivery") if isinstance(sc.get("delivery"), dict) else {"emotion": "curious" if idx == 0 else "conversational", "pace": "brisk", "energy": "high"},
             )
         )
         cursor += seg_dur
@@ -194,7 +203,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
                 scene_index=len(scenes) + 1,
                 start_sec=round(cursor, 2),
                 duration_sec=5.0,
-                purpose="escalation",
+                purpose="payoff",
                 narration=base.narration,
                 visual_direction=base.visual_direction,
                 caption_text=base.caption_text,
@@ -205,15 +214,16 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     plan = StoryPlanSchema(
         opportunity_id=opportunity["id"],
         niche_name=niche,
-        topic=topic,
+        topic=str(blueprint.get("topic") or topic),
         format_type=template_id,
-        winning_hook=str(generated.get("hook") or best_hook["text"]),
+        winning_hook=str(blueprint.get("winning_hook") or best_hook["text"]),
         hook_score=best_hook["score"],
         total_duration_sec=round(cursor, 2),
         scenes=scenes,
     )
 
     payload = {
+        **blueprint,
         "id": plan_id,
         "visual_style": template_id,
         "format_type": template_id,
@@ -229,11 +239,11 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         "character_preset": character_preset,
         "negative_prompt": negative_prompt,
         "research_category": research_category,
-        "character_profile": generated.get("character_profile", ""),
-        "environment_context": generated.get("environment_context", ""),
-        "generation_backend": generated.get("generation_backend", "live_research_synthesis"),
-        "research_sources": generated.get("research_sources", []),
         **plan.model_dump(),
+        "scenes": [
+            {**(blueprint["scenes"][i] if i < len(blueprint.get("scenes", [])) else {}), **scenes[i].model_dump()}
+            for i in range(len(scenes))
+        ],
     }
     with store._conn() as conn:
         conn.execute(

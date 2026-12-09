@@ -76,6 +76,7 @@ export interface ChatMessageItem {
 
 export interface StorySceneItem {
   scene_index: number;
+  scene_id?: string;
   start_sec: number;
   duration_sec: number;
   purpose: string;
@@ -84,7 +85,21 @@ export interface StorySceneItem {
   caption_text?: string;
   animation?: string;
   sfx_cue?: string;
-  camera?: { movement?: string; shot?: string };
+  keyframe_url?: string;
+  visibility_state?: string;
+  camera?: { movement?: string; shot?: string; shot_type?: string; lens_look?: string };
+  model_routing?: {
+    selected_provider?: string;
+    selected_model?: string;
+    reason?: string;
+    expected_cost_usd?: number;
+  };
+}
+
+export interface AudienceScoreAxis {
+  score: number;
+  confidence: number;
+  evidence: string;
 }
 
 export interface StoryPlanPreview {
@@ -98,6 +113,22 @@ export interface StoryPlanPreview {
   character_profile?: string;
   environment_context?: string;
   generation_backend?: string;
+  production_mode?: string;
+  story_truth?: {
+    concept_key?: string;
+    definition?: string;
+    hypothetical_rules?: string[];
+  };
+  character_reference_urls?: Record<string, string>;
+  audience_analysis?: {
+    platform_profile?: string;
+    production_quality_score?: AudienceScoreAxis;
+    story_coherence_score?: AudienceScoreAxis;
+    hook_strength_score?: AudienceScoreAxis;
+    predicted_performance_score?: AudienceScoreAxis;
+    calibration_note?: string;
+  };
+  agent_events?: Array<{ agent: string; state: string; summary: string }>;
   winning_hook: string;
   total_duration_sec: number;
   scenes: StorySceneItem[];

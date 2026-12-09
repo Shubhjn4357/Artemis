@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, PlugZap, RotateCcw, WifiOff } from "lucide-react";
 import { InteractiveReply } from "@/components/studio/studio-surface";
 import { Button } from "@/components/ui/button";
@@ -14,27 +14,75 @@ import {
   validateBackendUrl,
 } from "@/lib/backend-url-client";
 
+function emitBackendChanged(url: string | null) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("artemis:backend-changed", { detail: { url } }));
+  }
+}
+
 export function BackendConnectionSettings() {
   const [url, setUrl] = useState<string>(DEFAULT_BACKEND_URL);
   const [connectionState, setConnectionState] = useState<{
-    type: "idle" | "connected" | "error";
+    type: "idle" | "checking" | "connected" | "error";
     message?: string;
   }>({ type: "idle" });
 
-  useEffect(() => {
-    const local = getClientBackendUrl();
-    if (local) {
-      setUrl(local);
+  const probeUrl = useCallback(async (candidateUrl: string) => {
+    const check = validateBackendUrl(candidateUrl);
+    if (!check.valid) {
+      setConnectionState({ type: "error", message: check.error });
+      return;
     }
-    fetch("/api/settings/backend-url")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.url && !local) {
-          setUrl(data.url);
-        }
-      })
-      .catch(() => {});
+    if (check.url !== candidateUrl) setUrl(check.url);
+    setConnectionState({ type: "checking", message: "Checking..." });
+    try {
+      const res = await fetch("/api/settings/backend-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "test", url: check.url }),
+        signal: AbortSignal.timeout(13_000),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.reachable) {
+        const version = data.health?.version ? `v${data.health.version}` : "online";
+        const ms = typeof data.latencyMs === "number" ? ` · ${data.latencyMs}ms` : "";
+        setConnectionState({ type: "connected", message: `Connected (${version}${ms})` });
+      } else {
+        setConnectionState({ type: "error", message: String(data.error || `HTTP ${res.status}`) });
+      }
+    } catch (err) {
+      setConnectionState({
+        type: "error",
+        message: err instanceof Error ? err.message : "Backend unreachable",
+      });
+    }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const local = getClientBackendUrl();
+    const timer = setTimeout(() => {
+      if (!active) return;
+      if (local) {
+        setUrl(local);
+      }
+      fetch("/api/settings/backend-url", { signal: AbortSignal.timeout(5000) })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active) return;
+          const target = local || data?.url || DEFAULT_BACKEND_URL;
+          setUrl(target);
+          void probeUrl(target);
+        })
+        .catch(() => {
+          if (active && local) void probeUrl(local);
+        });
+    }, 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [probeUrl]);
 
   const testAction = useAsyncAction(
     async ({ setProgress }) => {
@@ -43,26 +91,31 @@ export function BackendConnectionSettings() {
         setConnectionState({ type: "error", message: check.error });
         throw new Error(check.error);
       }
+      if (check.url !== url) setUrl(check.url);
       setProgress(45);
       const res = await fetch("/api/settings/backend-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "test", url: check.url }),
+        signal: AbortSignal.timeout(13_000),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setProgress(90);
       if (res.ok && data.reachable) {
         const version = data.health?.version ? ` (v${data.health.version})` : "";
-        setConnectionState({ type: "connected", message: `Connected${version}` });
-        return `Backend reachable${version}`;
+        const ms = typeof data.latencyMs === "number" ? ` · ${data.latencyMs}ms` : "";
+        setConnectionState({ type: "connected", message: `Connected${version}${ms}` });
+        return check.normalizedFromHf
+          ? `Converted Space link to ${check.url} and connected${version}`
+          : `Backend reachable${version}${ms}`;
       }
-      const msg = data.error || "Backend unreachable";
+      const msg = String(data.error || "Backend unreachable");
       setConnectionState({ type: "error", message: msg });
       throw new Error(msg);
     },
     {
       successMessage: (msg) => msg,
-      autoClearMs: 4500,
+      autoClearMs: 5000,
     },
   );
 
@@ -78,26 +131,33 @@ export function BackendConnectionSettings() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: check.url }),
+        signal: AbortSignal.timeout(8000),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Failed to save Backend URL");
+        throw new Error(String(data.error || "Failed to save Backend URL"));
       }
       setProgress(95);
       setClientBackendUrl(check.url);
       setUrl(check.url);
+      emitBackendChanged(check.url);
+      void probeUrl(check.url);
     },
-    { successMessage: "Backend URL saved.", autoClearMs: 4000 },
+    { successMessage: "Backend URL saved & active across studio.", autoClearMs: 4000 },
   );
 
   const resetAction = useAsyncAction(
     async ({ setProgress }) => {
       setProgress(50);
-      const res = await fetch("/api/settings/backend-url", { method: "DELETE" });
+      const res = await fetch("/api/settings/backend-url", {
+        method: "DELETE",
+        signal: AbortSignal.timeout(6000),
+      });
       if (!res.ok) throw new Error("Failed to reset Backend URL");
       setClientBackendUrl(null);
       setUrl(DEFAULT_BACKEND_URL);
-      setConnectionState({ type: "idle" });
+      emitBackendChanged(DEFAULT_BACKEND_URL);
+      void probeUrl(DEFAULT_BACKEND_URL);
     },
     {
       successMessage: `Reset to local backend (${DEFAULT_BACKEND_URL}).`,
@@ -117,17 +177,23 @@ export function BackendConnectionSettings() {
     <div className="space-y-4 pt-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          Paste the Cloudflare Quick Tunnel URL (e.g.{" "}
+          Enter your Hugging Face Space direct URL (
           <code className="rounded bg-background/70 px-1 py-0.5 text-[11px]">
-            https://xxxx.trycloudflare.com
+            https://user-space.hf.space
           </code>
-          ) or use{" "}
+          ), Cloudflare Tunnel, or{" "}
           <code className="rounded bg-background/70 px-1 py-0.5 text-[11px]">
             http://127.0.0.1:8000
-          </code>{" "}
-          for local-only mode.
+          </code>
+          .
         </p>
 
+        {connectionState.type === "checking" && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" />
+            {connectionState.message || "Checking..."}
+          </span>
+        )}
         {connectionState.type === "connected" && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-500">
             <Check className="size-3.5" />
@@ -147,9 +213,9 @@ export function BackendConnectionSettings() {
         progress={activeProgress}
         loadingLabel={
           testAction.running
-            ? "Testing backend connection..."
+            ? "Testing backend connection (up to 12s)..."
             : resetAction.running
-              ? "Resetting to local backend..."
+              ? "Resetting to default backend..."
               : "Saving backend URL..."
         }
         reply={activeReply}
@@ -170,7 +236,7 @@ export function BackendConnectionSettings() {
             type="url"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://your-tunnel.trycloudflare.com"
+            placeholder="https://your-user-space.hf.space"
             className="h-9 flex-1 border-0 bg-background/70 font-mono text-xs sm:text-sm"
           />
           <div className="flex flex-wrap items-center gap-2">

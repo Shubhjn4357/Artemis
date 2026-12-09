@@ -333,3 +333,118 @@ async def export_director_project(project_id: str):
                 manifest_path=str(manifest_path),
             )
     raise HTTPException(status_code=404, detail="Director project not found")
+
+
+# --- Multi-Agent Director v2: Model Capabilities, Per-Shot Routing, Bibles & Analytics Learning ---
+
+
+@director_router.get("/capabilities")
+@director_router.get("/models")
+async def get_director_capabilities():
+    """Returns truthful model capabilities across Seedance 2.5, MiniMax H3, Kling 4.0, Wan 2.2, LTX, and Animator."""
+    from src.video_engine.model_router import get_full_capability_matrix
+    from src.video_engine.wan_adapter import audit_wan_capabilities
+
+    return api_success(models=get_full_capability_matrix(), wan_host_audit=audit_wan_capabilities())
+
+
+class RouteShotPreviewRequest(BaseModel):
+    shot_id: str = "scene_01"
+    shot_type: str = "medium"
+    story_purpose: str = "discovery"
+    preferred_model: str = "auto"
+    duration_sec: float = 5.0
+    visual_direction: str = ""
+    max_budget_usd: float = 5.0
+
+
+@director_router.post("/route-shot")
+async def preview_shot_routing(req: RouteShotPreviewRequest):
+    """Dry-runs per-shot intelligent model routing and cost estimation."""
+    from src.video_engine.model_router import route_shot_provider
+    from src.video_engine.schemas import ShotAnimationSpec, ShotCameraSpec, ShotCharacterSpec, ShotContinuitySpec, ShotEnvironmentSpec, StructuredShotPlan
+
+    shot = StructuredShotPlan(
+        scene_id=req.shot_id,
+        scene_index=1,
+        story_purpose=req.story_purpose,
+        narration="Routing evaluation sample",
+        duration_target=req.duration_sec,
+        character=ShotCharacterSpec(action=req.visual_direction or "protagonist demonstrates premise clearly"),
+        environment=ShotEnvironmentSpec(),
+        camera=ShotCameraSpec(shot_type=req.shot_type),  # type: ignore[arg-type]
+        animation=ShotAnimationSpec(primary_action=req.visual_direction or "protagonist action"),
+        continuity=ShotContinuitySpec(),
+        visual_direction=req.visual_direction,
+    )
+    decision = route_shot_provider(shot, preferred_model=req.preferred_model, max_budget_remaining_usd=req.max_budget_usd)
+    return api_success(decision=decision.model_dump())
+
+
+@director_router.get("/projects/{project_id}/bible")
+async def get_director_project_bible(project_id: str):
+    """Returns the persistent Director runs, locked shots, and real agent activity log for a studio project."""
+    from src.video_engine.director_state import get_director_state_store
+
+    ds = get_director_state_store()
+    return api_success(
+        project_id=project_id,
+        shots=ds.get_project_shots(project_id),
+        agent_events=ds.list_agent_events(project_id),
+    )
+
+
+class ShotLockRequest(BaseModel):
+    locked: bool = True
+
+
+@director_router.post("/projects/{project_id}/shots/{scene_id}/lock")
+async def toggle_director_shot_lock(project_id: str, scene_id: str, req: ShotLockRequest):
+    """Locks or unlocks a shot so partial revisions preserve approved scenes."""
+    from src.video_engine.director_state import get_director_state_store
+
+    ok = get_director_state_store().set_shot_lock(project_id, scene_id, req.locked)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Shot record not found")
+    return api_success(project_id=project_id, scene_id=scene_id, locked=req.locked)
+
+
+class AnalyticsOutcomeInput(BaseModel):
+    project_id: str
+    platform: str = "youtube"
+    niche: str = "explainer"
+    topic: str = "story"
+    duration_sec: float = 35.0
+    hook_type: str = "curiosity"
+    visual_style: str = "realistic_3d_animation"
+    impressions: int = 0
+    views: int = 0
+    avg_watch_sec: float = 0.0
+    completion_rate: float = 0.0
+    likes: int = 0
+    shares: int = 0
+    saves: int = 0
+    comments: int = 0
+    predicted_score: float = 0.0
+
+
+@director_router.post("/analytics")
+async def record_director_analytics(req: AnalyticsOutcomeInput):
+    """Records real observed social publishing metrics to calibrate future predictions."""
+    from src.video_engine.director_state import get_director_state_store
+
+    saved = get_director_state_store().record_outcome(req.model_dump())
+    return api_success(outcome=saved)
+
+
+@director_router.get("/analytics")
+async def get_director_analytics(platform: str = "youtube"):
+    """Returns empirical outcome-calibrated style/duration recommendations."""
+    from src.video_engine.audience_analyst import get_learning_recommendations
+    from src.video_engine.director_state import get_director_state_store
+
+    ds = get_director_state_store()
+    return api_success(
+        recommendations=get_learning_recommendations(platform=platform),
+        outcomes=ds.list_outcomes(platform=platform, limit=25),
+    )

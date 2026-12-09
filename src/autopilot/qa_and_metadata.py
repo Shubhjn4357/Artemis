@@ -65,6 +65,9 @@ def run_automated_qa(
             v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
             a_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
             dur = float(info.get("format", {}).get("duration", 0) or 0)
+            v_dur = float(v_stream.get("duration") or dur) if v_stream else 0.0
+            a_dur = float(a_stream.get("duration") or dur) if a_stream else 0.0
+            av_delta = abs(v_dur - a_dur)
             vw = int(v_stream.get("width", 0)) if v_stream else 0
             vh = int(v_stream.get("height", 0)) if v_stream else 0
 
@@ -72,12 +75,23 @@ def run_automated_qa(
             checks["audio_stream_ok"] = a_stream is not None
             checks["dimensions_ok"] = vw == expected_width and vh == expected_height
             checks["duration_ok"] = 4.0 <= dur <= 7200.0
-            probe_meta = {"width": vw, "height": vh, "duration": round(dur, 2), "has_audio": a_stream is not None}
+            checks["av_sync_ok"] = av_delta <= 0.45
+            probe_meta = {
+                "width": vw,
+                "height": vh,
+                "duration": round(dur, 2),
+                "video_duration": round(v_dur, 2),
+                "audio_duration": round(a_dur, 2),
+                "av_delta": round(av_delta, 3),
+                "has_audio": a_stream is not None,
+            }
 
             if not checks["video_stream_ok"]:
                 failures.append("Missing video stream.")
             if not checks["audio_stream_ok"]:
                 failures.append("Missing audio stream.")
+            if not checks["av_sync_ok"]:
+                failures.append(f"Audio/Video duration mismatch: video={v_dur:.2f}s vs audio={a_dur:.2f}s (delta={av_delta:.2f}s).")
             if not checks["dimensions_ok"]:
                 failures.append(f"Invalid dimensions {vw}x{vh}, expected {expected_width}x{expected_height}.")
             if not checks["duration_ok"]:

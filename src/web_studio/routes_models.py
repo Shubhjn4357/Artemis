@@ -68,10 +68,14 @@ def _has_module(name: str) -> bool:
 @models_router.get("/status")
 async def get_local_models_status() -> Dict[str, Any]:
     """Return real availability of local AI models and media engines."""
+    import asyncio
+    from src.config import get_ffmpeg_paths
+
     cfg = _load_config()
-    ollama = _probe_ollama(cfg.get("ollama_url", "http://localhost:11434"))
-    ffmpeg_path = shutil.which("ffmpeg")
-    ffprobe_path = shutil.which("ffprobe")
+    ollama = await asyncio.to_thread(_probe_ollama, cfg.get("ollama_url", "http://localhost:11434"))
+    ffmpeg_cmd, ffprobe_cmd = get_ffmpeg_paths()
+    ffmpeg_ok = bool(ffmpeg_cmd and (shutil.which(ffmpeg_cmd) or Path(ffmpeg_cmd).exists()))
+    ffprobe_ok = bool(ffprobe_cmd and (shutil.which(ffprobe_cmd) or Path(ffprobe_cmd).exists()))
 
     has_faster_whisper = _has_module("faster_whisper")
     has_whisper = _has_module("whisper")
@@ -99,9 +103,9 @@ async def get_local_models_status() -> Dict[str, Any]:
             "opencv": _has_module("cv2"),
         },
         "media_engine": {
-            "ffmpeg": bool(ffmpeg_path),
-            "ffmpeg_path": ffmpeg_path,
-            "ffprobe": bool(ffprobe_path),
+            "ffmpeg": ffmpeg_ok,
+            "ffmpeg_path": ffmpeg_cmd,
+            "ffprobe": ffprobe_ok,
         },
     }
 

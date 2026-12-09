@@ -409,7 +409,29 @@ def produce_vertical_reel(
     story_plan: Dict[str, Any],
     job_id: str,
 ) -> Dict[str, Any]:
-    """Produces a template-styled 30fps H.264/AAC MP4 video for a validated StoryPlan."""
+    """Produces a template-styled 30fps H.264/AAC MP4 video locked to MasterTimeline & Character Bible."""
+    # Route character-driven stories & Director blueprints through unified timeline orchestrator (no abstract stock fallback)
+    if (
+        story_plan.get("production_mode") == "character_driven_story"
+        or story_plan.get("character_bible")
+        or any(isinstance(s.get("character"), dict) for s in (story_plan.get("scenes") or []) if isinstance(s, dict))
+    ):
+        from src.video_engine.orchestrator import execute_production_timeline
+
+        res = execute_production_timeline(
+            project_id=str(story_plan.get("opportunity_id") or story_plan.get("id") or job_id),
+            plan=story_plan,
+            job_id=job_id,
+        )
+        return {
+            "artifact_id": f"art-{uuid.uuid4().hex[:8]}",
+            "file_path": res["file_path"],
+            "width": res["width"],
+            "height": res["height"],
+            "duration_seconds": res["duration_seconds"],
+            "asset_ids": res["asset_ids"],
+        }
+
     assets = prepare_story_assets(store, story_plan)
     asset_ids = [a["asset_id"] for a in assets["sfx"].values()] + [b["asset_id"] for b in assets["broll"]]
     if not validate_assets_licensed(store, asset_ids):

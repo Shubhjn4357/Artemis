@@ -208,8 +208,9 @@ def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
         raise RuntimeError("CUDA GPU is required for Wan2.1 video generation (available on Hugging Face ZeroGPU).")
 
     model_id = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
+    cache_dir = os.getenv("HF_HOME", "/data/hf_cache")
     local_only = not Path("/data").exists()
-    pipe = WanPipeline.from_pretrained(model_id, torch_dtype=dtype if "dtype" in locals() else torch.bfloat16, local_files_only=local_only)
+    pipe = WanPipeline.from_pretrained(model_id, cache_dir=cache_dir, torch_dtype=torch.bfloat16, local_files_only=local_only)
     pipe.to("cuda")
 
     frames = pipe(

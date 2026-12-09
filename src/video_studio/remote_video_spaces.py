@@ -19,12 +19,21 @@ logger = logging.getLogger("artemis.remote_video")
 VIDEO_MODEL_OPTIONS: List[Dict[str, Any]] = [
     {
         "id": "auto",
-        "name": "Auto Smart Router",
-        "space": "local / ZeroGPU",
+        "name": "Auto Per-Shot Smart Router",
+        "space": "model_router / I2V",
         "badge": "Recommended",
         "speed": "Adaptive",
         "has_audio": True,
-        "description": "Uses cached Wan 2.2/ComfyUI first, then Character 2D Canvas or fast ZeroGPU fallback.",
+        "description": "Selects optimal provider per shot (Seedance 2.5 -> Wan 2.2 / MiniMax H3 -> Character Animator).",
+    },
+    {
+        "id": "seedance_2_5",
+        "name": "Seedance 2.5 (BytePlus Draft + 30s)",
+        "space": "ark/seedance-2.5",
+        "badge": "Director Primary (API Key)",
+        "speed": "Draft 480p + 1080p/4K",
+        "has_audio": True,
+        "description": "BytePlus Seedance 2.5 multi-shot I2V & draft mode (requires ARK_API_KEY / SEEDANCE_API_KEY).",
     },
     {
         "id": "minimax_h3",
@@ -72,6 +81,15 @@ VIDEO_MODEL_OPTIONS: List[Dict[str, Any]] = [
         "description": "ComfyUI GGUF Q4_K_M / local HF Wan 2.2 & 2.1 character-anchored diffusion.",
     },
     {
+        "id": "kling_4_0",
+        "name": "Kling 4.0 / Omni (Optional)",
+        "space": "kling-v4-omni",
+        "badge": "Omni API Key",
+        "speed": "Up to 30s / Keyframe",
+        "has_audio": True,
+        "description": "Optional Kling Omni keyframe & audio-referenced video generator (requires KLING keys).",
+    },
+    {
         "id": "canvas_2d",
         "name": "Audio-Synced 2D Character Canvas",
         "space": "deterministic_engine",
@@ -98,6 +116,29 @@ def _hf_headers() -> Dict[str, str]:
     return hdr
 
 
+def _upload_gradio_image(base_host: str, image_path: Optional[Path]) -> Optional[Dict[str, Any]]:
+    """Uploads a canonical keyframe PNG to Gradio `/gradio_api/upload` for true Image-to-Video conditioning."""
+    if not image_path or not image_path.exists():
+        return None
+    try:
+        hdrs = _hf_headers()
+        hdrs.pop("Content-Type", None)
+        with open(image_path, "rb") as f:
+            resp = requests.post(
+                f"{base_host.rstrip('/')}/gradio_api/upload",
+                headers=hdrs,
+                files={"files": (image_path.name, f, "image/png")},
+                timeout=20,
+            )
+        if resp.ok:
+            paths = resp.json()
+            if isinstance(paths, list) and paths:
+                return {"path": paths[0], "meta": {"_type": "gradio.FileData"}}
+    except Exception:
+        pass
+    return None
+
+
 def _build_gradio_payload(
     engine_id: str,
     prompt: str,
@@ -105,6 +146,7 @@ def _build_gradio_payload(
     duration_sec: float,
     negative_prompt: str,
     seed: int,
+    image_filedata: Optional[Dict[str, Any]] = None,
 ) -> tuple[str, List[Any]]:
     dur = max(2.0, min(5.0, float(duration_sec or 5.0)))
     is_portrait = aspect_ratio.strip() == "9:16"
@@ -112,7 +154,7 @@ def _build_gradio_payload(
 
     if engine_id == "minimax_h3":
         canvas = "544x960 · 9:16 fast" if is_portrait else ("544x544 · 1:1 fast" if is_square else "960x544 · 16:9 fast")
-        return "generate", [prompt, None, None, canvas, int(round(dur)), 28, int(seed), False]
+        return "generate", [prompt, image_filedata, None, canvas, int(round(dur)), 28, int(seed), False]
 
     if engine_id == "pi_h3":
         ratio = "9:16" if is_portrait else ("1:1" if is_square else "16:9")
@@ -120,12 +162,12 @@ def _build_gradio_payload(
 
     if engine_id == "ltx_25":
         w, h = (768, 1344) if is_portrait else ((1024, 1024) if is_square else (1280, 720))
-        return "run", [prompt, None, h, w, float(round(dur, 1)), int(seed), "conv", False, True, True]
+        return "run", [prompt, image_filedata, h, w, float(round(dur, 1)), int(seed), "conv", False, True, True]
 
     # ltx_distilled
     h, w = (704, 512) if is_portrait else ((512, 512) if is_square else (512, 704))
     neg = negative_prompt or "worst quality, inconsistent motion, blurry, jittery, distorted"
-    return "text_to_video", [prompt, neg, None, None, h, w, "text-to-video", int(round(dur)), 9, int(seed), True, 1, True]
+    return "text_to_video", [prompt, neg, image_filedata, None, h, w, "text-to-video", int(round(dur)), 9, int(seed), True, 1, True]
 
 
 def _extract_video_url(data_obj: Any, base_host: str) -> Optional[str]:
@@ -211,6 +253,7 @@ def call_hf_video_space(
     seed: int = 42,
     out_path: Path,
     timeout_sec: int = 110,
+    image_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Invokes a remote Hugging Face ZeroGPU video Space cleanly with automatic fallback chain."""
     chain = [engine_id]
@@ -224,12 +267,16 @@ def call_hf_video_space(
     errors: List[str] = []
     for candidate_id in chain:
         hosts = _SPACE_HOSTS.get(candidate_id, [])
-        api_name, payload = _build_gradio_payload(candidate_id, prompt, aspect_ratio, duration_sec, negative_prompt, seed)
         for host in hosts:
             try:
+                ref_filedata = _upload_gradio_image(host, image_path) if image_path else None
+                api_name, payload = _build_gradio_payload(
+                    candidate_id, prompt, aspect_ratio, duration_sec, negative_prompt, seed, image_filedata=ref_filedata
+                )
                 res = _invoke_single_space(host, api_name, payload, out_path, timeout_sec=timeout_sec)
                 if res.get("ok"):
                     res["engine_id"] = candidate_id
+                    res["conditioned"] = bool(ref_filedata)
                     return res
                 errors.append(str(res.get("error", "unknown")))
             except Exception as exc:

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useAsyncAction } from "@/hooks/use-async-action";
 import { usePollingResource } from "@/hooks/use-polling-resource";
+import { getBackendRequestHeaders } from "@/lib/backend-url-client";
 import {
   validateStatusPayload,
   type AutomationEventItem,
@@ -38,34 +39,40 @@ export function AutopilotDashboard() {
   const [bundleOffline, setBundleOffline] = useState(false);
 
   const fetchAll = useCallback(async (): Promise<AutopilotBundle> => {
-    const [stRes, candRes, ideaRes, pubRes, evtRes] = await Promise.all([
-      fetch("/api/automation/status", { cache: "no-store" }),
-      fetch("/api/automation/research/candidates", { cache: "no-store" }),
-      fetch("/api/automation/ideas", { cache: "no-store" }),
-      fetch("/api/automation/publishing", { cache: "no-store" }),
-      fetch("/api/automation/events", { cache: "no-store" }),
-    ]);
+    const hdrs = getBackendRequestHeaders();
+    const opts = { headers: hdrs, cache: "no-store" as const, signal: AbortSignal.timeout(8000) };
+    try {
+      const stRes = await fetch("/api/automation/status", opts);
+      if (stRes.status === 503 || stRes.status === 504 || stRes.status === 502) {
+        setBundleOffline(true);
+        return { status: null, candidates: [], opportunities: [], publishing: [], events: [], offline: true };
+      }
+      const [candRes, ideaRes, pubRes, evtRes] = await Promise.all([
+        fetch("/api/automation/research/candidates", opts).catch(() => null),
+        fetch("/api/automation/ideas", opts).catch(() => null),
+        fetch("/api/automation/publishing", opts).catch(() => null),
+        fetch("/api/automation/events", opts).catch(() => null),
+      ]);
+      setBundleOffline(false);
 
-    if (stRes.status === 503) {
+      const stJson = stRes.ok ? validateStatusPayload(await stRes.json()) : null;
+      const candJson = candRes?.ok ? await candRes.json() : { candidates: [] };
+      const ideaJson = ideaRes?.ok ? await ideaRes.json() : { opportunities: [] };
+      const pubJson = pubRes?.ok ? await pubRes.json() : { publishing_jobs: [] };
+      const evtJson = evtRes?.ok ? await evtRes.json() : { events: [] };
+
+      return {
+        status: stJson,
+        candidates: Array.isArray(candJson.candidates) ? candJson.candidates : [],
+        opportunities: Array.isArray(ideaJson.opportunities) ? ideaJson.opportunities : [],
+        publishing: Array.isArray(pubJson.publishing_jobs) ? pubJson.publishing_jobs : [],
+        events: Array.isArray(evtJson.events) ? evtJson.events : [],
+        offline: false,
+      };
+    } catch {
       setBundleOffline(true);
       return { status: null, candidates: [], opportunities: [], publishing: [], events: [], offline: true };
     }
-    setBundleOffline(false);
-
-    const stJson = stRes.ok ? validateStatusPayload(await stRes.json()) : null;
-    const candJson = candRes.ok ? await candRes.json() : { candidates: [] };
-    const ideaJson = ideaRes.ok ? await ideaRes.json() : { opportunities: [] };
-    const pubJson = pubRes.ok ? await pubRes.json() : { publishing_jobs: [] };
-    const evtJson = evtRes.ok ? await evtRes.json() : { events: [] };
-
-    return {
-      status: stJson,
-      candidates: Array.isArray(candJson.candidates) ? candJson.candidates : [],
-      opportunities: Array.isArray(ideaJson.opportunities) ? ideaJson.opportunities : [],
-      publishing: Array.isArray(pubJson.publishing_jobs) ? pubJson.publishing_jobs : [],
-      events: Array.isArray(evtJson.events) ? evtJson.events : [],
-      offline: false,
-    };
   }, []);
 
   const { data, loading, refreshing, refresh } = usePollingResource(fetchAll, {

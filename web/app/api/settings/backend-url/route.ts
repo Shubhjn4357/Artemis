@@ -6,6 +6,7 @@ import {
   BACKEND_URL_COOKIE,
   BACKEND_URL_SETTING_KEY,
   DEFAULT_BACKEND_URL,
+  invalidateBackendUrlCache,
   resolveBackendUrl,
   validateBackendUrl,
 } from "@/lib/backend-url";
@@ -26,26 +27,47 @@ export async function POST(req: NextRequest) {
     }
 
     if (body?.action === "test") {
+      const t0 = Date.now();
       try {
         let res = await fetch(`${check.url}/api/status`, {
-          signal: AbortSignal.timeout(5000),
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(12_000),
           cache: "no-store",
         });
         if (res.status === 404) {
           res = await fetch(`${check.url}/api/health`, {
-            signal: AbortSignal.timeout(5000),
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(10_000),
             cache: "no-store",
           });
         }
+        const latencyMs = Date.now() - t0;
         if (!res.ok) {
+          const text = await res.text().catch(() => "");
           return NextResponse.json(
             {
               ok: false,
               reachable: false,
               url: check.url,
-              error: `Backend returned HTTP ${res.status}`,
+              normalizedFromHf: Boolean(check.normalizedFromHf),
+              latencyMs,
+              error: `Backend returned HTTP ${res.status}${text ? `: ${text.slice(0, 120)}` : ""}`,
             },
-            { status: 502 }
+            { status: 502 },
+          );
+        }
+        const contentType = res.headers.get("content-type") || "";
+        if (!contentType.includes("json")) {
+          return NextResponse.json(
+            {
+              ok: false,
+              reachable: false,
+              url: check.url,
+              normalizedFromHf: Boolean(check.normalizedFromHf),
+              latencyMs,
+              error: "Target returned HTML instead of FastAPI JSON. Use the direct https://<user>-<space>.hf.space URL.",
+            },
+            { status: 502 },
           );
         }
         const health = await res.json().catch(() => ({}));
@@ -53,18 +75,24 @@ export async function POST(req: NextRequest) {
           ok: true,
           reachable: true,
           url: check.url,
+          normalizedFromHf: Boolean(check.normalizedFromHf),
+          latencyMs,
           health,
         });
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
+        const isTimeout = msg.toLowerCase().includes("timeout") || msg.toLowerCase().includes("aborted");
         return NextResponse.json(
           {
             ok: false,
             reachable: false,
             url: check.url,
-            error: msg || "Connection failed",
+            normalizedFromHf: Boolean(check.normalizedFromHf),
+            error: isTimeout
+              ? `Connection to ${check.url} timed out (12s). If this is a Hugging Face Space, wait for it to finish waking up and retry.`
+              : msg || "Connection failed",
           },
-          { status: 502 }
+          { status: 502 },
         );
       }
     }
@@ -94,7 +122,13 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const res = NextResponse.json({ ok: true, url: check.url });
+    invalidateBackendUrlCache(check.url);
+
+    const res = NextResponse.json({
+      ok: true,
+      url: check.url,
+      normalizedFromHf: Boolean(check.normalizedFromHf),
+    });
     res.cookies.set(BACKEND_URL_COOKIE, check.url, {
       path: "/",
       maxAge: 60 * 60 * 24 * 365,
@@ -120,6 +154,7 @@ export async function DELETE() {
     // ignore DB errors on reset
   }
 
+  invalidateBackendUrlCache(null);
   const res = NextResponse.json({ ok: true, url: DEFAULT_BACKEND_URL });
   res.cookies.delete(BACKEND_URL_COOKIE);
   return res;

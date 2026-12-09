@@ -20,17 +20,28 @@ def write_longform_documentary_beats(
     hook_text: str,
     target_minutes: float = 14.0,
 ) -> List[Dict[str, Any]]:
-    """Generates a 10-20+ minute multi-chapter conversational documentary beat list (30+ scenes)."""
+    """Generates a multi-chapter conversational documentary beat list (30+ unique beats) without boilerplate repetition."""
+    from src.video_engine.concept_validator import parse_story_intent, sanitize_research_facts, validate_concept_truth
+    from src.video_engine.story_intelligence import generate_validated_story
+    from src.web_studio.llm_script_writer import gather_live_research
+
     clean_topic = topic.strip() or f"the evolution of {niche_name}"
+    research = gather_live_research(clean_topic)
+    intent = parse_story_intent(clean_topic, style_id=niche_name.lower().replace(" ", "_"), duration_sec=float(target_minutes * 60.0))
+    truth = validate_concept_truth(intent)
+    facts = sanitize_research_facts([str(f) for f in research.get("facts", [])], intent, truth)
+    core_story = generate_validated_story(intent, "documentary presenter", research)
+    base_scenes = core_story.get("scenes", [])
+
     chapters = [
-        ("Chapter 1: Opening Mystery", "curious", "brisk", "high"),
-        ("Chapter 2: Where It Started", "reflective", "moderate", "medium"),
-        ("Chapter 3: The Early Flaw", "analytical", "slow", "medium"),
-        ("Chapter 4: The Turning Point", "intrigued", "moderate", "high"),
-        ("Chapter 5: Inside The Mechanism", "focused", "slow", "medium"),
-        ("Chapter 6: Real-World Consequences", "conversational", "moderate", "medium"),
-        ("Chapter 7: Hidden Tradeoffs", "serious", "slow", "medium"),
-        ("Chapter 8: What Changes Next", "confident", "moderate", "high"),
+        ("Chapter 1: Opening Question", "curious", "brisk", "high"),
+        ("Chapter 2: Physical Baseline", "reflective", "moderate", "medium"),
+        ("Chapter 3: Hidden Mechanism", "analytical", "slow", "medium"),
+        ("Chapter 4: Turning Point", "intrigued", "moderate", "high"),
+        ("Chapter 5: Competing Forces", "focused", "slow", "medium"),
+        ("Chapter 6: Real-World Impact", "conversational", "moderate", "medium"),
+        ("Chapter 7: Unseen Tradeoffs", "serious", "slow", "medium"),
+        ("Chapter 8: Larger Picture", "confident", "moderate", "high"),
     ]
     beats: List[Dict[str, Any]] = [
         {
@@ -41,30 +52,26 @@ def write_longform_documentary_beats(
             "overlap_with_speech": True,
         }
     ]
-    # Target ~150 WPM -> ~2,100 words for 14 mins across ~32 rich spoken scenes
-    beats_per_chapter = max(4, int(round(target_minutes * 2.2 / len(chapters))))
+    beats_per_chapter = max(4, int(round(target_minutes * 3.4 / len(chapters))))
     for ch_idx, (ch_title, emo, pace, energy) in enumerate(chapters, start=1):
         for b_idx in range(beats_per_chapter):
-            if b_idx == 0:
-                text = (
-                    f"{ch_title}. When we trace {clean_topic[:55]}, the surface story hides what actually drove the shift inside {niche_name}. "
-                    f"Let's unpack the real constraints engineers and researchers hit at this stage and why ordinary intuition gets it backwards."
-                )
-            elif b_idx == 1:
-                text = (
-                    f"Think of it this way: every breakthrough looks sudden on a timeline, yet the groundwork took years of quiet failures. "
-                    f"Once the feedback loop crossed a critical threshold, small adjustments began multiplying across every layer of {niche_name}."
-                )
-            elif b_idx == 2:
-                text = (
-                    f"Look closely at the numbers and edge cases here. Most explanations gloss over timing, bottlenecks, and human incentives, "
-                    f"even though those invisible constraints quietly decide whether {clean_topic[:45]} scales in practice or collapses."
-                )
+            flat_idx = (ch_idx - 1) * beats_per_chapter + b_idx
+            fact_ref = facts[flat_idx % len(facts)] if facts else ""
+            if fact_ref and b_idx == 1:
+                text = f"{ch_title} highlights a grounded observation around {clean_topic[:45]}: {fact_ref}"
+            elif base_scenes and b_idx == 0:
+                sc_narr = str(base_scenes[flat_idx % len(base_scenes)].get("narration") or "").strip()
+                text = f"{ch_title}. {sc_narr}"
             else:
-                text = (
-                    f"And notice what happens when you compare the before-and-after picture step by step. "
-                    f"Everything clicks together once you follow the causal chain through {ch_title.lower()}, setting up the next turning point."
-                )
+                focus_lenses = [
+                    f"Tracing {ch_title.lower()} shows how small causal steps shape {clean_topic[:45]} inside {niche_name}.",
+                    f"From a practical engineering standpoint, timing and scale decide how {clean_topic[:45]} behaves in {niche_name}.",
+                    f"Observing each constraint interact across {ch_title.lower()} clarifies why later outcomes diverge sharply.",
+                    f"Measuring real-world constraints keeps {clean_topic[:45]} grounded in physical reality rather than guesswork.",
+                    f"Inside {ch_title.lower()}, secondary effects compound until the central tradeoff becomes impossible to ignore.",
+                    f"Step back briefly to compare the early baseline of {clean_topic[:45]} against this stage of development.",
+                ]
+                text = focus_lenses[flat_idx % len(focus_lenses)]
             beats.append({
                 "purpose": f"ch{ch_idx:02d}_beat_{b_idx+1:02d}",
                 "line": text,
@@ -72,17 +79,17 @@ def write_longform_documentary_beats(
                     emotion=emo,
                     pace=pace,  # type: ignore[arg-type]
                     energy=energy,  # type: ignore[arg-type]
-                    emphasis=[niche_name.split()[0], "timeline"],
-                    pause_before_ms=240,
-                    pause_after_ms=480,
+                    emphasis=[niche_name.split()[0], "causal"],
+                    pause_before_ms=220,
+                    pause_after_ms=440,
                 ),
                 "visual_action_sec": 4.0,
                 "overlap_with_speech": False,
             })
     beats.append({
         "purpose": "loop_closing_synthesis",
-        "line": f"So next time you hear about {clean_topic[:50]}, you'll know the full story underneath the headline—and why this cycle is only getting started.",
-        "delivery": DeliveryDirection(emotion="confident", pace="moderate", energy="medium", emphasis=["full story"], pause_before_ms=300, pause_after_ms=450),
+        "line": f"Looking back across every stage of {clean_topic[:50]}, the real lesson sits in how the underlying rules connect.",
+        "delivery": DeliveryDirection(emotion="confident", pace="moderate", energy="medium", emphasis=["rules"], pause_before_ms=260, pause_after_ms=400),
         "visual_action_sec": 3.0,
         "overlap_with_speech": True,
     })

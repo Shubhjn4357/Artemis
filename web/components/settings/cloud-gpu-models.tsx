@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Cpu, Download, HardDrive, Loader2, RefreshCw, Sparkles, Video } from "lucide-react";
+import { AlertCircle, CheckCircle2, Cpu, Download, Film, HardDrive, Loader2, RefreshCw, Sparkles, Video } from "lucide-react";
 import { InteractiveReply } from "@/components/studio/studio-surface";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAsyncAction } from "@/hooks/use-async-action";
+import { getBackendRequestHeaders } from "@/lib/backend-url-client";
 
 interface GpuModelInfo {
   id: string;
@@ -14,6 +15,16 @@ interface GpuModelInfo {
   role: string;
   size_gb: number;
   description: string;
+}
+
+interface VideoModelPipelineItem {
+  id: string;
+  name: string;
+  space?: string;
+  badge?: string;
+  speed?: string;
+  has_audio?: boolean;
+  description?: string;
 }
 
 interface StorageBucketInfo {
@@ -24,13 +35,18 @@ interface StorageBucketInfo {
   total_gb: number;
   cached_models: string[];
   zerogpu_available: boolean;
+  error?: string;
 }
 
 export function CloudGpuModelsSettings() {
   const [storage, setStorage] = useState<StorageBucketInfo | null>(null);
   const [models, setModels] = useState<GpuModelInfo[]>([]);
+  const [videoModels, setVideoModels] = useState<VideoModelPipelineItem[]>([]);
+  const [localRuntime, setLocalRuntime] = useState<{ ffmpeg?: boolean; whisper?: boolean; ollama_available?: boolean } | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [loadingInitial, setLoadingInitial] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [prompt, setPrompt] = useState("Fast-paced tech reel about AI coding with neon kinetic captions");
+  const [prompt, setPrompt] = useState("A person suddenly becomes invisible and tests reflections in an apartment");
   const [planOutput, setPlanOutput] = useState<string>("");
   const [videoUrl, setVideoUrl] = useState<string>("");
   const [retention, setRetention] = useState<{
@@ -51,27 +67,63 @@ export function CloudGpuModelsSettings() {
   };
 
   const fetchGpuStatus = useCallback(async () => {
-    const [res, retRes] = await Promise.all([
-      fetch("/api/gpu/status", { cache: "no-store" }),
-      fetch("/api/system/retention", { cache: "no-store" }),
-    ]);
-    if (!res.ok) throw new Error("Could not reach GPU status endpoint.");
-    const d = await safeJson(res);
-    setStorage((d.storage as StorageBucketInfo) || null);
-    setModels(Array.isArray(d.models) ? (d.models as GpuModelInfo[]) : []);
-    if (retRes.ok) {
-      const r = await safeJson(retRes);
-      if (typeof r.retention_hours === "number") {
-        setRetention(r as unknown as typeof retention);
+    setFetchError(null);
+    const hdrs = getBackendRequestHeaders();
+    try {
+      const [gpuRes, vmRes, retRes, localRes] = await Promise.all([
+        fetch("/api/gpu/status", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(10_000) }),
+        fetch("/api/video-models", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(8_000) }).catch(() => null),
+        fetch("/api/system/retention", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(8_000) }).catch(() => null),
+        fetch("/api/models/local/status", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(8_000) }).catch(() => null),
+      ]);
+      const d = await safeJson(gpuRes);
+      if (!gpuRes.ok) {
+        const msg = String(d.error || d.detail || `GPU status failed (HTTP ${gpuRes.status})`);
+        setFetchError(msg);
+        throw new Error(msg);
       }
+      setStorage((d.storage as StorageBucketInfo) || null);
+      setModels(Array.isArray(d.models) ? (d.models as GpuModelInfo[]) : []);
+
+      if (vmRes?.ok) {
+        const vm = await safeJson(vmRes);
+        if (Array.isArray(vm.models)) setVideoModels(vm.models as VideoModelPipelineItem[]);
+      }
+      if (retRes?.ok) {
+        const r = await safeJson(retRes);
+        if (typeof r.retention_hours === "number") {
+          setRetention(r as unknown as typeof retention);
+        }
+      }
+      if (localRes?.ok) {
+        const lr = await safeJson(localRes);
+        const media = (lr.media_engine as Record<string, unknown>) || {};
+        const whisper = (lr.whisper as Record<string, unknown>) || {};
+        const ollama = (lr.ollama as Record<string, unknown>) || {};
+        setLocalRuntime({
+          ffmpeg: Boolean(media.ffmpeg),
+          whisper: Boolean(whisper.available),
+          ollama_available: Boolean(ollama.available),
+        });
+      }
+      return d;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not connect to GPU & Model server";
+      setFetchError(msg);
+      throw err;
+    } finally {
+      setLoadingInitial(false);
     }
-    return d;
   }, []);
 
   const runRetentionCleanup = async () => {
     setCleaning(true);
     try {
-      const res = await fetch("/api/system/retention/cleanup", { method: "POST" });
+      const res = await fetch("/api/system/retention/cleanup", {
+        method: "POST",
+        headers: getBackendRequestHeaders(),
+        signal: AbortSignal.timeout(25_000),
+      });
       if (res.ok) await fetchGpuStatus();
     } finally {
       setCleaning(false);
@@ -80,15 +132,22 @@ export function CloudGpuModelsSettings() {
 
   useEffect(() => {
     let active = true;
-    (async () => {
+    const load = async () => {
+      if (!active) return;
       try {
-        if (active) await fetchGpuStatus();
+        await fetchGpuStatus();
       } catch {
-        // ignore initial offline probe
+        // Error captured in fetchError state so user sees exact failure & Retry button
       }
-    })();
+    };
+    void load();
+    const onBackendChanged = () => {
+      void load();
+    };
+    window.addEventListener("artemis:backend-changed", onBackendChanged);
     return () => {
       active = false;
+      window.removeEventListener("artemis:backend-changed", onBackendChanged);
     };
   }, [fetchGpuStatus]);
 
@@ -98,7 +157,7 @@ export function CloudGpuModelsSettings() {
       await fetchGpuStatus();
       setProgress(95);
     },
-    { successMessage: "Cloud GPU status refreshed.", autoClearMs: 3000 },
+    { successMessage: "Cloud GPU, video engines & /data storage refreshed.", autoClearMs: 3000 },
   );
 
   const downloadAction = useAsyncAction(
@@ -108,11 +167,12 @@ export function CloudGpuModelsSettings() {
       try {
         const res = await fetch("/api/gpu/download", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ model_id: modelId }),
+          signal: AbortSignal.timeout(180_000),
         });
         const d = await safeJson(res);
-        if (!res.ok) throw new Error(String(d.detail || "Download failed"));
+        if (!res.ok) throw new Error(String(d.detail || d.error || "Download failed"));
         setProgress(95);
         if (d.storage) setStorage(d.storage as StorageBucketInfo);
         return `Cached ${modelId} (${String(d.elapsed_sec ?? 0)}s)`;
@@ -129,11 +189,12 @@ export function CloudGpuModelsSettings() {
       setProgress(40);
       const res = await fetch("/api/gpu/edit-plan", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ prompt }),
+        signal: AbortSignal.timeout(90_000),
       });
       const d = await safeJson(res);
-      if (!res.ok) throw new Error(String(d.detail || "Edit plan failed"));
+      if (!res.ok) throw new Error(String(d.detail || d.error || "Edit plan failed"));
       setProgress(90);
       setPlanOutput(typeof d.plan === "string" ? d.plan : JSON.stringify(d.plan, null, 2));
       return `Generated plan on ${String(d.device ?? "server")}`;
@@ -147,11 +208,12 @@ export function CloudGpuModelsSettings() {
       setProgress(30);
       const res = await fetch("/api/gpu/generate-video", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ prompt, num_frames: 25 }),
+        signal: AbortSignal.timeout(180_000),
       });
       const d = await safeJson(res);
-      if (!res.ok) throw new Error(String(d.detail || "Video generation failed"));
+      if (!res.ok) throw new Error(String(d.detail || d.error || "Video generation failed"));
       setProgress(95);
       setVideoUrl(String(d.video_url || ""));
       return `Generated ${String(d.filename || "clip")}`;
@@ -159,20 +221,9 @@ export function CloudGpuModelsSettings() {
     { successMessage: (msg) => msg, autoClearMs: 5000 },
   );
 
-  const busy =
-    refreshAction.running ||
-    downloadAction.running ||
-    planAction.running ||
-    videoAction.running;
-  const activeReply =
-    downloadAction.reply || planAction.reply || videoAction.reply || refreshAction.reply;
-  const activeProgress = downloadAction.running
-    ? downloadAction.progress
-    : planAction.running
-      ? planAction.progress
-      : videoAction.running
-        ? videoAction.progress
-        : refreshAction.progress;
+  const busy = refreshAction.running || downloadAction.running || planAction.running || videoAction.running;
+  const activeReply = downloadAction.reply || planAction.reply || videoAction.reply || refreshAction.reply;
+  const activeProgress = downloadAction.running ? downloadAction.progress : planAction.running ? planAction.progress : videoAction.running ? videoAction.progress : refreshAction.progress;
 
   return (
     <div className="space-y-4 pt-1">
@@ -181,12 +232,12 @@ export function CloudGpuModelsSettings() {
         progress={activeProgress}
         loadingLabel={
           downloadAction.running
-            ? `Downloading ${downloadingId || "model"} to /data...`
+            ? `Downloading ${downloadingId || "model"} to server cache...`
             : planAction.running
-              ? "Generating ZeroGPU edit plan..."
+              ? "Generating GPU edit plan..."
               : videoAction.running
-                ? "Generating ZeroGPU preview video..."
-                : "Checking GPU & /data storage..."
+                ? "Running ZeroGPU Wan diffusion..."
+                : "Checking GPU pipeline & /data storage..."
         }
         reply={activeReply}
         onDismiss={() => {
@@ -197,15 +248,33 @@ export function CloudGpuModelsSettings() {
         }}
       />
 
+      {fetchError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertCircle className="size-4 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <p className="font-semibold">GPU Pipeline &amp; Model Registry Failed to Load</p>
+              <p className="text-[11px] opacity-90">{fetchError}</p>
+            </div>
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={() => void refreshAction.run()} disabled={busy}>
+            <RefreshCw className={`mr-1.5 size-3.5 ${refreshAction.running ? "animate-spin" : ""}`} />
+            Retry
+          </Button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-background/60 p-3.5 text-xs">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <HardDrive className="size-4 shrink-0 text-primary" />
           <span className="font-medium truncate">
-            {storage
-              ? storage.bucket_mounted
-                ? `Storage Bucket Mounted (${storage.bucket_path})`
-                : `Local Cache (${storage.bucket_path})`
-              : "Connect your Hugging Face Space in Backend Connection above"}
+            {loadingInitial
+              ? "Probing server GPU & model storage..."
+              : storage
+                ? storage.bucket_mounted
+                  ? `Storage Bucket Mounted (${storage.bucket_path})`
+                  : `Local Cache (${storage.bucket_path})`
+                : "GPU backend disconnected — check Backend Connection above"}
           </span>
           {storage && (
             <Badge variant="secondary" className="border-0 bg-muted/60">
@@ -217,14 +286,13 @@ export function CloudGpuModelsSettings() {
               <Cpu className="mr-1 size-3" /> ZeroGPU Ready
             </Badge>
           )}
+          {localRuntime && (
+            <Badge variant="secondary" className="border-0 bg-muted/60">
+              FFmpeg: {localRuntime.ffmpeg ? "OK" : "Missing"} · Whisper: {localRuntime.whisper ? "OK" : "Missing"}
+            </Badge>
+          )}
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => void refreshAction.run()}
-          disabled={refreshAction.running}
-        >
+        <Button type="button" size="sm" variant="ghost" onClick={() => void refreshAction.run()} disabled={busy}>
           <RefreshCw className={`mr-1.5 size-3.5 ${refreshAction.running ? "animate-spin" : ""}`} />
           Refresh
         </Button>
@@ -238,9 +306,7 @@ export function CloudGpuModelsSettings() {
             </p>
             <p className="text-[11px] text-muted-foreground">
               Active media footprint: {retention.managed_files} file(s) · {retention.managed_size_mb} MB
-              {retention.last_cleanup?.last_run_at
-                ? ` · Last sweep freed ${retention.last_cleanup.freed_mb ?? 0} MB`
-                : ""}
+              {retention.last_cleanup?.last_run_at ? ` · Last sweep freed ${retention.last_cleanup.freed_mb ?? 0} MB` : ""}
             </p>
           </div>
           <Button type="button" size="sm" variant="outline" disabled={cleaning} onClick={() => void runRetentionCleanup()} className="h-8 text-xs">
@@ -250,16 +316,32 @@ export function CloudGpuModelsSettings() {
         </div>
       )}
 
+      {videoModels.length > 0 && (
+        <div className="space-y-2 rounded-2xl border border-border/50 bg-background/50 p-3.5 text-xs">
+          <p className="flex items-center gap-1.5 font-semibold text-foreground">
+            <Film className="size-3.5 text-primary" /> Active Generation Engines (ZeroGPU Spaces + Local)
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {videoModels.map((vm) => (
+              <div key={vm.id} className="rounded-xl bg-muted/40 p-2.5 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium truncate">{vm.name}</span>
+                  {vm.badge && <Badge variant="secondary" className="text-[10px]">{vm.badge}</Badge>}
+                </div>
+                <p className="text-[11px] text-muted-foreground line-clamp-2">{vm.description || vm.space}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {models.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {models.map((m) => {
             const isCached = storage?.cached_models?.includes(m.id);
             const isDownloading = downloadingId === m.id;
             return (
-              <div
-                key={m.id}
-                className="flex flex-col justify-between gap-2.5 rounded-2xl bg-background/60 p-3.5 text-xs"
-              >
+              <div key={m.id} className="flex flex-col justify-between gap-2.5 rounded-2xl bg-background/60 p-3.5 text-xs">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-foreground truncate">{m.name}</span>
@@ -279,7 +361,7 @@ export function CloudGpuModelsSettings() {
                 >
                   {isDownloading ? (
                     <>
-                      <Loader2 className="mr-1.5 size-3.5 animate-spin" /> Downloading to Storage...
+                      <Loader2 className="mr-1.5 size-3.5 animate-spin" /> Downloading to /data...
                     </>
                   ) : isCached ? (
                     <>
@@ -287,7 +369,7 @@ export function CloudGpuModelsSettings() {
                     </>
                   ) : (
                     <>
-                      <Download className="mr-1.5 size-3.5" /> Download at Runtime
+                      <Download className="mr-1.5 size-3.5" /> Download to Server
                     </>
                   )}
                 </Button>
@@ -298,46 +380,29 @@ export function CloudGpuModelsSettings() {
       )}
 
       <div className="space-y-3 rounded-2xl bg-background/60 p-4 text-xs">
-        <p className="font-medium text-foreground">Test ZeroGPU Edit Planner &amp; Video Generator</p>
+        <p className="font-medium text-foreground">Test GPU Edit Planner &amp; Wan Video Generator</p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe a reel or video clip..."
+            placeholder="Describe a character scene or story..."
             className="h-9 flex-1 border-0 bg-muted/40 text-xs"
           />
           <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => void planAction.run()}
-              className="flex-1 sm:flex-none"
-            >
+            <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void planAction.run()} className="flex-1 sm:flex-none">
               <Sparkles className="mr-1.5 size-3.5" />
               {planAction.running ? "Planning..." : "Edit Plan"}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={() => void videoAction.run()}
-              className="flex-1 sm:flex-none"
-            >
+            <Button type="button" size="sm" disabled={busy} onClick={() => void videoAction.run()} className="flex-1 sm:flex-none">
               <Video className="mr-1.5 size-3.5" />
               {videoAction.running ? "Generating..." : "Generate Video"}
             </Button>
           </div>
         </div>
         {planOutput && (
-          <pre className="max-h-48 overflow-auto rounded-xl bg-muted/50 p-3 text-[11px] text-foreground">
-            {planOutput}
-          </pre>
+          <pre className="max-h-48 overflow-auto rounded-xl bg-muted/50 p-3 text-[11px] text-foreground">{planOutput}</pre>
         )}
-        {videoUrl && (
-          <video src={videoUrl} controls className="mt-2 max-h-64 w-full rounded-xl bg-black" />
-        )}
+        {videoUrl && <video src={videoUrl} controls className="mt-2 max-h-64 w-full rounded-xl bg-black" />}
       </div>
     </div>
   );

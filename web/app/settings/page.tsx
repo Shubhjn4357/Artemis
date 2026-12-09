@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  Bot,
+  AlertTriangle,
   Check,
   Clapperboard,
   CreditCard,
@@ -15,7 +15,7 @@ import {
   Type,
 } from "lucide-react";
 import { FontSelectOption, type FontOption } from "@/components/font-select-option";
-import { AISettings, type AIPreferences } from "@/components/settings/ai-settings";
+import type { AIPreferences } from "@/components/settings/ai-settings";
 import { BackendConnectionSettings } from "@/components/settings/backend-connection-settings";
 import { BrandingSettings, type BrandingPreferences } from "@/components/settings/branding-settings";
 import { CloudGpuModelsSettings } from "@/components/settings/cloud-gpu-models";
@@ -27,7 +27,6 @@ import {
 import {
   CollapsiblePanel,
   InteractiveReply,
-  PageSkeleton,
   StudioPageHeader,
   StudioSurface,
 } from "@/components/studio/studio-surface";
@@ -37,6 +36,7 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/
 import { Slider } from "@/components/ui/slider";
 import { useAsyncAction } from "@/hooks/use-async-action";
 import { getApiBase } from "@/lib/api";
+import { getBackendRequestHeaders } from "@/lib/backend-url-client";
 import "@/styles/settings.css";
 
 interface FullPreferences
@@ -75,26 +75,47 @@ export default function SettingsPage() {
   const [prefs, setPrefs] = useState<FullPreferences>(DEFAULT_PREFS);
   const [savedSnapshot, setSavedSnapshot] = useState<string>(JSON.stringify(DEFAULT_PREFS));
   const [availableFonts, setAvailableFonts] = useState<FontOption[]>([]);
-  const [isFetching, setIsFetching] = useState(true);
+  const [syncWarning, setSyncWarning] = useState<string | null>(null);
+
+  const loadSettingsData = useCallback(async () => {
+    const hdrs = getBackendRequestHeaders();
+    try {
+      const [fontsRes, prefsRes] = await Promise.all([
+        fetch(`${getApiBase()}/fonts`, { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(7000) }).catch(() => null),
+        fetch(`${getApiBase()}/preferences`, { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(7000) }),
+      ]);
+      if (fontsRes?.ok) {
+        const fData = await fontsRes.json().catch(() => ({}));
+        if (Array.isArray(fData.fonts)) setAvailableFonts(fData.fonts);
+      }
+      if (!prefsRes.ok) {
+        const errBody = await prefsRes.json().catch(() => ({}));
+        setSyncWarning(String(errBody.error || errBody.detail || `Backend returned HTTP ${prefsRes.status}`));
+        return;
+      }
+      const pData = await prefsRes.json();
+      const merged = { ...DEFAULT_PREFS, ...pData };
+      setPrefs(merged);
+      setSavedSnapshot(JSON.stringify(merged));
+      setSyncWarning(null);
+    } catch (err) {
+      setSyncWarning(err instanceof Error ? err.message : "Could not reach backend server.");
+    }
+  }, []);
 
   useEffect(() => {
-    fetch(`${getApiBase()}/fonts`)
-      .then((res) => (res.ok ? res.json() : { fonts: [] }))
-      .then((data) => {
-        if (Array.isArray(data.fonts)) setAvailableFonts(data.fonts);
-      })
-      .catch(() => {});
-
-    fetch(`${getApiBase()}/preferences`)
-      .then((res) => (res.ok ? res.json() : DEFAULT_PREFS))
-      .then((data) => {
-        const merged = { ...DEFAULT_PREFS, ...data };
-        setPrefs(merged);
-        setSavedSnapshot(JSON.stringify(merged));
-      })
-      .catch(() => {})
-      .finally(() => setIsFetching(false));
-  }, []);
+    const timer = setTimeout(() => {
+      void loadSettingsData();
+    }, 0);
+    const onChanged = () => {
+      void loadSettingsData();
+    };
+    window.addEventListener("artemis:backend-changed", onChanged);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("artemis:backend-changed", onChanged);
+    };
+  }, [loadSettingsData]);
 
   const updatePrefs = (patch: Partial<FullPreferences>) => {
     setPrefs((prev) => ({ ...prev, ...patch }));
@@ -105,25 +126,37 @@ export default function SettingsPage() {
       setProgress(40);
       const res = await fetch(`${getApiBase()}/preferences`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(prefs),
+        signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) throw new Error("Could not save studio preferences.");
       setProgress(90);
       setSavedSnapshot(JSON.stringify(prefs));
+      setSyncWarning(null);
     },
     { successMessage: "All studio preferences saved.", autoClearMs: 4000 },
   );
 
   const isDirty = savedSnapshot !== JSON.stringify(prefs);
 
-  if (isFetching) {
-    return <PageSkeleton variant="list" cards={5} />;
-  }
-
   return (
     <main className="page-settings mx-auto w-full max-w-4xl px-4 pt-8 pb-32 sm:px-8">
       <div className="space-y-5">
+        {syncWarning && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="size-4 shrink-0 text-amber-400 mt-0.5" />
+              <div>
+                <p className="font-semibold text-foreground">Backend connection unavailable</p>
+                <p className="text-[11px] text-muted-foreground">{syncWarning} — update your Space URL in Backend Connection below.</p>
+              </div>
+            </div>
+            <Button type="button" size="sm" variant="outline" onClick={() => void loadSettingsData()}>
+              Retry Sync
+            </Button>
+          </div>
+        )}
         <StudioPageHeader
           title="Studio Settings"
           subtitle="Configure your backend engine, cloud GPU models, AI brain, branding, and upload pipeline."

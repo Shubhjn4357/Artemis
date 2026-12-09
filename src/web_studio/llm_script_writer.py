@@ -344,108 +344,54 @@ def _synthesize_from_research(
     variation_seed: int,
     character_guidance: str = "",
 ) -> Dict[str, Any]:
-    """Creates a non-repeating, hook-driven story from extracted Wikipedia/News facts without boilerplate filler."""
-    clean = topic.strip() or "Unexpected Everyday Science"
-    facts: List[str] = [f for f in (research.get("facts") or []) if isinstance(f, str) and len(f.strip()) > 18]
-    low_lang = language.lower()
-    is_devanagari = "hindi" in low_lang and "hinglish" not in low_lang
-    is_hinglish = "hinglish" in low_lang
-    style_label = style_id.replace("_", " ")
-    char_bible, env_ctx = _build_character_and_context(clean, style_id, character_guidance)
+    """Synthesizes a concept-validated, non-boilerplate story grounded in cleaned research & StoryIntent."""
+    from src.video_engine.characters import build_character_bible
+    from src.video_engine.concept_validator import parse_story_intent
+    from src.video_engine.story_intelligence import generate_validated_story
 
-    def _fact_at(i: int, default: str) -> str:
-        if i < len(facts):
-            return facts[i]
-        return default
-
-    if is_devanagari:
-        hooks = [
-            f"क्या होगा अगर {clean} आज ही पूरी तरह बदल जाए?",
-            f"{clean} के पीछे एक ऐसा सच है जो ज़्यादातर लोग नहीं जानते।",
-            f"सिर्फ 10 सेकंड में समझिए {clean} की असली कहानी।",
-        ]
-        hook = hooks[variation_seed % len(hooks)]
-        pool = [
-            ("hook", hook, f"{char_bible}; close-up ({style_label}) inside {env_ctx}: eyes wide, eyebrows raised, quick dolly-in."),
-            ("setup", _fact_at(0, f"{clean} की शुरुआत एक छोटे से बदलाव से हुई थी।"), f"{char_bible}; medium shot walking across set, expressive hand gestures, lateral tracking."),
-            ("mechanism", _fact_at(1, f"इसके अंदर का असली सिस्टम बिल्कुल अलग तरीके से काम करता है।"), f"{char_bible}; 3D cutaway showing glowing props, pointing right hand, crisp lip-sync."),
-            ("twist", _fact_at(2, f"लेकिन यहीं एक ऐसा मोड़ आता है जिसने सबको चौंका दिया।"), f"{char_bible}; low-angle tilt, legs braced in surprise, whip-pan."),
-            ("escalation", _fact_at(3, f"इसके बाद जो असर दिखा, उसने पूरा खेल बदल दिया।"), f"{char_bible}; over-the-shoulder kinetic sweep locking visual proof."),
-            ("payoff", f"अब आप जानते हैं कि {clean} की असली ताकत कहाँ छिपी है।", f"{char_bible}; warm portrait close-up, confident nod, smooth pull-back."),
-        ]
-    elif is_hinglish:
-        hooks = [
-            f"Agar {clean} kal hi gayab ho jaye, toh sabse pehle kya tootega?",
-            f"{clean} ke baare mein ek detail hai jo 99% log miss kar dete hain.",
-            f"Socho {clean} ka asli game kaise chalta hai — 30 second mein dekho.",
-        ]
-        hook = hooks[variation_seed % len(hooks)]
-        pool = [
-            ("hook", hook, f"{char_bible}; close-up ({style_label}) inside {env_ctx}: eyes wide, eyebrows raised, quick dolly-in."),
-            ("setup", _fact_at(0, f"Log sirf surface dekhte hain, par {clean} ki asli kahani yahan se start hoti hai."), f"{char_bible}; medium shot walking across foreground, wide hand gestures, parallax orbit."),
-            ("mechanism", _fact_at(1, f"Asli engine tab chalta hai jab chhote decisions milkar bada impact banate hain."), f"{char_bible}; wide 3D cutaway pointing at glowing props, crisp lip-sync."),
-            ("twist", _fact_at(2, f"Yahin aata hai sabse wild twist jo kisi ne expect nahi kiya tha."), f"{char_bible}; low-angle shot, legs braced stepping back, nose crinkled, whip-pan."),
-            ("escalation", _fact_at(3, f"Aur isi chain reaction ne poora system ulta kar diya."), f"{char_bible}; over-the-shoulder kinetic sweep following character hands."),
-            ("payoff", f"Isiliye {clean} jitna simple dikhta hai, andar se utna hi deep hai.", f"{char_bible}; warm 3-point key light close-up, confident nod, slow push-in."),
-        ]
-    else:
-        hooks = [
-            f"What happens the moment {clean} hits its breaking point?",
-            f"There is one hidden detail inside {clean} that changes the entire story.",
-            f"Watch how {clean} flips from ordinary to unstoppable in seconds.",
-        ]
-        hook = hooks[variation_seed % len(hooks)]
-        pool = [
-            ("hook", hook, f"{char_bible}; tight close-up ({style_label}) inside {env_ctx}: eyes locked on viewer, eyebrows raised, snappy dolly-in."),
-            ("setup", _fact_at(0, f"At first glance {clean} looks straightforward, until you trace where the pressure builds."), f"{char_bible}; medium full-body shot striding across set, arms gesturing, lateral tracking."),
-            ("mechanism", _fact_at(1, f"Under the hood, one interlocking mechanism drives every visible result."), f"{char_bible}; 3D cutaway diorama pointing sharply at annotated layers, clear lip-sync."),
-            ("twist", _fact_at(2, f"Then came the sudden twist that caught everyone off guard."), f"{char_bible}; dramatic low-angle tilt, legs planted recoiling, both hands raised."),
-            ("escalation", _fact_at(3, f"From that turning point onward, every ripple compounded faster than expected."), f"{char_bible}; over-the-shoulder kinetic sweep following hand motion."),
-            ("payoff", f"That is why {clean} still surprises people who only look at the surface.", f"{char_bible}; clean portrait framing, knowing grin, smooth pull-back."),
-        ]
-
-    target_n = _scene_count_for_duration(duration_sec)
-    chosen = []
-    used_lines = set()
-    for i in range(target_n):
-        base_p, base_n, base_v = pool[i % len(pool)]
-        if i >= len(pool) or base_n.lower() in used_lines:
-            alt_fact = facts[i % len(facts)] if facts else f"Stage {i + 1}: another surprising layer of {clean} unfolds."
-            base_n = alt_fact if alt_fact.lower() not in used_lines else f"Next in {clean}: {alt_fact[:95]}"
-            base_p = f"chapter_{i + 1}"
-        used_lines.add(base_n.lower())
-        chosen.append((base_p, base_n, base_v))
-
-    per_dur = round(max(3.0, duration_sec / max(1, len(chosen))), 1)
-    scenes = []
+    intent = parse_story_intent(
+        prompt=topic,
+        style_id=style_id,
+        language=language,
+        duration_sec=float(duration_sec),
+    )
+    bible = build_character_bible(intent, project_id=f"synth{variation_seed}", seed=42 + variation_seed, character_guidance=character_guidance)
+    validated = generate_validated_story(intent=intent, character_block=bible.canonical_prompt_block, raw_research=research, variation_seed=variation_seed)
+    scenes = validated["scenes"]
+    per_dur = round(max(3.0, duration_sec / max(1, len(scenes))), 1)
+    formatted_scenes = []
     t = 0.0
-    for idx, (purpose, narr, vis) in enumerate(chosen, start=1):
-        scenes.append({
+    for idx, sc in enumerate(scenes, start=1):
+        act = sc.get("action") or sc.get("visual_direction") or f"acts out {sc.get('purpose', 'beat')}"
+        loc = sc.get("location") or "detailed studio stage"
+        formatted_scenes.append({
             "scene_index": idx,
             "start_sec": round(t, 2),
             "duration_sec": per_dur,
-            "purpose": purpose,
-            "narration": narr,
-            "visual_direction": vis,
-            "sfx_cue": "whoosh" if idx % 2 == 1 else "pop",
+            "purpose": sc.get("purpose", "beat"),
+            "narration": sc.get("narration", ""),
+            "action": act,
+            "location": loc,
+            "props": sc.get("props", []),
+            "emotion": sc.get("emotion", "conversational"),
+            "visual_direction": f"{bible.canonical_prompt_block}; {act} in {loc}.",
+            "sfx_cue": "cinematic_hit" if idx == 1 else "whoosh",
         })
         t += per_dur
 
     return {
-        "hook": hook,
-        "character_profile": char_bible,
-        "environment_context": env_ctx,
-        "facts": facts or [narr for _, narr, _ in chosen[:3]],
-        "title_variants": [
-            f"What Really Happens With {clean}?",
-            f"The Wild Physics Behind {clean}",
-            f"{clean}: Expectation vs Reality",
-            f"Why {clean} Changes Everything Faster Than You Think",
-            f"Inside {clean} — Frame by Frame",
-            f"The Hidden Twist In {clean}",
-        ],
-        "tags": [w.lower() for w in re.findall(r"[A-Za-z0-9]+", clean)[:5]] + [style_id, "storytelling", "explainer"],
-        "scenes": scenes,
+        "hook": validated["hook"],
+        "character_profile": bible.canonical_prompt_block,
+        "environment_context": formatted_scenes[0]["location"] if formatted_scenes else "studio stage",
+        "facts": validated["facts"],
+        "title_variants": validated.get("title_variants", []),
+        "tags": validated.get("tags", []),
+        "scenes": formatted_scenes,
+        "intent": validated.get("intent"),
+        "concept_truth": validated.get("concept_truth"),
+        "quality_validation": validated.get("quality_validation"),
+        "generation_backend": validated.get("generation_backend", "story_intelligence"),
+        "research_sources": research.get("sources", []),
     }
 
 
@@ -460,75 +406,61 @@ def generate_real_video_script(
     character_guidance: str = "",
     interactive_chat: bool = False,
 ) -> Dict[str, Any]:
-    """Generates a real research-grounded script via Qwen (HF /data), Gemini, OpenAI/DeepSeek/HF, Ollama, or live web synthesis."""
+    """Unified script generator backed by StoryIntent, ConceptTruth validation, and live web research."""
     research = gather_live_research(topic)
-    sys_msg, user_msg = _build_llm_prompt(
-        topic, research, aspect_ratio, style_id, language, duration_sec, tone, variation_seed, character_guidance
+    from src.video_engine.characters import build_character_bible
+    from src.video_engine.concept_validator import parse_story_intent
+    from src.video_engine.story_intelligence import generate_validated_story
+
+    intent = parse_story_intent(
+        prompt=topic,
+        style_id=style_id,
+        language=language,
+        duration_sec=float(duration_sec),
+        aspect_ratio=aspect_ratio,
     )
+    bible = build_character_bible(intent, project_id=f"gen{variation_seed}", seed=42 + variation_seed, character_guidance=character_guidance)
+    validated = generate_validated_story(
+        intent=intent,
+        character_block=bible.canonical_prompt_block,
+        raw_research=research,
+        variation_seed=variation_seed,
+        interactive_chat=interactive_chat,
+    )
+    scenes = validated["scenes"]
+    per_dur = round(max(3.0, duration_sec / max(1, len(scenes))), 1)
+    out_scenes = []
+    t = 0.0
+    for idx, sc in enumerate(scenes, start=1):
+        d = float(sc.get("duration_sec") or per_dur)
+        act = sc.get("action") or sc.get("visual_direction") or "acts clearly on beat"
+        loc = sc.get("location") or "detailed foreground stage"
+        out_scenes.append({
+            "scene_index": idx,
+            "start_sec": round(t, 2),
+            "duration_sec": d,
+            "purpose": sc.get("purpose", "beat"),
+            "narration": sc.get("narration", ""),
+            "action": act,
+            "location": loc,
+            "props": sc.get("props", []),
+            "emotion": sc.get("emotion", "conversational"),
+            "visual_direction": sc.get("visual_direction") or f"{bible.canonical_prompt_block}; {act} in {loc}.",
+            "sfx_cue": "cinematic_hit" if idx == 1 else "whoosh",
+        })
+        t += d
 
-    result: Optional[Dict[str, Any]] = None
-    backend = "live_research_synthesis"
-
-    # 1. Gemini API if configured
-    gem = _call_gemini(sys_msg, user_msg)
-    if gem and gem.get("scenes"):
-        result, backend = gem, "gemini"
-
-    # 2. HF ZeroGPU Qwen 2.5 1.5B if /data is mounted (skip cold 134s shard load during synchronous interactive chat!)
-    if result is None and Path("/data").is_dir():
-        try:
-            from src.web_studio.hf_gpu_service import is_qwen_warm, run_gpu_edit_plan
-            if not interactive_chat or is_qwen_warm():
-                qwen_res = run_gpu_edit_plan(user_msg, sys_prompt=sys_msg)
-                plan = qwen_res.get("plan")
-                if isinstance(plan, dict) and plan.get("scenes"):
-                    result, backend = plan, "qwen_hf_gpu"
-        except Exception:
-            pass
-
-    # 3. OpenAI / DeepSeek / HF Router
-    if result is None:
-        compat_res, compat_name = _call_openai_compat(sys_msg, user_msg)
-        if compat_res:
-            result, backend = compat_res, compat_name
-
-    # 4. Local Ollama
-    if result is None:
-        oll = _call_ollama(sys_msg, user_msg)
-        if oll and oll.get("scenes"):
-            result, backend = oll, "ollama"
-
-    # 5. Live Wikipedia + News synthesis (zero boilerplate templates)
-    if result is None:
-        result = _synthesize_from_research(
-            topic, research, style_id, language, duration_sec, variation_seed, character_guidance
-        )
-        backend = "live_research_synthesis"
-
-    # Anti-repetition guard via script_tracker.db (never repeats exact script or >=78% overlapping lines)
-    lines = [str(s.get("narration") or "").strip() for s in (result.get("scenes") or []) if isinstance(s, dict) and s.get("narration")]
-    try:
-        from src.animation_studio.script_tracker import is_repetitive, record_script
-
-        rep, _reason = is_repetitive("", lines)
-        if rep and lines:
-            alt_res = _synthesize_from_research(
-                topic, research, style_id, language, duration_sec, variation_seed + 7, character_guidance
-            )
-            alt_lines = [str(s.get("narration") or "").strip() for s in (alt_res.get("scenes") or []) if isinstance(s, dict)]
-            if alt_lines and alt_lines != lines:
-                result["scenes"] = alt_res["scenes"]
-                lines = alt_lines
-        if lines:
-            record_script(f"script-{variation_seed}-{len(lines)}", backend, topic, lines)
-    except Exception:
-        pass
-
-    char_bible, env_ctx = _build_character_and_context(topic, style_id, character_guidance)
-    result.setdefault("character_profile", char_bible)
-    result.setdefault("environment_context", env_ctx)
-    result["generation_backend"] = backend
-    result["research_sources"] = research.get("sources", [])
-    if not result.get("facts"):
-        result["facts"] = research.get("facts", [])
-    return result
+    return {
+        "hook": validated["hook"],
+        "character_profile": bible.canonical_prompt_block,
+        "environment_context": out_scenes[0]["location"] if out_scenes else "studio stage",
+        "facts": validated["facts"],
+        "title_variants": validated.get("title_variants", []),
+        "tags": validated.get("tags", []),
+        "scenes": out_scenes,
+        "intent": validated.get("intent"),
+        "concept_truth": validated.get("concept_truth"),
+        "quality_validation": validated.get("quality_validation"),
+        "generation_backend": validated.get("generation_backend", "story_intelligence"),
+        "research_sources": research.get("sources", []),
+    }

@@ -247,6 +247,25 @@ async def approve_and_generate(
     return {"ok": True, "version": ver.model_dump(), "job_id": ver.job_id}
 
 
+@studio_router.post("/video-projects/{project_id}/draft")
+async def generate_draft_checkpoint(
+    project_id: str,
+    req: GenerateRequest,
+    background_tasks: BackgroundTasks,
+    x_user_id: Optional[str] = Header(default=None),
+):
+    """Generates a fast 480p Draft video checkpoint for visual & audio inspection before final high-res render."""
+    store = get_video_studio_store()
+    proj = store.get_project(project_id, user_id=_actor_id(x_user_id))
+    if not proj:
+        raise HTTPException(status_code=404, detail="Video project not found")
+    plan = req.story_plan or proj.preview_plan or await asyncio.to_thread(build_preview_storyboard, proj, 0, True)
+    ver = store.create_version(project_id, proj.config, plan, revision_note="480p Draft checkpoint", revision_scope="full_video")
+    store.update_project(project_id, status="generating", preview_plan=plan)
+    background_tasks.add_task(execute_project_version_render, store, project_id, ver.id, "full_video", "Draft generation", None, True)
+    return {"ok": True, "draft": True, "version": ver.model_dump(), "job_id": ver.job_id}
+
+
 @studio_router.get("/video-projects/{project_id}/versions/{version_id}/stream")
 async def stream_project_version(
     project_id: str,
@@ -330,8 +349,10 @@ async def list_styles_registry():
 
 @studio_router.get("/video-models")
 async def list_video_models():
+    from src.video_engine.model_router import get_full_capability_matrix
     from src.video_studio.remote_video_spaces import VIDEO_MODEL_OPTIONS
-    return {"ok": True, "models": VIDEO_MODEL_OPTIONS}
+
+    return {"ok": True, "models": VIDEO_MODEL_OPTIONS, "capabilities": get_full_capability_matrix()}
 
 
 @studio_router.post("/video-projects/{project_id}/save-autopilot-profile")

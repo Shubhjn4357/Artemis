@@ -81,10 +81,17 @@ export interface VideoModelChoice {
 export const VIDEO_MODEL_CHOICES: VideoModelChoice[] = [
   {
     id: "auto",
-    label: "Auto Smart Router (Recommended)",
-    space: "Wan 2.2 / ZeroGPU / 2D Canvas",
+    label: "Auto Per-Shot Smart Router (Recommended)",
+    space: "Model Router / I2V",
     badge: "Auto",
-    hint: "Uses cached Wan 2.2 / ComfyUI first, falling back smoothly to Character Canvas.",
+    hint: "Routes each shot dynamically (Seedance 2.5 -> Wan 2.2 / MiniMax H3 -> Character Animator).",
+  },
+  {
+    id: "seedance_2_5",
+    label: "Seedance 2.5 (BytePlus Draft + 30s)",
+    space: "ark/seedance-2.5",
+    badge: "Director Primary",
+    hint: "Up to 30s multi-shot I2V & 480p Draft preview mode (requires ARK_API_KEY / SEEDANCE_API_KEY).",
   },
   {
     id: "minimax_h3",
@@ -120,6 +127,13 @@ export const VIDEO_MODEL_CHOICES: VideoModelChoice[] = [
     space: "QuantStack/Wan2.2-I2V-A14B-GGUF",
     badge: "4n+1 / I2V",
     hint: "Local ComfyUI GGUF Q4_K_M / HF /data Wan 2.2/2.1 character-locked diffusion.",
+  },
+  {
+    id: "kling_4_0",
+    label: "Kling 4.0 / Omni (Optional)",
+    space: "kling-v4-omni",
+    badge: "Omni Key",
+    hint: "Optional Kling 4.0 keyframe & omni-reference video API (requires KLING keys).",
   },
   {
     id: "canvas_2d",

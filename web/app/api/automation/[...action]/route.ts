@@ -35,8 +35,11 @@ async function proxyAutomation(
   }
 
   const backendUrl = await resolveBackendUrl(req);
-  if (subPath === "enable" || subPath === "status" || subPath === "run-once") {
+  // Only block briefly for explicit enable/run-once; background on polling reads so status loads fast
+  if (subPath === "enable" || subPath === "run-once") {
     await syncFrontendTokensToBackend(backendUrl);
+  } else if (subPath === "status") {
+    void syncFrontendTokensToBackend(backendUrl);
   }
   const target = `${backendUrl}/api/automation/${subPath}${req.nextUrl.search}`;
 
@@ -45,7 +48,11 @@ async function proxyAutomation(
     const hasBody = method !== "GET" && method !== "HEAD";
     const bodyText = hasBody ? await req.text() : undefined;
 
-    const timeoutMs = subPath.includes("benchmark") || subPath.includes("analyze") ? 45000 : 15000;
+    const timeoutMs = subPath.includes("benchmark") || subPath.includes("analyze")
+      ? 45_000
+      : method === "GET"
+        ? 6_000
+        : 20_000;
     const upstream = await fetch(target, {
       method,
       headers: {
@@ -63,6 +70,7 @@ async function proxyAutomation(
       {
         ok: false,
         offline: true,
+        backend_url: backendUrl,
         error: err instanceof Error ? err.message : "Backend unreachable",
       },
       { status: 503 },

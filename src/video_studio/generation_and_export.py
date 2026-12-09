@@ -66,95 +66,34 @@ def _safe_float_sec(val: Any, default: float = 6.0) -> float:
 
 
 def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0, interactive_chat: bool = False) -> Dict[str, Any]:
-    """Builds a topic-specific, research-grounded script + detailed storyboard via LLM / live web research."""
+    """Builds a topic-specific, concept-validated Production Bible + Storyboard + Character Reference Pack."""
+    from src.video_engine.orchestrator import prepare_production_blueprint
+    from src.video_studio.wan_animator import resolve_character_anchor_prompt
+
     cfg = project.config
     _, target_mins = _config_to_duration_depth(cfg)
-    duration_sec = int(cfg.duration.seconds or max(24, round(target_mins * 60)))
+    duration_sec = float(cfg.duration.seconds or max(28, round(target_mins * 60)))
     lang = (cfg.voice.language or "English").strip()
-
-    from src.video_studio.wan_animator import resolve_character_anchor_prompt
-    from src.web_studio.llm_script_writer import generate_real_video_script
-
     char_dir = (cfg.visual_style.custom_direction or "").strip() or resolve_character_anchor_prompt(cfg.visual_style.character_preset)
-    generated = generate_real_video_script(
-        topic=project.prompt,
-        aspect_ratio=cfg.aspect_ratio,
+
+    return prepare_production_blueprint(
+        project_id=project.id,
+        prompt=project.prompt,
+        aspect_ratio=cfg.aspect_ratio if cfg.aspect_ratio != "4:5" else "9:16",
         style_id=cfg.visual_style.template_id,
         language=lang,
         duration_sec=duration_sec,
-        tone="engaging",
-        variation_seed=variation_seed,
+        quality=cfg.quality,
+        voice_id=cfg.voice.voice_id,
+        caption_style_id=cfg.subtitles.caption_style_id,
+        video_model=cfg.visual_style.video_model or "auto",
+        character_preset=cfg.visual_style.character_preset or "paper_billions_hero",
         character_guidance=char_dir,
+        negative_prompt=cfg.visual_style.negative_prompt or "",
+        animation_mode=cfg.visual_style.animation_mode or "auto_character_first",
+        variation_seed=variation_seed,
         interactive_chat=interactive_chat,
     )
-
-    raw_scenes = generated.get("scenes") or []
-    hook = str(generated.get("hook") or project.prompt.strip().rstrip(".") + "?").strip()
-    research_notes = [str(s) for s in (generated.get("research_sources") or generated.get("facts") or [])]
-
-    cams = analyze_camera_direction({"aspect_preference": cfg.aspect_ratio})
-    scenes: List[Dict[str, Any]] = []
-    running_t = 0.0
-    for idx, r_sc in enumerate(raw_scenes, start=1):
-        if not isinstance(r_sc, dict):
-            continue
-        narration = str(r_sc.get("narration") or r_sc.get("caption") or "").strip()
-        if not narration:
-            continue
-        dur = _safe_float_sec(r_sc.get("duration_sec") or r_sc.get("duration"), 6.0)
-        purpose = str(r_sc.get("purpose") or ("hook" if idx == 1 else "beat")).strip()
-        cam_spec = cams[(idx - 1) % len(cams)] if cams else None
-        cam_move = cam_spec.movement if cam_spec else "dolly_in"
-        detailed_visual = str(r_sc.get("visual_direction") or r_sc.get("visual") or "").strip() or _build_detailed_visual_prompt(
-            project.prompt,
-            cfg.visual_style.template_id,
-            purpose,
-            cam_move,
-            narration,
-            idx + variation_seed,
-        )
-        start_val = _safe_float_sec(r_sc.get("start_sec"), running_t) if r_sc.get("start_sec") is not None else running_t
-        scenes.append(
-            {
-                "scene_index": len(scenes) + 1,
-                "start_sec": round(start_val, 2),
-                "duration_sec": dur,
-                "purpose": purpose,
-                "narration": narration,
-                "visual_direction": detailed_visual,
-                "caption_text": narration,
-                "animation": "kinetic_slide" if idx % 2 else "zoom_pulse",
-                "camera": cam_spec.model_dump() if cam_spec else {"movement": cam_move, "easing": "ease_in_out"},
-                "delivery": {"emotion": "curious" if idx == 1 else "conversational", "pace": "brisk", "energy": "high"},
-                "sfx_cue": str(r_sc.get("sfx_cue") or "whoosh"),
-                "zoom_mode": "ken_burns" if cam_move in ("orbit", "parallax") else "punch_in",
-            }
-        )
-        running_t += dur
-
-    return {
-        "id": f"prev-{uuid.uuid4().hex[:8]}",
-        "opportunity_id": project.id,
-        "title": project.title,
-        "topic": project.prompt,
-        "niche_name": cfg.visual_style.template_id.replace("_", " ").title(),
-        "format_type": cfg.visual_style.template_id,
-        "aspect_ratio": cfg.aspect_ratio if cfg.aspect_ratio != "4:5" else "9:16",
-        "language": lang,
-        "voice_id": cfg.voice.voice_id,
-        "caption_style_id": cfg.subtitles.caption_style_id,
-        "animation_mode": cfg.visual_style.animation_mode or "auto_character_first",
-        "video_model": cfg.visual_style.video_model or "auto",
-        "character_preset": cfg.visual_style.character_preset or "paper_billions_hero",
-        "negative_prompt": cfg.visual_style.negative_prompt or "",
-        "character_profile": generated.get("character_profile", ""),
-        "environment_context": generated.get("environment_context", ""),
-        "winning_hook": hook,
-        "generation_backend": generated.get("generation_backend", "live_research_synthesis"),
-        "research_sources": research_notes,
-        "total_duration_sec": round(sum(s["duration_sec"] for s in scenes), 2),
-        "scenes": scenes,
-    }
 
 
 def _reapply_revision_to_plan(
@@ -169,15 +108,20 @@ def _reapply_revision_to_plan(
     if scope == "single_scene" and scenes:
         idx = max(0, min(len(scenes) - 1, (scene_num or 1) - 1))
         sc = scenes[idx]
+        if isinstance(sc.get("character"), dict):
+            sc["character"] = {**sc["character"], "action": f"{sc['character'].get('action', '')}; revised: {instruction[:90]}".strip("; ")}
         sc["visual_direction"] = f"{sc.get('visual_direction', '')} — refined: {instruction[:90]}"
-        if "hook" in instruction.lower() or "opening" in instruction.lower() or "rewrite" in instruction.lower():
-            sc["narration"] = f"{instruction.rstrip('.')} — watch what changes right here."
+        sc["keyframe_path"] = None  # Force fresh keyframe only for revised scene
+        if "hook" in instruction.lower() or "opening" in instruction.lower() or "rewrite" in instruction.lower() or "narration" in instruction.lower():
+            sc["narration"] = instruction.strip().rstrip(".") + "."
             sc["caption_text"] = sc["narration"]
     elif scope == "script_only" and scenes:
         scenes[0]["narration"] = f"{instruction.rstrip('.')}."
         scenes[0]["caption_text"] = scenes[0]["narration"]
+    elif scope == "audio_mix":
+        updated["music_enabled"] = cfg.music_enabled
     updated["aspect_ratio"] = cfg.aspect_ratio if cfg.aspect_ratio != "4:5" else "9:16"
-    updated["language"] = "hinglish" if "hinglish" in cfg.voice.language.lower() or "hindi" in cfg.voice.language.lower() else "english"
+    updated["language"] = cfg.voice.language or "English"
     updated["voice_id"] = cfg.voice.voice_id
     return updated
 
@@ -189,12 +133,24 @@ def execute_project_version_render(
     scope: RevisionScope = "full_video",
     instruction: str = "",
     scene_num: Optional[int] = None,
+    draft_mode: bool = False,
 ) -> Dict[str, Any]:
-    """Renders or revises a VideoVersion using shared Autopilot/FFmpeg/Wan production services."""
+    """Renders or revises a VideoVersion via the unified Director Timeline Orchestrator while preserving approved scenes."""
+    from src.video_engine.orchestrator import execute_production_timeline
+
     proj = studio_store.get_project(project_id)
     ver = studio_store.get_version(version_id)
     if not proj or not ver:
         return {"ok": False, "error": "Project or version missing"}
+
+    # Collect previously approved scene clip paths for selective preservation on revisions
+    prior_clips: Dict[str, str] = {}
+    if proj.active_version_id and scope != "full_video":
+        prev = studio_store.get_version(proj.active_version_id)
+        if prev and isinstance(prev.story_plan, dict):
+            for sc in prev.story_plan.get("scenes", []):
+                if isinstance(sc, dict) and sc.get("scene_id") and sc.get("clip_path"):
+                    prior_clips[str(sc["scene_id"])] = str(sc["clip_path"])
 
     studio_store.update_version(version_id, status="running")
     studio_store.update_project(project_id, status="generating")
@@ -204,6 +160,8 @@ def execute_project_version_render(
         plan["caption_style_id"] = ver.config.subtitles.caption_style_id
         plan["subtitles_enabled"] = ver.config.subtitles.enabled
         plan["voice_id"] = ver.config.voice.voice_id
+        plan["language"] = ver.config.voice.language or "English"
+        plan["quality"] = ver.config.quality
         plan["music_enabled"] = ver.config.music_enabled
         if ver.config.visual_style.animation_mode:
             plan["animation_mode"] = ver.config.visual_style.animation_mode
@@ -223,16 +181,42 @@ def execute_project_version_render(
             plan = _reapply_revision_to_plan(plan, scope, instruction, ver.config, scene_num=scene_num)
 
         ap_store = get_autopilot_store()
-        produced = produce_vertical_reel(ap_store, plan, job_id=ver.job_id or version_id)
-        qa = run_automated_qa(ap_store, produced["file_path"], plan, produced["asset_ids"])
+        produced = execute_production_timeline(
+            project_id=project_id,
+            plan=plan,
+            job_id=ver.job_id or version_id,
+            prior_version_clips=prior_clips or None,
+            regenerate_scene_num=scene_num,
+            scope=scope,
+            draft_mode=draft_mode,
+        )
+        plan["scenes"] = produced["scenes"]
+        plan["master_timeline"] = produced["master_timeline"]
+        plan["audio_timeline"] = produced["audio_timeline"]
+        plan["audience_analysis"] = produced["audience_analysis"]
+        plan["model_history"] = produced["model_history"]
+        plan["agent_events"] = produced["agent_events"]
+        plan["total_duration_sec"] = produced["duration_seconds"]
+
+        qa = run_automated_qa(
+            ap_store,
+            produced["file_path"],
+            plan,
+            produced["asset_ids"],
+            expected_width=produced["width"],
+            expected_height=produced["height"],
+        )
         rubric = inspect_video_frame_and_audio_95(produced["file_path"], plan, qa)
         qa["rubric_95"] = rubric
+        qa["director_qc"] = produced["quality_control"]
+        final_passed = bool(qa.get("passed")) and bool(produced["quality_control"].get("passed", True))
+        qa["passed"] = final_passed
 
         fname = Path(produced["file_path"]).name
         preview_url = f"/api/media/{fname}"
         studio_store.update_version(
             version_id,
-            status="completed" if qa.get("passed") else "failed",
+            status="completed" if final_passed else "failed",
             artifact_path=produced["file_path"],
             preview_url=preview_url,
             duration_seconds=produced["duration_seconds"],
@@ -243,14 +227,21 @@ def execute_project_version_render(
             asset_deleted=0,
             asset_deleted_at=None,
             asset_deleted_reason=None,
-            error_detail=None if qa.get("passed") else "; ".join(qa.get("failures", [])),
+            error_detail=None if final_passed else "; ".join([*(qa.get("failures", [])), *(produced["quality_control"].get("failures", []))]),
         )
         studio_store.update_project(
             project_id,
-            status="completed" if qa.get("passed") else "failed",
-            active_version_id=version_id if qa.get("passed") else proj.active_version_id,
+            status="completed" if final_passed else "failed",
+            active_version_id=version_id if final_passed else proj.active_version_id,
         )
-        return {"ok": True, "version_id": version_id, "preview_url": preview_url, "qa": qa}
+        return {
+            "ok": final_passed,
+            "version_id": version_id,
+            "preview_url": preview_url,
+            "qa": qa,
+            "audience_analysis": produced["audience_analysis"],
+            "model_history": produced["model_history"],
+        }
     except Exception as exc:
         studio_store.update_version(version_id, status="failed", error_detail=str(exc))
         studio_store.update_project(project_id, status="failed")

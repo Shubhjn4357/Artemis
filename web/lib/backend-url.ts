@@ -14,7 +14,20 @@ export const BACKEND_URL_SETTING_KEY = "backend_url";
 
 let _cachedDbBackendUrl: string | null = null;
 let _cachedDbBackendTs = 0;
-const BACKEND_CACHE_TTL_MS = 30_000;
+const BACKEND_CACHE_TTL_MS = 10_000;
+
+/**
+ * Immediately clears or refreshes the in-process backend URL cache after Settings changes.
+ */
+export function invalidateBackendUrlCache(nextUrl?: string | null): void {
+  if (nextUrl) {
+    _cachedDbBackendUrl = nextUrl;
+    _cachedDbBackendTs = Date.now();
+  } else {
+    _cachedDbBackendUrl = null;
+    _cachedDbBackendTs = 0;
+  }
+}
 
 function parseCookieHeader(cookieHeader: string | null, name: string): string | null {
   if (!cookieHeader) return null;
@@ -34,7 +47,7 @@ function parseCookieHeader(cookieHeader: string | null, name: string): string | 
  * Resolves the active FastAPI backend URL on the server.
  * Priority:
  * 1. Request header `x-backend-url` or cookie `artemis_backend_url`
- * 2. Drizzle DB `systemSettings` (`key = "backend_url"`)
+ * 2. Drizzle DB / D1 `systemSettings` (`key = "backend_url"`)
  * 3. Environment variables (`BACKEND_API_URL`, `BACKEND_URL`, `PYTHON_WORKER_URL`, `NEXT_PUBLIC_API_URL`)
  * 4. Fallback `http://127.0.0.1:8000`
  */

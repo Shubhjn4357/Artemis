@@ -106,7 +106,13 @@ def parse_chat_intent(
         changes.append("Cinematic Documentary style")
 
     # Video generation model selection
-    if "pi-h3" in low or "pi h3" in low:
+    if "seedance" in low:
+        cfg.visual_style.video_model = "seedance_2_5"
+        changes.append("Seedance 2.5 (BytePlus)")
+    elif "kling" in low:
+        cfg.visual_style.video_model = "kling_4_0"
+        changes.append("Kling 4.0 Omni")
+    elif "pi-h3" in low or "pi h3" in low:
         cfg.visual_style.video_model = "pi_h3"
         changes.append("pi-H3 fast distilled model")
     elif "minimax" in low or "h3" in low:

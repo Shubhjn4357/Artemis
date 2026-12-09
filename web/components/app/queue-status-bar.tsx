@@ -2,14 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Activity,
-  AlertCircle,
-  CheckCircle2,
-  Cpu,
   Layers,
   Pause,
   Play,
-  RotateCcw,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -23,6 +18,7 @@ import {
 } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { getBackendRequestHeaders } from "@/lib/backend-url-client";
 
 interface QueueJob {
   id: string;
@@ -55,7 +51,11 @@ export function QueueStatusBar({ compact = false }: { compact?: boolean }) {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const res = await fetch("/api/queue/status");
+      const res = await fetch("/api/queue/status", {
+        headers: getBackendRequestHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(4500),
+      });
       if (!res.ok) return;
       const data = await res.json();
       setTelemetry(data);
@@ -65,11 +65,16 @@ export function QueueStatusBar({ compact = false }: { compact?: boolean }) {
   }, []);
 
   useEffect(() => {
-    fetchStatus();
-    const intervalMs = (telemetry?.active_jobs_count ?? 0) > 0 ? 1500 : 4000;
-    const interval = setInterval(fetchStatus, intervalMs);
-    return () => clearInterval(interval);
-  }, [fetchStatus, telemetry?.active_jobs_count]);
+    const initTimer = setTimeout(() => void fetchStatus(), 0);
+    const isActive = (telemetry?.active_jobs_count ?? 0) > 0;
+    const isReachable = (telemetry as { backend_reachable?: boolean } | null)?.backend_reachable !== false;
+    const intervalMs = isActive ? 1800 : isReachable ? 5000 : 12_000;
+    const interval = setInterval(() => void fetchStatus(), intervalMs);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(interval);
+    };
+  }, [fetchStatus, telemetry]);
 
   const togglePause = async () => {
     if (!telemetry) return;

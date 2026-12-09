@@ -3,7 +3,7 @@ export const BACKEND_URL_COOKIE = "artemis_backend_url";
 export const DEFAULT_BACKEND_URL = "http://127.0.0.1:8000";
 
 export type UrlValidationResult =
-  | { valid: true; url: string }
+  | { valid: true; url: string; normalizedFromHf?: boolean }
   | { valid: false; error: string };
 
 const BLOCKED_HOSTS = new Set([
@@ -14,7 +14,25 @@ const BLOCKED_HOSTS = new Set([
 ]);
 
 /**
- * Validates a user-supplied backend URL:
+ * Normalizes Hugging Face Space web URLs (https://huggingface.co/spaces/owner/repo)
+ * into their direct FastAPI origin (https://owner-repo.hf.space).
+ */
+function normalizeHfSpaceUrl(parsed: URL): { url: URL; converted: boolean } {
+  const host = parsed.hostname.toLowerCase();
+  if ((host === "huggingface.co" || host === "www.huggingface.co") && parsed.pathname.startsWith("/spaces/")) {
+    const segs = parsed.pathname.split("/").filter(Boolean);
+    if (segs.length >= 3 && segs[0] === "spaces") {
+      const owner = segs[1].toLowerCase().replace(/[^a-z0-9-]/g, "-");
+      const space = segs[2].toLowerCase().replace(/[^a-z0-9.-]/g, "-").replace(/\./g, "-");
+      return { url: new URL(`https://${owner}-${space}.hf.space`), converted: true };
+    }
+  }
+  return { url: parsed, converted: false };
+}
+
+/**
+ * Validates and normalizes a user-supplied backend URL:
+ * - Auto-converts huggingface.co/spaces/owner/space -> https://owner-space.hf.space.
  * - Only http: and https: protocols are allowed.
  * - Blocks link-local / cloud metadata IPs (169.254.x.x, 0.0.0.0, metadata.google.internal).
  * - Strips trailing slashes.
@@ -29,19 +47,26 @@ export function validateBackendUrl(raw: string): UrlValidationResult {
   try {
     parsed = new URL(trimmed);
   } catch {
-    return { valid: false, error: "Invalid URL format" };
+    return { valid: false, error: "Invalid URL format (example: https://your-space.hf.space)" };
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return { valid: false, error: "Only http:// and https:// URLs are allowed" };
   }
 
+  const normalized = normalizeHfSpaceUrl(parsed);
+  parsed = normalized.url;
+
   const host = parsed.hostname.toLowerCase();
   if (BLOCKED_HOSTS.has(host) || host.startsWith("169.254.")) {
     return { valid: false, error: "Link-local and metadata IP addresses are blocked" };
   }
 
-  return { valid: true, url: parsed.origin + parsed.pathname.replace(/\/+$/, "") };
+  return {
+    valid: true,
+    url: parsed.origin + parsed.pathname.replace(/\/+$/, ""),
+    normalizedFromHf: normalized.converted,
+  };
 }
 
 /**
@@ -70,4 +95,22 @@ export function setClientBackendUrl(url: string | null): void {
   } catch {
     // ignore storage errors
   }
+}
+
+/**
+ * Builds request headers including `x-backend-url` from browser localStorage when present
+ * so API proxy calls remain consistent across cookies/Worker isolates.
+ */
+export function getBackendRequestHeaders(extra?: HeadersInit): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (extra) {
+    new Headers(extra).forEach((v, k) => {
+      out[k] = v;
+    });
+  }
+  const clientUrl = getClientBackendUrl();
+  if (clientUrl) {
+    out["x-backend-url"] = clientUrl;
+  }
+  return out;
 }

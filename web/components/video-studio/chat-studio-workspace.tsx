@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ExportCenterDialog } from "@/components/video-studio/export-center-dialog";
 import { ProductionPlanCard } from "@/components/video-studio/production-plan-card";
 import { StudioSettingsPanel } from "@/components/video-studio/studio-settings-panel";
+import { getBackendRequestHeaders } from "@/lib/backend-url-client";
 import { pickBestVoiceForLanguage } from "@/lib/voice-catalog-fallback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -90,7 +91,11 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   };
 
   const loadProject = useCallback(async (projectId: string) => {
-    const res = await fetch(`/api/video-projects/${projectId}`, { cache: "no-store" });
+    const res = await fetch(`/api/video-projects/${projectId}`, {
+      headers: getBackendRequestHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
     if (res.status === 404 || res.status === 410) {
       if (typeof window !== "undefined") {
         localStorage.removeItem("artemis_active_studio_project");
@@ -161,12 +166,13 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   }, []);
 
   const loadRegistries = useCallback(async () => {
+    const hdrs = getBackendRequestHeaders();
     try {
       const [vRes, sRes, cRes, pRes] = await Promise.all([
-        fetch("/api/voices/registry", { cache: "no-store" }),
-        fetch("/api/styles/registry", { cache: "no-store" }),
-        fetch("/api/captions/registry", { cache: "no-store" }),
-        fetch("/api/video-projects", { cache: "no-store" }),
+        fetch("/api/voices/registry", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(9000) }),
+        fetch("/api/styles/registry", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(9000) }),
+        fetch("/api/captions/registry", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(9000) }),
+        fetch("/api/video-projects", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(9000) }),
       ]);
       if (vRes.ok) {
         const list = ((await vRes.json()) as { voices?: VoiceOption[] }).voices ?? [];
@@ -188,9 +194,12 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
         if (target) {
           void loadProject(target.id);
         }
+      } else if (pRes.status === 503 || pRes.status === 504) {
+        const errD = await safeJson(pRes);
+        setChatError(String(errD.error || `Backend server offline (HTTP ${pRes.status}). Check Backend URL in Settings.`));
       }
-    } catch {
-      // Retain built-in DEFAULT_VOICES, DEFAULT_STYLES, DEFAULT_CAPTION_STYLES when backend is warming up
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "Backend server unreachable. Verify Backend Connection in Settings.");
     }
   }, [loadProject]);
 
@@ -225,8 +234,9 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
       if (!activeProject) {
         const res = await fetch("/api/video-projects", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ prompt, config: draftConfig }),
+          signal: AbortSignal.timeout(45_000),
         });
         const data = (await safeJson(res)) as {
           project?: VideoProjectItem;
@@ -245,8 +255,9 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
       } else {
         const res = await fetch(`/api/video-projects/${activeProject.id}/messages`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ content: prompt, attachments: [] }),
+          signal: AbortSignal.timeout(45_000),
         });
         const data = (await safeJson(res)) as {
           project?: VideoProjectItem;
@@ -329,17 +340,24 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
     }
   };
 
-  const handleApproveGenerate = async (planOverride?: StoryPlanPreview) => {
+  const handleApproveGenerate = async (planOverride?: StoryPlanPreview, draftOnly = false) => {
     if (!activeProject) return;
     setBusy(true);
     setChatError(null);
     setBrokenVideoVersionId(null);
     try {
-      const res = await fetch(`/api/video-projects/${activeProject.id}/generate`, {
+      const endpoint = draftOnly
+        ? `/api/video-projects/${activeProject.id}/draft`
+        : `/api/video-projects/${activeProject.id}/generate`;
+      const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
-          revision_note: planOverride ? "Regenerated from saved storyboard" : "Approved storyboard generation",
+          revision_note: draftOnly
+            ? "480p Draft checkpoint"
+            : planOverride
+              ? "Regenerated from saved storyboard"
+              : "Approved storyboard generation",
           story_plan: planOverride ?? activeProject.preview_plan,
         }),
       });
@@ -753,6 +771,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
                 }
               }}
               onApproveGenerate={() => void handleApproveGenerate()}
+              onDraftGenerate={() => void handleApproveGenerate(undefined, true)}
             />
           )}
         </div>
