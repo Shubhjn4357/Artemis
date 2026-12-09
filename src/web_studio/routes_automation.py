@@ -87,6 +87,9 @@ class ConfigPatchRequest(BaseModel):
     visual_style_id: Optional[str] = None
     voice_id: Optional[str] = None
     caption_style_id: Optional[str] = None
+    accent_color: Optional[str] = None
+    pacing_mode: Optional[str] = None
+    camera_override: Optional[str] = None
     custom_niche_prompt: Optional[str] = None
     character_guidance: Optional[str] = None
     research_interval_hours: Optional[int] = None

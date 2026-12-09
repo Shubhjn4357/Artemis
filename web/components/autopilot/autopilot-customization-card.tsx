@@ -32,28 +32,35 @@ export function AutopilotCustomizationCard({
   const [captionStyleId, setCaptionStyleId] = useState("kinetic_yellow_pop");
   const [customTopic, setCustomTopic] = useState("");
   const [characterGuidance, setCharacterGuidance] = useState("");
+  const [accentColor, setAccentColor] = useState("");
+  const [pacingMode, setPacingMode] = useState("snappy_1_5s");
+  const [cameraOverride, setCameraOverride] = useState("default");
   const [autoPublish, setAutoPublish] = useState(true);
   const [publishYoutube, setPublishYoutube] = useState(true);
   const [publishInstagram, setPublishInstagram] = useState(true);
   const [dailyLimit, setDailyLimit] = useState(1);
+  const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [runningOnce, setRunningOnce] = useState(false);
 
   useEffect(() => {
-    if (!config) return;
+    if (!config || isDirty) return;
     setLanguage(config.languages?.[0] ?? "English");
-    setVideoFormat(config.video_format ?? "9:16");
+    setVideoFormat(config.video_format ?? "16:9");
     setDurationSec(config.target_duration_seconds ?? 45);
     setVisualStyleId(config.visual_style_id ?? "auto");
-    setVoiceId(config.voice_id ?? "auto");
+    setVoiceId(config.voice_id ?? "en-US-GuyNeural");
     setCaptionStyleId(config.caption_style_id ?? "kinetic_yellow_pop");
     setCustomTopic(config.custom_niche_prompt ?? "");
     setCharacterGuidance(config.character_guidance ?? "");
+    setAccentColor(config.accent_color ?? "");
+    setPacingMode(config.pacing_mode ?? "snappy_1_5s");
+    setCameraOverride(config.camera_override || "default");
     setAutoPublish(Boolean(config.auto_publish));
     setPublishYoutube(config.platforms?.youtube ?? true);
     setPublishInstagram(config.platforms?.instagram ?? true);
     setDailyLimit(config.daily_publish_limit ?? 1);
-  }, [config]);
+  }, [config, isDirty]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -68,6 +75,9 @@ export function AutopilotCustomizationCard({
           visual_style_id: visualStyleId,
           voice_id: voiceId,
           caption_style_id: captionStyleId,
+          accent_color: accentColor,
+          pacing_mode: pacingMode,
+          camera_override: cameraOverride === "default" ? "" : cameraOverride,
           custom_niche_prompt: customTopic,
           character_guidance: characterGuidance,
           auto_publish: autoPublish,
@@ -76,6 +86,7 @@ export function AutopilotCustomizationCard({
         }),
       });
       if (!res.ok) throw new Error("Failed to save Autopilot settings");
+      setIsDirty(false);
       toast.success("Autopilot pipeline customization saved.");
       await onRefresh();
     } catch (err) {
@@ -117,7 +128,7 @@ export function AutopilotCustomizationCard({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onChange={() => setIsDirty(true)}>
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Script Language</Label>
           <Select value={language} onValueChange={setLanguage}>
@@ -195,9 +206,50 @@ export function AutopilotCustomizationCard({
             </SelectContent>
           </Select>
         </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Pacing Speed</Label>
+          <Select value={pacingMode} onValueChange={(v) => { setIsDirty(true); setPacingMode(v); }}>
+            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="snappy_1_5s">1.5s Snappy Cuts (Paper Billions)</SelectItem>
+              <SelectItem value="balanced_3s">3s Balanced</SelectItem>
+              <SelectItem value="cinematic_5s">5s Slow Cinema</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Camera Override</Label>
+          <Select value={cameraOverride} onValueChange={(v) => { setIsDirty(true); setCameraOverride(v); }}>
+            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="default">Template Default</SelectItem>
+              <SelectItem value="whip_pan + reaction_zoom">Whip Pan + Zoom</SelectItem>
+              <SelectItem value="map_pan + continent_zoom">Map Pan + Zoom</SelectItem>
+              <SelectItem value="slow_drone_push">Slow Drone Push</SelectItem>
+              <SelectItem value="dolly_in + orbit">3D Orbit Dolly</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Accent Color Override</Label>
+          <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-background px-3">
+            {["#22C55E", "#FACC15", "#38BDF8", "#EF4444", "#F472B6", "#F59E0B"].map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => { setIsDirty(true); setAccentColor(hex); }}
+                aria-label={`Set accent ${hex}`}
+                className={`size-4 rounded-full border ${accentColor === hex ? "ring-2 ring-primary border-white" : "border-white/40"}`}
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2" onChange={() => setIsDirty(true)}>
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Custom Topic / Niche Override (Optional)</Label>
           <Input

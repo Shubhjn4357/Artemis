@@ -165,21 +165,13 @@ export default function SettingsPage() {
         </CollapsiblePanel>
 
         <CollapsiblePanel
-          title="Cloud GPU & Local Models (/data Bucket)"
-          subtitle="Download open video-editing & video-generation models at runtime"
-          badge="RTX Pro 6000"
+          title="AI & Local Models (/data Bucket)"
+          subtitle="All script, vision, voice, and video generation models run locally or on your HF GPU server — no Gemini API key required."
+          badge="Local + HF GPU"
           icon={<Sparkles className="size-4 text-emerald-500" />}
           defaultOpen
         >
           <CloudGpuModelsSettings />
-        </CollapsiblePanel>
-
-        <CollapsiblePanel
-          title="AI Model & Keys"
-          subtitle="Pick your Gemini model, API key, and YouTube cookies"
-          icon={<Bot className="size-4 text-purple-500" />}
-        >
-          <AISettings prefs={prefs} onChange={updatePrefs} disabled={saveAction.running} />
         </CollapsiblePanel>
 
         <CollapsiblePanel

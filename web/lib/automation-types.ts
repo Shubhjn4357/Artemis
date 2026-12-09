@@ -17,6 +17,9 @@ export interface AutomationConfig {
   visual_style_id?: string;
   voice_id?: string;
   caption_style_id?: string;
+  accent_color?: string;
+  pacing_mode?: string;
+  camera_override?: string;
   custom_niche_prompt?: string;
   character_guidance?: string;
   platforms: { youtube: boolean; instagram: boolean };
