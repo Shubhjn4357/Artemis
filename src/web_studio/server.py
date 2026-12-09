@@ -72,6 +72,8 @@ from src.web_studio.timeline_engine import render_multitrack_timeline
 async def _retention_sweep_loop():
     """Periodically sweeps video/temp assets older than 48h while the server runs."""
     from src.asset_retention import cleanup_expired_assets
+    # Allow initial health/Settings traffic to settle before background /data FUSE sweep
+    await asyncio.sleep(20)
     while True:
         try:
             await asyncio.to_thread(cleanup_expired_assets)
@@ -147,8 +149,9 @@ async def index_page():
 
 @app.get("/api/status")
 async def api_status():
-    """Returns local system telemetry and hardware acceleration status."""
-    return api_success(status="online", hardware=get_system_telemetry())
+    """Returns local system telemetry and hardware acceleration status without blocking event loop."""
+    hw = await asyncio.to_thread(get_system_telemetry)
+    return api_success(status="online", hardware=hw)
 
 
 @app.get("/api/templates")
@@ -160,13 +163,14 @@ async def api_templates():
 @app.get("/api/clips")
 async def api_clips():
     """Lists all generated video shorts and master edits."""
-    return api_success(clips=list_studio_clips())
+    clips = await asyncio.to_thread(list_studio_clips)
+    return api_success(clips=clips)
 
 
 @app.get("/api/clips/{clip_id}")
 async def api_clip_details(clip_id: str):
     """Retrieves full transcript and virality rationale for a single clip."""
-    clip = get_clip_by_id(clip_id)
+    clip = await asyncio.to_thread(get_clip_by_id, clip_id)
     if not clip:
         raise HTTPException(status_code=404, detail=f"Clip '{clip_id}' not found")
     return api_success(clip)
@@ -175,7 +179,8 @@ async def api_clip_details(clip_id: str):
 @app.get("/api/projects")
 async def api_list_projects():
     """Lists all active and completed video ingest projects for the dashboard."""
-    return api_success(projects=list_projects())
+    projects = await asyncio.to_thread(list_projects)
+    return api_success(projects=projects)
 
 
 @app.get("/api/projects/{project_id}")

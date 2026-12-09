@@ -81,8 +81,8 @@ export default function SettingsPage() {
     const hdrs = getBackendRequestHeaders();
     try {
       const [fontsRes, prefsRes] = await Promise.all([
-        fetch(`${getApiBase()}/fonts`, { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(7000) }).catch(() => null),
-        fetch(`${getApiBase()}/preferences`, { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(7000) }),
+        fetch(`${getApiBase()}/fonts`, { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(24_000) }).catch(() => null),
+        fetch(`${getApiBase()}/preferences`, { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(24_000) }),
       ]);
       if (fontsRes?.ok) {
         const fData = await fontsRes.json().catch(() => ({}));
@@ -99,7 +99,8 @@ export default function SettingsPage() {
       setSavedSnapshot(JSON.stringify(merged));
       setSyncWarning(null);
     } catch (err) {
-      setSyncWarning(err instanceof Error ? err.message : "Could not reach backend server.");
+      const msg = err instanceof Error ? err.message : "Could not reach backend server.";
+      setSyncWarning(/timed?\s*out|aborted/i.test(msg) ? "Request to backend server timed out." : msg);
     }
   }, []);
 

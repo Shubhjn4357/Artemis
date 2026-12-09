@@ -18,21 +18,11 @@ from src.video_studio.wan_animator import (
 
 def audit_wan_capabilities() -> Dict[str, Any]:
     """Honest runtime audit of Wan 2.2 / Wan 2.1 / ComfyUI / ZeroGPU Space capabilities."""
-    import importlib.util
+    from utils.hw_accel import fast_cuda_probe
 
     cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
     comfy_url = is_comfyui_available()
-    has_torch = importlib.util.find_spec("torch") is not None
-    cuda_ok = False
-    vram_gb = 0.0
-    if has_torch:
-        try:
-            import torch  # type: ignore
-            cuda_ok = bool(torch.cuda.is_available())
-            if cuda_ok:
-                vram_gb = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2)
-        except Exception:
-            cuda_ok = False
+    cuda_ok, vram_gb = fast_cuda_probe()
 
     def _cached(repo: str) -> bool:
         slug = repo.replace("/", "--")

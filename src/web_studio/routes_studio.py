@@ -349,10 +349,12 @@ async def list_styles_registry():
 
 @studio_router.get("/video-models")
 async def list_video_models():
+    import asyncio
     from src.video_engine.model_router import get_full_capability_matrix
     from src.video_studio.remote_video_spaces import VIDEO_MODEL_OPTIONS
 
-    return {"ok": True, "models": VIDEO_MODEL_OPTIONS, "capabilities": get_full_capability_matrix()}
+    caps = await asyncio.to_thread(get_full_capability_matrix)
+    return {"ok": True, "models": VIDEO_MODEL_OPTIONS, "capabilities": caps}
 
 
 @studio_router.post("/video-projects/{project_id}/save-autopilot-profile")

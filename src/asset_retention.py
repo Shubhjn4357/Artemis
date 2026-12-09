@@ -54,6 +54,7 @@ _PROTECTED_JSON_NAMES = {
 }
 
 _CLEANUP_LOCK = threading.Lock()
+_RETENTION_STATUS_CACHE: Dict[Tuple[str, str], Tuple[float, Dict[str, Any]]] = {}
 _LAST_CLEANUP_STATS: Dict[str, Any] = {
     "last_run_at": None,
     "retention_hours": DEFAULT_RETENTION_HOURS,
@@ -107,17 +108,15 @@ def _managed_media_dirs() -> List[Tuple[Path, bool]]:
     Excludes hf_cache, torch_cache, assets/fonts, and root database mounts.
     """
     ref_tmp = Path(os.getenv("TMPDIR") or os.getenv("TEMP") or "/tmp") / "studio_refs"
+    # Note: OUTPUT_DIR is walked recursively once, so avoid duplicating ready_to_upload/exports/voiceover
     dirs: List[Tuple[Path, bool]] = [
-        (OUTPUT_DIR / "ready_to_upload", True),
-        (OUTPUT_DIR / "exports", True),
-        (OUTPUT_DIR / "voiceover", True),
         (OUTPUT_DIR, True),
         (WORKSPACE_DIR / "nexus_tmp", False),
         (WORKSPACE_DIR / "broll_cache", False),
         (WORKSPACE_DIR / "animation" / "episodes", True),
         (WORKSPACE_DIR / "studio_refs", False),
         (RAW_DIR, False),
-        (WORKSPACE_DIR, False),  # only media extensions deleted via _MEDIA_EXTS guard
+        (WORKSPACE_DIR, False),  # only media extensions deleted via _MEDIA_EXTS guard (top-level only)
     ]
     data_dir = Path("/data")
     if data_dir.is_dir():
@@ -340,6 +339,7 @@ def cleanup_expired_assets(max_age_hours: Optional[float] = None, dry_run: bool 
         }
         if not dry_run:
             _LAST_CLEANUP_STATS.update(summary)
+        _RETENTION_STATUS_CACHE.clear()
         return summary
 
 
@@ -396,28 +396,87 @@ def find_expired_asset_record(filename_or_path: str) -> Optional[Dict[str, Any]]
     return None
 
 
-def get_retention_status() -> Dict[str, Any]:
-    """Returns current storage footprint across managed video/scratch folders + retention policy."""
+def _fast_scandir_media(
+    base_dir: Path,
+    *,
+    recursive: bool,
+    seen: Set[str],
+    deadline_ts: float,
+    max_entries: int = 2500,
+) -> Tuple[int, int, bool]:
+    """Iterative non-blocking os.scandir walker bounded by time & entry limits for FUSE/network buckets."""
     total_bytes = 0
     total_files = 0
-    seen: Set[Path] = set()
-    for base_dir, _ in _managed_media_dirs():
-        if not base_dir.exists():
+    partial = False
+    scanned = 0
+    stack: List[str] = [str(base_dir)]
+
+    while stack:
+        if time.monotonic() >= deadline_ts or scanned >= max_entries:
+            partial = True
+            break
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    scanned += 1
+                    if scanned >= max_entries or time.monotonic() >= deadline_ts:
+                        partial = True
+                        break
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            if recursive:
+                                stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=False):
+                            ext = os.path.splitext(entry.name)[1].lower()
+                            if ext not in _MEDIA_EXTS:
+                                continue
+                            if entry.path not in seen:
+                                seen.add(entry.path)
+                                total_bytes += entry.stat(follow_symlinks=False).st_size
+                                total_files += 1
+                    except Exception:
+                        continue
+        except Exception:
             continue
-        it = base_dir.rglob("*") if base_dir != WORKSPACE_DIR else base_dir.iterdir()
-        for item in it:
-            try:
-                if item.is_file() and item.suffix.lower() in _MEDIA_EXTS:
-                    res = item.resolve()
-                    if res not in seen:
-                        seen.add(res)
-                        total_bytes += item.stat().st_size
-                        total_files += 1
-            except Exception:
-                continue
-    return {
+    return total_files, total_bytes, partial
+
+
+def get_retention_status() -> Dict[str, Any]:
+    """Returns storage footprint across managed video/scratch folders with a 60s TTL cache and 1.2s FUSE budget."""
+    cache_key = (str(OUTPUT_DIR), str(WORKSPACE_DIR))
+    cached = _RETENTION_STATUS_CACHE.get(cache_key)
+    if cached and (time.monotonic() - cached[0]) < 60.0:
+        return dict(cached[1])
+
+    total_bytes = 0
+    total_files = 0
+    partial = False
+    seen: Set[str] = set()
+    deadline_ts = time.monotonic() + 1.2
+
+    for base_dir, _ in _managed_media_dirs():
+        if time.monotonic() >= deadline_ts:
+            partial = True
+            break
+        if not base_dir.exists() or not base_dir.is_dir():
+            continue
+        f_cnt, b_cnt, is_part = _fast_scandir_media(
+            base_dir,
+            recursive=(base_dir != WORKSPACE_DIR),
+            seen=seen,
+            deadline_ts=deadline_ts,
+        )
+        total_files += f_cnt
+        total_bytes += b_cnt
+        partial = partial or is_part
+
+    result = {
         "retention_hours": DEFAULT_RETENTION_HOURS,
         "managed_files": total_files,
         "managed_size_mb": round(total_bytes / (1024 * 1024), 2),
+        "scan_partial": partial,
         "last_cleanup": dict(_LAST_CLEANUP_STATS),
     }
+    _RETENTION_STATUS_CACHE[cache_key] = (time.monotonic(), result)
+    return dict(result)

@@ -12,7 +12,7 @@
     "crons": ["*/5 * * * *"]
   },
   "vars": {
-    "BACKEND_URL": "http://192.168.29.56:8000",
+    "BACKEND_URL": "https://shubhjn-artemis-backend.hf.space",
     "NEXT_PUBLIC_APP_NAME": "Artemis Studio"
   },
   "d1_databases": [

@@ -4,8 +4,10 @@ Provides Intel Quick Sync Video (h264_qsv) detection with automatic CPU libx264 
 and DirectML (DmlExecutionProvider) verification for background removal and thumbnails.
 """
 
+import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -17,6 +19,37 @@ if str(_ROOT_DIR) not in sys.path:
 from src.config import FFMPEG_BIN
 
 _HW_CACHE: Optional[dict] = None
+_HW_PROBE_STARTED = False
+_CUDA_CACHE: Optional[tuple[bool, float]] = None
+
+
+def fast_cuda_probe() -> tuple[bool, float]:
+    """Non-blocking CUDA availability + VRAM probe avoiding 10-25s cold torch imports when no NVIDIA GPU exists."""
+    global _CUDA_CACHE
+    if _CUDA_CACHE is not None:
+        return _CUDA_CACHE
+    if "torch" in sys.modules:
+        try:
+            t_mod = sys.modules["torch"]
+            ok = bool(t_mod.cuda.is_available())
+            vram = round(t_mod.cuda.get_device_properties(0).total_memory / (1024**3), 2) if ok else 0.0
+            _CUDA_CACHE = (ok, vram)
+            return _CUDA_CACHE
+        except Exception:
+            pass
+    has_nvidia_hw = bool(shutil.which("nvidia-smi") or Path("/dev/nvidia0").exists())
+    if not has_nvidia_hw:
+        _CUDA_CACHE = (False, 0.0)
+        return _CUDA_CACHE
+    try:
+        import torch  # type: ignore
+        ok = bool(torch.cuda.is_available())
+        vram = round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 2) if ok else 0.0
+        _CUDA_CACHE = (ok, vram)
+        return _CUDA_CACHE
+    except Exception:
+        _CUDA_CACHE = (False, 0.0)
+        return _CUDA_CACHE
 
 QSV_ENCODER_ARGS = [
     "-c:v", "h264_qsv",
@@ -95,22 +128,25 @@ def test_directml_provider() -> bool:
         return False
 
 
-def detect_hw_accel(force_refresh: bool = False) -> dict:
+def detect_hw_accel(force_refresh: bool = False, non_blocking: bool = False) -> dict:
     """
     Detects hardware acceleration capabilities (Intel QSV & DirectML).
     Results are cached across stages to eliminate repeated dummy encodes.
-    
-    Returns:
-        dict: {
-            'qsv_available': bool,
-            'directml_available': bool,
-            'active_encoder': 'h264_qsv' | 'libx264',
-            'encoder_args': list[str]
-        }
     """
-    global _HW_CACHE
+    global _HW_CACHE, _HW_PROBE_STARTED
     if _HW_CACHE is not None and not force_refresh:
         return _HW_CACHE
+
+    if non_blocking and not force_refresh:
+        if not _HW_PROBE_STARTED:
+            _HW_PROBE_STARTED = True
+            threading.Thread(target=detect_hw_accel, kwargs={"force_refresh": False, "non_blocking": False}, daemon=True).start()
+        return {
+            "qsv_available": False,
+            "directml_available": False,
+            "active_encoder": "libx264",
+            "encoder_args": list(CPU_ENCODER_ARGS),
+        }
 
     qsv = test_qsv_encoder()
     dml = test_directml_provider()

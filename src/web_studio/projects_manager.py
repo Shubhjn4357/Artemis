@@ -48,7 +48,13 @@ def _load_projects_store() -> List[Dict[str, Any]]:
                 # Auto-cancel orphaned stuck tasks from previous sessions on restart
                 is_stale = float(p.get("created_timestamp") or 0.0) < (_SESSION_BOOT_TIME - 1.0)
                 if is_stale and p.get("status") in ("processing", "queued", "pending", "running"):
-                    has_clips = any(clean_id in mp4.name for mp4 in OUTPUT_DIR.glob("**/*.mp4"))
+                    scan_dirs = (OUTPUT_DIR, OUTPUT_DIR / "ready_to_upload", OUTPUT_DIR / "exports")
+                    has_clips = any(
+                        clean_id in mp4.name
+                        for d in scan_dirs
+                        if d.is_dir()
+                        for mp4 in d.glob("*.mp4")
+                    )
                     if has_clips:
                         p["status"], p["progress"], p["progress_message"] = "completed", 100.0, "Clips ready"
                     else:

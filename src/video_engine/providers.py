@@ -371,16 +371,13 @@ class Wan22Provider(BaseVideoProvider):
     id = "wan_2_2"
 
     def get_capabilities(self) -> ModelCapabilities:
+        from utils.hw_accel import fast_cuda_probe
+
         comfy_url = is_comfyui_available()
         cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
         cached22 = (cache_dir / "Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists()
         cached21 = (cache_dir / "Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists()
-        cuda_ok = False
-        try:
-            import torch  # type: ignore
-            cuda_ok = bool(torch.cuda.is_available())
-        except Exception:
-            cuda_ok = False
+        cuda_ok, _ = fast_cuda_probe()
         avail = bool(comfy_url) or (cuda_ok and (cached22 or cached21))
         return ModelCapabilities(
             model_id="Wan-AI/Wan2.2-TI2V-5B-Diffusers" if cached22 or not cached21 else "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",

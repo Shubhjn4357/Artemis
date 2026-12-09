@@ -66,24 +66,29 @@ export function CloudGpuModelsSettings() {
     }
   };
 
+  const formatGpuError = (err: unknown): string => {
+    const raw = err instanceof Error ? err.message : String(err || "Could not connect to GPU & Model server");
+    if (/timed?\s*out|aborted/i.test(raw)) {
+      return "GPU server request timed out while reading /data cache & model status. Verify the Backend URL above or wait for HF Space wakeup, then click Retry.";
+    }
+    return raw;
+  };
+
   const fetchGpuStatus = useCallback(async () => {
     setFetchError(null);
     const hdrs = getBackendRequestHeaders();
     try {
-      const [gpuRes, vmRes, retRes, localRes] = await Promise.all([
-        fetch("/api/gpu/status", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(10_000) }),
-        fetch("/api/video-models", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(8_000) }).catch(() => null),
-        fetch("/api/system/retention", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(8_000) }).catch(() => null),
-        fetch("/api/models/local/status", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(8_000) }).catch(() => null),
+      const [gpuSettled, vmSettled, retSettled, localSettled] = await Promise.allSettled([
+        fetch("/api/gpu/status", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(28_000) }),
+        fetch("/api/video-models", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(25_000) }),
+        fetch("/api/system/retention", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(25_000) }),
+        fetch("/api/models/local/status", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(25_000) }),
       ]);
-      const d = await safeJson(gpuRes);
-      if (!gpuRes.ok) {
-        const msg = String(d.error || d.detail || `GPU status failed (HTTP ${gpuRes.status})`);
-        setFetchError(msg);
-        throw new Error(msg);
-      }
-      setStorage((d.storage as StorageBucketInfo) || null);
-      setModels(Array.isArray(d.models) ? (d.models as GpuModelInfo[]) : []);
+
+      const gpuRes = gpuSettled.status === "fulfilled" ? gpuSettled.value : null;
+      const vmRes = vmSettled.status === "fulfilled" ? vmSettled.value : null;
+      const retRes = retSettled.status === "fulfilled" ? retSettled.value : null;
+      const localRes = localSettled.status === "fulfilled" ? localSettled.value : null;
 
       if (vmRes?.ok) {
         const vm = await safeJson(vmRes);
@@ -106,11 +111,26 @@ export function CloudGpuModelsSettings() {
           ollama_available: Boolean(ollama.available),
         });
       }
+
+      if (!gpuRes) {
+        const reason = gpuSettled.status === "rejected" ? formatGpuError(gpuSettled.reason) : "GPU server unreachable";
+        setFetchError(reason);
+        throw new Error(reason);
+      }
+
+      const d = await safeJson(gpuRes);
+      if (!gpuRes.ok) {
+        const msg = String(d.error || d.detail || `GPU status failed (HTTP ${gpuRes.status})`);
+        setFetchError(msg);
+        throw new Error(msg);
+      }
+      setStorage((d.storage as StorageBucketInfo) || null);
+      setModels(Array.isArray(d.models) ? (d.models as GpuModelInfo[]) : []);
       return d;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not connect to GPU & Model server";
+      const msg = formatGpuError(err);
       setFetchError(msg);
-      throw err;
+      throw new Error(msg);
     } finally {
       setLoadingInitial(false);
     }

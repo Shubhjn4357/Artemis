@@ -41,13 +41,24 @@ function pickProxyTimeoutMs(method: string, subPath: string): number {
   ) {
     return 180_000;
   }
+  if (
+    low.startsWith("gpu/") ||
+    low.includes("video-models") ||
+    low.startsWith("models/") ||
+    low.startsWith("director/") ||
+    low.startsWith("system/") ||
+    low === "status" ||
+    low === "preferences"
+  ) {
+    return 20_000;
+  }
   if (method === "POST" || method === "PATCH" || method === "PUT") {
     return 45_000;
   }
   if (low.startsWith("media/")) {
     return 120_000;
   }
-  return 10_000;
+  return 15_000;
 }
 
 /**

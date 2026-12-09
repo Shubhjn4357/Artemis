@@ -65,7 +65,7 @@ def format_timecode(seconds: float) -> str:
 
 def get_system_telemetry() -> Dict[str, Any]:
     """Retrieves hardware acceleration and resource pressure metrics."""
-    hw = detect_hw_accel()
+    hw = detect_hw_accel(non_blocking=True)
     avail_mb = get_available_memory_mb()
     tier, tier_cfg = detect_pressure_tier(avail_mb)
     thermal = get_thermal_load_status()

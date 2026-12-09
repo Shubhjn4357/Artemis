@@ -20,6 +20,14 @@ function emitBackendChanged(url: string | null) {
   }
 }
 
+function formatConnectionError(err: unknown, fallback: string): string {
+  const msg = err instanceof Error ? err.message : String(err || fallback);
+  if (/timed?\s*out|aborted/i.test(msg)) {
+    return "Connection timed out waiting for backend response. Verify the Space is awake/URL is correct and click Test.";
+  }
+  return msg || fallback;
+}
+
 export function BackendConnectionSettings() {
   const [url, setUrl] = useState<string>(DEFAULT_BACKEND_URL);
   const [connectionState, setConnectionState] = useState<{
@@ -40,7 +48,7 @@ export function BackendConnectionSettings() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "test", url: check.url }),
-        signal: AbortSignal.timeout(13_000),
+        signal: AbortSignal.timeout(26_000),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.reachable) {
@@ -53,7 +61,7 @@ export function BackendConnectionSettings() {
     } catch (err) {
       setConnectionState({
         type: "error",
-        message: err instanceof Error ? err.message : "Backend unreachable",
+        message: formatConnectionError(err, "Backend unreachable"),
       });
     }
   }, []);
@@ -66,7 +74,7 @@ export function BackendConnectionSettings() {
       if (local) {
         setUrl(local);
       }
-      fetch("/api/settings/backend-url", { signal: AbortSignal.timeout(5000) })
+      fetch("/api/settings/backend-url", { signal: AbortSignal.timeout(12_000) })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (!active) return;
@@ -97,7 +105,7 @@ export function BackendConnectionSettings() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "test", url: check.url }),
-        signal: AbortSignal.timeout(13_000),
+        signal: AbortSignal.timeout(26_000),
       });
       const data = await res.json().catch(() => ({}));
       setProgress(90);

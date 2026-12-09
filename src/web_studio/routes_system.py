@@ -5,6 +5,7 @@ Provides endpoints for API key lifecycle, feature tours, notifications, and crea
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from datetime import datetime
@@ -294,16 +295,18 @@ async def get_tunnel_status():
 
 @system_router.get("/system/retention")
 async def get_system_retention():
-    """Returns 48-hour auto-cleanup policy, managed storage size, and last cleanup summary."""
+    """Returns 48-hour auto-cleanup policy, managed storage size, and last cleanup summary off event loop."""
     from src.asset_retention import get_retention_status
 
-    return {"ok": True, **get_retention_status()}
+    data = await asyncio.to_thread(get_retention_status)
+    return {"ok": True, **data}
 
 
 @system_router.post("/system/retention/cleanup")
 async def trigger_system_retention_cleanup(max_age_hours: Optional[float] = None):
-    """Runs the 48h auto-cleanup sweep on demand to remove expired videos and temp scratch files."""
+    """Runs the 48h auto-cleanup sweep on demand off the main event loop."""
     from src.asset_retention import cleanup_expired_assets, get_retention_status
 
-    summary = cleanup_expired_assets(max_age_hours=max_age_hours)
-    return {**summary, "status_after": get_retention_status()}
+    summary = await asyncio.to_thread(cleanup_expired_assets, max_age_hours=max_age_hours)
+    status_after = await asyncio.to_thread(get_retention_status)
+    return {**summary, "status_after": status_after}

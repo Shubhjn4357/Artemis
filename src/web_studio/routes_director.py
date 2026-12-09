@@ -342,10 +342,15 @@ async def export_director_project(project_id: str):
 @director_router.get("/models")
 async def get_director_capabilities():
     """Returns truthful model capabilities across Seedance 2.5, MiniMax H3, Kling 4.0, Wan 2.2, LTX, and Animator."""
+    import asyncio
     from src.video_engine.model_router import get_full_capability_matrix
     from src.video_engine.wan_adapter import audit_wan_capabilities
 
-    return api_success(models=get_full_capability_matrix(), wan_host_audit=audit_wan_capabilities())
+    models, wan_audit = await asyncio.gather(
+        asyncio.to_thread(get_full_capability_matrix),
+        asyncio.to_thread(audit_wan_capabilities),
+    )
+    return api_success(models=models, wan_host_audit=wan_audit)
 
 
 class RouteShotPreviewRequest(BaseModel):

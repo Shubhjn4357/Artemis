@@ -100,11 +100,28 @@ def get_storage_bucket_info() -> Dict[str, Any]:
         free_gb, total_gb = 0.0, 0.0
 
     cached_models: List[str] = []
+    seen_cached: set[str] = set()
     hub_dir = hf_cache / "hub"
     if hub_dir.is_dir():
-        for entry in hub_dir.iterdir():
-            if entry.is_dir() and entry.name.startswith("models--"):
-                cached_models.append(entry.name.replace("models--", "").replace("--", "/"))
+        try:
+            for entry in hub_dir.iterdir():
+                if entry.is_dir() and entry.name.startswith("models--"):
+                    repo_name = entry.name[len("models--") :].replace("--", "/", 1)
+                    if repo_name and repo_name not in seen_cached:
+                        seen_cached.add(repo_name)
+                        cached_models.append(repo_name)
+        except Exception:
+            pass
+    if hf_cache.is_dir():
+        try:
+            for entry in hf_cache.iterdir():
+                if entry.is_dir() and "--" in entry.name and not entry.name.startswith("models--"):
+                    repo_name = entry.name.replace("--", "/", 1)
+                    if repo_name and repo_name not in seen_cached:
+                        seen_cached.add(repo_name)
+                        cached_models.append(repo_name)
+        except Exception:
+            pass
 
     return {
         "bucket_mounted": mounted,

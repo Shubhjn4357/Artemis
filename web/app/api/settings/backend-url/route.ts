@@ -31,13 +31,13 @@ export async function POST(req: NextRequest) {
       try {
         let res = await fetch(`${check.url}/api/status`, {
           headers: { Accept: "application/json" },
-          signal: AbortSignal.timeout(12_000),
+          signal: AbortSignal.timeout(15_000),
           cache: "no-store",
         });
         if (res.status === 404) {
           res = await fetch(`${check.url}/api/health`, {
             headers: { Accept: "application/json" },
-            signal: AbortSignal.timeout(10_000),
+            signal: AbortSignal.timeout(6_000),
             cache: "no-store",
           });
         }

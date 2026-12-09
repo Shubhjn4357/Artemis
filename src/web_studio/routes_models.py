@@ -67,47 +67,44 @@ def _has_module(name: str) -> bool:
 
 @models_router.get("/status")
 async def get_local_models_status() -> Dict[str, Any]:
-    """Return real availability of local AI models and media engines."""
+    """Return real availability of local AI models and media engines without blocking event loop."""
     import asyncio
     from src.config import get_ffmpeg_paths
+    from utils.hw_accel import fast_cuda_probe
 
-    cfg = _load_config()
-    ollama = await asyncio.to_thread(_probe_ollama, cfg.get("ollama_url", "http://localhost:11434"))
-    ffmpeg_cmd, ffprobe_cmd = get_ffmpeg_paths()
-    ffmpeg_ok = bool(ffmpeg_cmd and (shutil.which(ffmpeg_cmd) or Path(ffmpeg_cmd).exists()))
-    ffprobe_ok = bool(ffprobe_cmd and (shutil.which(ffprobe_cmd) or Path(ffprobe_cmd).exists()))
+    def _collect_status() -> Dict[str, Any]:
+        cfg = _load_config()
+        ollama = _probe_ollama(cfg.get("ollama_url", "http://localhost:11434"))
+        ffmpeg_cmd, ffprobe_cmd = get_ffmpeg_paths()
+        ffmpeg_ok = bool(ffmpeg_cmd and (shutil.which(ffmpeg_cmd) or Path(ffmpeg_cmd).exists()))
+        ffprobe_ok = bool(ffprobe_cmd and (shutil.which(ffprobe_cmd) or Path(ffprobe_cmd).exists()))
 
-    has_faster_whisper = _has_module("faster_whisper")
-    has_whisper = _has_module("whisper")
-    has_torch = _has_module("torch")
-    cuda_available = False
-    if has_torch:
-        try:
-            import torch  # type: ignore
-            cuda_available = bool(torch.cuda.is_available())
-        except Exception:
-            cuda_available = False
+        has_faster_whisper = _has_module("faster_whisper")
+        has_whisper = _has_module("whisper")
+        cuda_available, _ = fast_cuda_probe()
 
-    return {
-        "config": cfg,
-        "ollama": ollama,
-        "whisper": {
-            "available": has_faster_whisper or has_whisper,
-            "backend": "faster-whisper" if has_faster_whisper else ("openai-whisper" if has_whisper else None),
-            "cuda_available": cuda_available,
-            "supported_sizes": ["tiny", "base", "small", "medium", "large-v3"],
-        },
-        "vision": {
-            "mediapipe": _has_module("mediapipe"),
-            "rembg": _has_module("rembg"),
-            "opencv": _has_module("cv2"),
-        },
-        "media_engine": {
-            "ffmpeg": ffmpeg_ok,
-            "ffmpeg_path": ffmpeg_cmd,
-            "ffprobe": ffprobe_ok,
-        },
-    }
+        return {
+            "config": cfg,
+            "ollama": ollama,
+            "whisper": {
+                "available": has_faster_whisper or has_whisper,
+                "backend": "faster-whisper" if has_faster_whisper else ("openai-whisper" if has_whisper else None),
+                "cuda_available": cuda_available,
+                "supported_sizes": ["tiny", "base", "small", "medium", "large-v3"],
+            },
+            "vision": {
+                "mediapipe": _has_module("mediapipe"),
+                "rembg": _has_module("rembg"),
+                "opencv": _has_module("cv2"),
+            },
+            "media_engine": {
+                "ffmpeg": ffmpeg_ok,
+                "ffmpeg_path": ffmpeg_cmd,
+                "ffprobe": ffprobe_ok,
+            },
+        }
+
+    return await asyncio.to_thread(_collect_status)
 
 
 class UpdateLocalModelConfig(BaseModel):
