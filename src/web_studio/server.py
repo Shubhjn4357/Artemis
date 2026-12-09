@@ -88,8 +88,7 @@ async def lifespan(app: FastAPI):
     task_queue.set_broadcaster(broadcaster)
     auto_cancel_stale_projects()
     task_queue.auto_cancel_stale_jobs()
-    from src.web_studio.routes_automation import resume_autopilot_if_enabled
-    resume_autopilot_if_enabled()
+    # Do not auto-spawn heavy Autopilot render loops on container boot (prevents OOM/restart loops)
     retention_task = asyncio.create_task(_retention_sweep_loop())
     try:
         yield
