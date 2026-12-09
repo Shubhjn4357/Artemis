@@ -195,6 +195,7 @@ export function CloudGpuModelsSettings() {
         if (!res.ok) throw new Error(String(d.detail || d.error || "Download failed"));
         setProgress(95);
         if (d.storage) setStorage(d.storage as StorageBucketInfo);
+        void fetchGpuStatus().catch(() => null);
         return `Cached ${modelId} (${String(d.elapsed_sec ?? 0)}s)`;
       } finally {
         setDownloadingId(null);
@@ -399,31 +400,6 @@ export function CloudGpuModelsSettings() {
         </div>
       )}
 
-      <div className="space-y-3 rounded-2xl bg-background/60 p-4 text-xs">
-        <p className="font-medium text-foreground">Test GPU Edit Planner &amp; Wan Video Generator</p>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe a character scene or story..."
-            className="h-9 flex-1 border-0 bg-muted/40 text-xs"
-          />
-          <div className="flex gap-2">
-            <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void planAction.run()} className="flex-1 sm:flex-none">
-              <Sparkles className="mr-1.5 size-3.5" />
-              {planAction.running ? "Planning..." : "Edit Plan"}
-            </Button>
-            <Button type="button" size="sm" disabled={busy} onClick={() => void videoAction.run()} className="flex-1 sm:flex-none">
-              <Video className="mr-1.5 size-3.5" />
-              {videoAction.running ? "Generating..." : "Generate Video"}
-            </Button>
-          </div>
-        </div>
-        {planOutput && (
-          <pre className="max-h-48 overflow-auto rounded-xl bg-muted/50 p-3 text-[11px] text-foreground">{planOutput}</pre>
-        )}
-        {videoUrl && <video src={videoUrl} controls className="mt-2 max-h-64 w-full rounded-xl bg-black" />}
       </div>
-    </div>
   );
 }

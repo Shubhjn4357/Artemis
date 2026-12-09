@@ -76,6 +76,7 @@ export default function SettingsPage() {
   const [savedSnapshot, setSavedSnapshot] = useState<string>(JSON.stringify(DEFAULT_PREFS));
   const [availableFonts, setAvailableFonts] = useState<FontOption[]>([]);
   const [syncWarning, setSyncWarning] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"server" | "publishing" | "branding">("server");
 
   const loadSettingsData = useCallback(async () => {
     const hdrs = getBackendRequestHeaders();
@@ -189,117 +190,133 @@ export default function SettingsPage() {
           onDismiss={saveAction.clearReply}
         />
 
-        <CollapsiblePanel
-          title="Backend Connection"
-          subtitle="Connect your Hugging Face ZeroGPU Space or local FastAPI engine"
-          icon={<Server className="size-4 text-primary" />}
-          defaultOpen
-        >
-          <BackendConnectionSettings />
-        </CollapsiblePanel>
+        <div className="flex flex-wrap gap-1.5 rounded-xl bg-muted/40 p-1">
+          {[
+            { id: "server", label: "Server & GPU" },
+            { id: "publishing", label: "Publishing" },
+            { id: "branding", label: "Branding & Type" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id as "server" | "publishing" | "branding")}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                activeTab === tab.id
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-        <CollapsiblePanel
-          title="AI & Local Models (/data Bucket)"
-          subtitle="All script, vision, voice, and video generation models run locally or on your HF GPU server — no Gemini API key required."
-          badge="Local + HF GPU"
-          icon={<Sparkles className="size-4 text-emerald-500" />}
-          defaultOpen
-        >
-          <CloudGpuModelsSettings />
-        </CollapsiblePanel>
-
-        <CollapsiblePanel
-          title="Save & Upload Destination"
-          subtitle="Choose Google Drive or direct YouTube upload for finished clips"
-          icon={<Share2 className="size-4 text-sky-400" />}
-        >
-          <UploadPipelineSettings
-            prefs={prefs}
-            onChange={updatePrefs}
-            disabled={saveAction.running}
-          />
-        </CollapsiblePanel>
-
-        <CollapsiblePanel
-          title="Branding, Watermark & Default Tags"
-          subtitle="Default watermark placement, brand name, and social hashtags"
-          icon={<Tag className="size-4 text-emerald-500" />}
-        >
-          <BrandingSettings prefs={prefs} onChange={updatePrefs} disabled={saveAction.running} />
-        </CollapsiblePanel>
-
-        <CollapsiblePanel
-          title="Intro & Outro Clips"
-          subtitle="Automatically prepend or append branded clips to exports"
-          icon={<Clapperboard className="size-4 text-amber-500" />}
-        >
-          <IntroOutroSettings prefs={prefs} onChange={updatePrefs} disabled={saveAction.running} />
-        </CollapsiblePanel>
-
-        <CollapsiblePanel
-          title="Default Subtitle & Caption Typography"
-          subtitle="Default caption font family and font size"
-          icon={<Type className="size-4 text-blue-500" />}
-        >
-          <div className="grid gap-4 sm:grid-cols-2 pt-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Default Font</Label>
-              <Select
-                value={prefs.fontFamily}
-                onValueChange={(v) => updatePrefs({ fontFamily: v })}
-              >
-                <SelectTrigger className="h-9 text-xs border-0 bg-background/70">
-                  <SelectValue placeholder="Select font" />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableFonts.map((f) => (
-                    <FontSelectOption key={f.name} font={f} />
-                  ))}
-                  {availableFonts.length === 0 && (
-                    <FontSelectOption
-                      font={{
-                        name: "TikTokSans-Bold",
-                        display_name: "TikTok Sans Bold",
-                        scope: "system",
-                      }}
-                    />
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs">
-                <span>Font Size</span>
-                <span className="tabular-nums text-muted-foreground">{prefs.fontSize}px</span>
+        {activeTab === "server" && (
+          <div className="space-y-4">
+            <StudioSurface className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Server className="size-4 text-primary" />
+                <h2 className="text-sm font-semibold">Backend Connection</h2>
               </div>
-              <Slider
-                min={14}
-                max={48}
-                step={2}
-                value={[prefs.fontSize]}
-                onValueChange={([v]) => updatePrefs({ fontSize: v })}
-              />
-            </div>
-          </div>
-        </CollapsiblePanel>
+              <BackendConnectionSettings />
+            </StudioSurface>
 
-        <StudioSurface className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex size-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-              <CreditCard className="size-4" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold">ArtemisStudio Lifetime Pro</p>
-              <p className="text-xs text-muted-foreground">
-                Local &amp; ZeroGPU hybrid execution · Zero subscription fees
-              </p>
-            </div>
+            <StudioSurface className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="size-4 text-emerald-500" />
+                  <h2 className="text-sm font-semibold">GPU Models &amp; /data Cache</h2>
+                </div>
+                <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-500">
+                  ZeroGPU + Local
+                </span>
+              </div>
+              <CloudGpuModelsSettings />
+            </StudioSurface>
           </div>
-          <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-500">
-            Active
-          </span>
-        </StudioSurface>
+        )}
+
+        {activeTab === "publishing" && (
+          <StudioSurface className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Share2 className="size-4 text-sky-400" />
+              <h2 className="text-sm font-semibold">Save &amp; Upload Destination</h2>
+            </div>
+            <UploadPipelineSettings
+              prefs={prefs}
+              onChange={updatePrefs}
+              disabled={saveAction.running}
+            />
+          </StudioSurface>
+        )}
+
+        {activeTab === "branding" && (
+          <div className="space-y-4">
+            <StudioSurface className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Tag className="size-4 text-emerald-500" />
+                <h2 className="text-sm font-semibold">Branding &amp; Default Tags</h2>
+              </div>
+              <BrandingSettings prefs={prefs} onChange={updatePrefs} disabled={saveAction.running} />
+            </StudioSurface>
+
+            <StudioSurface className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Clapperboard className="size-4 text-amber-500" />
+                <h2 className="text-sm font-semibold">Intro &amp; Outro Clips</h2>
+              </div>
+              <IntroOutroSettings prefs={prefs} onChange={updatePrefs} disabled={saveAction.running} />
+            </StudioSurface>
+
+            <StudioSurface className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Type className="size-4 text-blue-500" />
+                <h2 className="text-sm font-semibold">Subtitle Typography</h2>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Default Font</Label>
+                  <Select
+                    value={prefs.fontFamily}
+                    onValueChange={(v) => updatePrefs({ fontFamily: v })}
+                  >
+                    <SelectTrigger className="h-9 text-xs border-0 bg-background/70">
+                      <SelectValue placeholder="Select font" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableFonts.map((f) => (
+                        <FontSelectOption key={f.name} font={f} />
+                      ))}
+                      {availableFonts.length === 0 && (
+                        <FontSelectOption
+                          font={{
+                            name: "TikTokSans-Bold",
+                            display_name: "TikTok Sans Bold",
+                            scope: "system",
+                          }}
+                        />
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span>Font Size</span>
+                    <span className="tabular-nums text-muted-foreground">{prefs.fontSize}px</span>
+                  </div>
+                  <Slider
+                    min={14}
+                    max={48}
+                    step={2}
+                    value={[prefs.fontSize]}
+                    onValueChange={([v]) => updatePrefs({ fontSize: v })}
+                  />
+                </div>
+              </div>
+            </StudioSurface>
+          </div>
+        )}
       </div>
 
       {(isDirty || saveAction.running) && (

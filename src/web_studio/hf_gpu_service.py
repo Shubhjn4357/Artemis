@@ -115,8 +115,9 @@ def get_storage_bucket_info() -> Dict[str, Any]:
     if hf_cache.is_dir():
         try:
             for entry in hf_cache.iterdir():
-                if entry.is_dir() and "--" in entry.name and not entry.name.startswith("models--"):
-                    repo_name = entry.name.replace("--", "/", 1)
+                if entry.is_dir() and "--" in entry.name:
+                    raw = entry.name[len("models--") :] if entry.name.startswith("models--") else entry.name
+                    repo_name = raw.replace("--", "/", 1)
                     if repo_name and repo_name not in seen_cached:
                         seen_cached.add(repo_name)
                         cached_models.append(repo_name)

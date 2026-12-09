@@ -204,11 +204,11 @@ async def patch_automation_config(req: ConfigPatchRequest):
 
 
 @automation_router.post("/enable")
-async def post_enable_automation(background_tasks: BackgroundTasks):
+async def post_enable_automation():
     store = get_autopilot_store()
     cfg = enable_autopilot(store)
     if not _cycle_running:
-        background_tasks.add_task(_run_cycle_bg, False, False)
+        threading.Thread(target=_run_cycle_bg, kwargs={"offline_research": False, "skip_publish": False}, daemon=True).start()
     return api_success({"config": cfg, "ui_status": "Researching", "cycle_started": True})
 
 
@@ -220,23 +220,23 @@ async def post_disable_automation():
 
 
 @automation_router.post("/cron-tick")
-async def post_cron_tick(background_tasks: BackgroundTasks):
+async def post_cron_tick():
     store = get_autopilot_store()
     cfg = store.get_config()
     if not cfg.get("enabled", False):
         return api_success({"status": "paused", "ran": False})
     if not _cycle_running:
-        background_tasks.add_task(_run_cycle_bg, False, False)
+        threading.Thread(target=_run_cycle_bg, kwargs={"offline_research": False, "skip_publish": False}, daemon=True).start()
         return api_success({"status": "triggered", "ran": True})
     return api_success({"status": "already_running", "ran": False})
 
 
 @automation_router.post("/run-once")
-async def post_run_once_cycle(background_tasks: BackgroundTasks):
+async def post_run_once_cycle():
     """Triggers a single end-to-end Research -> Character Script -> Render -> QA -> Publish cycle using current config."""
     if _cycle_running:
         return api_success({"status": "already_running", "triggered": False})
-    background_tasks.add_task(_run_cycle_bg, False, False, False)
+    threading.Thread(target=_run_cycle_bg, kwargs={"offline_research": False, "skip_publish": False, "continuous": False}, daemon=True).start()
     return api_success({"status": "triggered", "triggered": True})
 
 
