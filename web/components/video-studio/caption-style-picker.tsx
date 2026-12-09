@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Check, Subtitles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { CaptionStyleItem } from "@/lib/video-studio-types";
 
@@ -26,25 +25,39 @@ export function CaptionStylePicker({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
+        <button
           type="button"
-          variant="outline"
           disabled={disabled}
-          className="w-full justify-between bg-background border-border h-10 px-2.5"
+          className="w-full rounded-xl border border-border bg-background p-2 text-left transition-colors hover:bg-muted/40 disabled:opacity-50 space-y-2"
         >
-          <span className="flex items-center gap-2 min-w-0">
-            <Subtitles className="size-4 text-primary shrink-0" />
-            <span className="truncate text-xs font-medium">{selected?.name ?? "Caption Style"}</span>
-          </span>
-          <Badge variant="secondary" className="text-[10px] shrink-0">
-            {styles.length} Styles
-          </Badge>
-        </Button>
+          {selected && (
+            <div
+              className="h-12 w-full rounded-lg flex items-center justify-center px-3 border border-border/50"
+              style={{ background: selected.bg_color }}
+            >
+              <span
+                className={`text-xs font-extrabold tracking-tight ${selected.uppercase ? "uppercase" : ""}`}
+                style={{ color: selected.primary_color }}
+              >
+                Watch <span style={{ color: selected.highlight_color }}>This</span> Caption
+              </span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <span className="flex items-center gap-1.5 min-w-0">
+              <Subtitles className="size-3.5 text-primary shrink-0" />
+              <span className="truncate text-xs font-semibold text-foreground">{selected?.name ?? "Caption Style"}</span>
+            </span>
+            <Badge variant="secondary" className="text-[10px] shrink-0">
+              {styles.length} Styles
+            </Badge>
+          </div>
+        </button>
       </DialogTrigger>
 
       <DialogContent className="bg-card text-card-foreground border-border max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Caption Style Gallery ({styles.length} Styles)</DialogTitle>
+          <DialogTitle>Caption Style Preview Cards ({styles.length} Styles)</DialogTitle>
         </DialogHeader>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[60vh] overflow-y-auto pr-1">

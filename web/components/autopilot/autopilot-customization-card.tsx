@@ -10,8 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { AnimationRefSelector } from "@/components/video-studio/animation-ref-selector";
+import { CaptionStylePicker } from "@/components/video-studio/caption-style-picker";
+import { StyleRecipePicker } from "@/components/video-studio/style-recipe-picker";
+import { VoicePickerDialog } from "@/components/video-studio/voice-picker-dialog";
+import { useStudioRegistries } from "@/hooks/use-studio-registries";
+import { pickBestVoiceForLanguage } from "@/lib/voice-catalog-fallback";
 import type { AutomationConfig } from "@/lib/automation-types";
-import { DEFAULT_CAPTION_STYLES, DEFAULT_STYLES, DEFAULT_VOICES } from "@/lib/studio-registries-fallback";
 
 interface AutopilotCustomizationCardProps {
   config?: AutomationConfig;
@@ -24,14 +29,19 @@ export function AutopilotCustomizationCard({
   cycleRunning,
   onRefresh,
 }: AutopilotCustomizationCardProps) {
+  const { voices, styles, captionStyles } = useStudioRegistries();
   const [language, setLanguage] = useState("English");
   const [videoFormat, setVideoFormat] = useState("16:9");
   const [durationSec, setDurationSec] = useState(45);
   const [visualStyleId, setVisualStyleId] = useState("paper_billions_comedy");
   const [voiceId, setVoiceId] = useState("en-US-GuyNeural");
   const [captionStyleId, setCaptionStyleId] = useState("kinetic_yellow_pop");
+  const [researchCategory, setResearchCategory] = useState("");
   const [customTopic, setCustomTopic] = useState("");
   const [characterGuidance, setCharacterGuidance] = useState("");
+  const [animationMode, setAnimationMode] = useState("auto_character_first");
+  const [characterPreset, setCharacterPreset] = useState("paper_billions_hero");
+  const [negativePrompt, setNegativePrompt] = useState("");
   const [accentColor, setAccentColor] = useState("");
   const [pacingMode, setPacingMode] = useState("snappy_1_5s");
   const [cameraOverride, setCameraOverride] = useState("default");
@@ -51,8 +61,12 @@ export function AutopilotCustomizationCard({
     setVisualStyleId(config.visual_style_id ?? "auto");
     setVoiceId(config.voice_id ?? "en-US-GuyNeural");
     setCaptionStyleId(config.caption_style_id ?? "kinetic_yellow_pop");
+    setResearchCategory(config.research_category ?? "");
     setCustomTopic(config.custom_niche_prompt ?? "");
     setCharacterGuidance(config.character_guidance ?? "");
+    setAnimationMode(config.animation_mode ?? "auto_character_first");
+    setCharacterPreset(config.character_preset ?? "paper_billions_hero");
+    setNegativePrompt(config.negative_prompt ?? "");
     setAccentColor(config.accent_color ?? "");
     setPacingMode(config.pacing_mode ?? "snappy_1_5s");
     setCameraOverride(config.camera_override || "default");
@@ -78,8 +92,12 @@ export function AutopilotCustomizationCard({
           accent_color: accentColor,
           pacing_mode: pacingMode,
           camera_override: cameraOverride === "default" ? "" : cameraOverride,
-          custom_niche_prompt: customTopic,
-          character_guidance: characterGuidance,
+          research_category: researchCategory.trim(),
+          custom_niche_prompt: customTopic.trim(),
+          character_guidance: characterGuidance.trim(),
+          animation_mode: animationMode,
+          character_preset: characterPreset,
+          negative_prompt: negativePrompt.trim(),
           auto_publish: autoPublish,
           daily_publish_limit: Math.max(1, Math.min(10, Number(dailyLimit) || 1)),
           platforms: { youtube: publishYoutube, instagram: publishInstagram },
@@ -101,8 +119,13 @@ export function AutopilotCustomizationCard({
     try {
       await handleSave();
       const res = await fetch("/api/automation/run-once", { method: "POST" });
-      if (!res.ok) throw new Error("Failed to trigger Autopilot cycle");
-      toast.success("Triggered end-to-end Autopilot generation & QA cycle.");
+      const data = (await res.json().catch(() => ({}))) as { status?: string; triggered?: boolean; error?: string };
+      if (!res.ok) throw new Error(data.error || "Failed to trigger Autopilot cycle");
+      if (data.status === "already_running" || data.triggered === false) {
+        toast.info("Autopilot cycle is already running — watch Live Rendered Preview & Activity below.");
+      } else {
+        toast.success("Started Autopilot Research -> Script -> Animation -> Publish cycle!");
+      }
       await onRefresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Cycle launch failed");
@@ -120,7 +143,7 @@ export function AutopilotCustomizationCard({
             Autopilot Model, Scripting &amp; Publishing Customization
           </h2>
           <p className="text-xs text-muted-foreground">
-            Runs the exact same LLM + Character Bible + 16-Recipe + Wan 2.1 + Edge TTS pipeline as Chat Studio.
+            Runs Qwen 2.5 + Research Discovery + Character Sheet + Wan 2.2 GGUF / 2D Character Animation + Edge TTS &amp; Auto-Publish.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -131,7 +154,17 @@ export function AutopilotCustomizationCard({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onChange={() => setIsDirty(true)}>
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Script Language</Label>
-          <Select value={language} onValueChange={setLanguage}>
+          <Select
+            value={language}
+            onValueChange={(lang) => {
+              setIsDirty(true);
+              setLanguage(lang);
+              if (voiceId !== "auto") {
+                const matched = pickBestVoiceForLanguage(voices, lang, voiceId);
+                if (matched) setVoiceId(matched.voice_id);
+              }
+            }}
+          >
             <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               {["English", "Hinglish", "Hindi", "Spanish", "French", "German", "Japanese"].map((l) => (
@@ -143,7 +176,7 @@ export function AutopilotCustomizationCard({
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Aspect Ratio</Label>
-          <Select value={videoFormat} onValueChange={setVideoFormat}>
+          <Select value={videoFormat} onValueChange={(v) => { setIsDirty(true); setVideoFormat(v); }}>
             <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="9:16">9:16 Vertical Shorts/Reels</SelectItem>
@@ -156,7 +189,7 @@ export function AutopilotCustomizationCard({
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Target Length (Seconds)</Label>
-          <Select value={String(durationSec)} onValueChange={(v) => setDurationSec(Number(v))}>
+          <Select value={String(durationSec)} onValueChange={(v) => { setIsDirty(true); setDurationSec(Number(v)); }}>
             <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="15">15s Fast Reel</SelectItem>
@@ -170,48 +203,50 @@ export function AutopilotCustomizationCard({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Visual Style Recipe (16)</Label>
-          <Select value={visualStyleId} onValueChange={setVisualStyleId}>
-            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="auto">Auto-Match Trend Topic</SelectItem>
-              {DEFAULT_STYLES.map((st) => (
-                <SelectItem key={st.template_id} value={st.template_id}>{st.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label className="text-xs text-muted-foreground">Visual Style ({styles.length} Animated Previews)</Label>
+          <StyleRecipePicker
+            styles={styles}
+            selectedId={visualStyleId}
+            includeAutoOption
+            onSelect={(id) => {
+              setIsDirty(true);
+              setVisualStyleId(id);
+            }}
+          />
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Narration Voice (24)</Label>
-          <Select value={voiceId} onValueChange={setVoiceId}>
-            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="auto">Auto-Match Language</SelectItem>
-              {DEFAULT_VOICES.map((v) => (
-                <SelectItem key={v.voice_id} value={v.voice_id}>{v.name} ({v.language})</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label className="text-xs text-muted-foreground">Narration Voice ({language})</Label>
+          <VoicePickerDialog
+            voices={voices}
+            selectedVoiceId={voiceId}
+            selectedLanguage={language}
+            includeAutoOption
+            onSelect={(v) => {
+              setIsDirty(true);
+              setVoiceId(v.voice_id);
+            }}
+          />
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Caption Style Preset</Label>
-          <Select value={captionStyleId} onValueChange={setCaptionStyleId}>
-            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {DEFAULT_CAPTION_STYLES.map((c) => (
-                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label className="text-xs text-muted-foreground">Caption Style Preview Card</Label>
+          <CaptionStylePicker
+            styles={captionStyles}
+            selectedId={captionStyleId}
+            onSelect={(c) => {
+              setIsDirty(true);
+              setCaptionStyleId(c.id);
+            }}
+          />
         </div>
+
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Pacing Speed</Label>
           <Select value={pacingMode} onValueChange={(v) => { setIsDirty(true); setPacingMode(v); }}>
             <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="snappy_1_5s">1.5s Snappy Cuts (Paper Billions)</SelectItem>
+              <SelectItem value="snappy_1_5s">1.5s Snappy Cuts</SelectItem>
               <SelectItem value="balanced_3s">3s Balanced</SelectItem>
               <SelectItem value="cinematic_5s">5s Slow Cinema</SelectItem>
             </SelectContent>
@@ -249,39 +284,61 @@ export function AutopilotCustomizationCard({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2" onChange={() => setIsDirty(true)}>
+      <div className="grid gap-3 md:grid-cols-3" onChange={() => setIsDirty(true)}>
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Custom Topic / Niche Override (Optional)</Label>
+          <Label className="text-xs text-muted-foreground">Research Category / Niche Focus (Optional)</Label>
           <Input
-            placeholder="Leave blank for trend tournament, or set e.g. What if humans didn't need sleep..."
+            placeholder="e.g. ancient civilization, quantum physics, ocean mysteries..."
+            value={researchCategory}
+            onChange={(e) => { setIsDirty(true); setResearchCategory(e.target.value); }}
+            className="text-xs bg-background border-border"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Exact Topic Override (Optional)</Label>
+          <Input
+            placeholder="Leave blank to research winning topics in your category..."
             value={customTopic}
-            onChange={(e) => setCustomTopic(e.target.value)}
+            onChange={(e) => { setIsDirty(true); setCustomTopic(e.target.value); }}
             className="text-xs bg-background border-border"
           />
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Character &amp; Setting Direction (Optional)</Label>
           <Input
-            placeholder="e.g. Curious inventor in neon hoodie inside futuristic workshop..."
+            placeholder="e.g. Curious explorer with lantern inside misty ruins..."
             value={characterGuidance}
-            onChange={(e) => setCharacterGuidance(e.target.value)}
+            onChange={(e) => { setIsDirty(true); setCharacterGuidance(e.target.value); }}
             className="text-xs bg-background border-border"
           />
         </div>
       </div>
 
+      <AnimationRefSelector
+        animationMode={animationMode}
+        characterPreset={characterPreset}
+        negativePrompt={negativePrompt}
+        onUpdate={(patch) => {
+          setIsDirty(true);
+          if (patch.animation_mode !== undefined) setAnimationMode(patch.animation_mode);
+          if (patch.character_preset !== undefined) setCharacterPreset(patch.character_preset);
+          if (patch.character_prompt !== undefined) setCharacterGuidance(patch.character_prompt);
+          if (patch.negative_prompt !== undefined) setNegativePrompt(patch.negative_prompt);
+        }}
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-3 text-xs">
         <div className="flex flex-wrap items-center gap-4">
           <label className="flex items-center gap-2 cursor-pointer">
-            <Switch checked={autoPublish} onCheckedChange={setAutoPublish} />
+            <Switch checked={autoPublish} onCheckedChange={(v) => { setIsDirty(true); setAutoPublish(v); }} />
             <span>Auto-Publish</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
-            <Switch checked={publishYoutube} onCheckedChange={setPublishYoutube} />
+            <Switch checked={publishYoutube} onCheckedChange={(v) => { setIsDirty(true); setPublishYoutube(v); }} />
             <span>YouTube</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
-            <Switch checked={publishInstagram} onCheckedChange={setPublishInstagram} />
+            <Switch checked={publishInstagram} onCheckedChange={(v) => { setIsDirty(true); setPublishInstagram(v); }} />
             <span>Instagram</span>
           </label>
           <div className="flex items-center gap-1.5">
@@ -291,7 +348,7 @@ export function AutopilotCustomizationCard({
               min={1}
               max={10}
               value={dailyLimit}
-              onChange={(e) => setDailyLimit(Number(e.target.value) || 1)}
+              onChange={(e) => { setIsDirty(true); setDailyLimit(Number(e.target.value) || 1); }}
               className="h-7 w-14 text-xs bg-background border-border"
             />
           </div>

@@ -90,8 +90,12 @@ class ConfigPatchRequest(BaseModel):
     accent_color: Optional[str] = None
     pacing_mode: Optional[str] = None
     camera_override: Optional[str] = None
+    research_category: Optional[str] = None
     custom_niche_prompt: Optional[str] = None
     character_guidance: Optional[str] = None
+    animation_mode: Optional[str] = None
+    character_preset: Optional[str] = None
+    negative_prompt: Optional[str] = None
     research_interval_hours: Optional[int] = None
     platforms: Optional[Dict[str, bool]] = None
 
@@ -172,8 +176,16 @@ async def get_automation_status():
 @automation_router.patch("/config")
 async def patch_automation_config(req: ConfigPatchRequest):
     store = get_autopilot_store()
+    prev = store.get_config()
     patch = {k: v for k, v in req.model_dump().items() if v is not None}
     cfg = store.update_config(patch)
+    if (
+        ("research_category" in patch and str(patch["research_category"]).strip() != str(prev.get("research_category", "")).strip())
+        or ("custom_niche_prompt" in patch and str(patch["custom_niche_prompt"]).strip() != str(prev.get("custom_niche_prompt", "")).strip())
+    ):
+        with store._conn() as conn:
+            conn.execute("UPDATE content_opportunities SET status='superseded' WHERE status='queued'")
+        store.log_event("CONFIG", f"Topic/category focus updated; cleared queued batch so next cycle researches fresh topics.")
     return api_success({"config": cfg})
 
 

@@ -40,8 +40,10 @@ def select_neural_voice(language: str) -> str:
 
 async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path) -> None:
     import edge_tts
+    from src.video_studio.voice_catalog_data import resolve_tts_voice
 
-    communicate = edge_tts.Communicate(text=text, voice=voice, rate="+4%")
+    speaker, rate, pitch = resolve_tts_voice(voice)
+    communicate = edge_tts.Communicate(text=text, voice=speaker, rate=rate, pitch=pitch)
     await communicate.save(str(out_mp3))
 
 

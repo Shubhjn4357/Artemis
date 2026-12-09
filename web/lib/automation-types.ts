@@ -20,8 +20,12 @@ export interface AutomationConfig {
   accent_color?: string;
   pacing_mode?: string;
   camera_override?: string;
+  research_category?: string;
   custom_niche_prompt?: string;
   character_guidance?: string;
+  animation_mode?: string;
+  character_preset?: string;
+  negative_prompt?: string;
   platforms: { youtube: boolean; instagram: boolean };
   source_policy: string;
   resume_failed_jobs: boolean;

@@ -8,9 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { CaptionStylePicker } from "@/components/video-studio/caption-style-picker";
+import { AnimationRefSelector } from "@/components/video-studio/animation-ref-selector";
 import { StyleRecipePicker } from "@/components/video-studio/style-recipe-picker";
-import { TemplateMotionPreview } from "@/components/video-studio/template-motion-preview";
 import { VoicePickerDialog } from "@/components/video-studio/voice-picker-dialog";
+import { pickBestVoiceForLanguage } from "@/lib/voice-catalog-fallback";
 import type { CaptionStyleItem, StyleTemplateItem, VideoProductionConfig, VoiceOption } from "@/lib/video-studio-types";
 
 interface StudioSettingsPanelProps {
@@ -76,7 +77,7 @@ export function StudioSettingsPanel({
           disabled={disabled}
           value={config.voice.language}
           onValueChange={(lang) => {
-            const matched = voices.find((v) => v.language.toLowerCase().includes(lang.toLowerCase()));
+            const matched = pickBestVoiceForLanguage(voices, lang, config.voice.voice_id);
             onChange({
               ...config,
               voice: {
@@ -203,11 +204,6 @@ export function StudioSettingsPanel({
         />
         {selectedStyle && (
           <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2.5">
-            <TemplateMotionPreview
-              template={selectedStyle}
-              compact
-              accentOverride={config.visual_style.accent_color}
-            />
             <p className="text-xs text-muted-foreground leading-relaxed">{selectedStyle.description}</p>
             <div className="flex flex-wrap gap-1.5">
               <Badge variant="outline" className="text-[10px]">
@@ -294,17 +290,36 @@ export function StudioSettingsPanel({
           }
           className="h-8 text-xs bg-background border-border"
         />
+        <AnimationRefSelector
+          animationMode={config.visual_style.animation_mode ?? "auto_character_first"}
+          characterPreset={config.visual_style.character_preset ?? "paper_billions_hero"}
+          negativePrompt={config.visual_style.negative_prompt ?? undefined}
+          disabled={disabled}
+          onUpdate={(patch) =>
+            onChange({
+              ...config,
+              visual_style: {
+                ...config.visual_style,
+                ...(patch.animation_mode !== undefined ? { animation_mode: patch.animation_mode } : {}),
+                ...(patch.character_preset !== undefined ? { character_preset: patch.character_preset } : {}),
+                ...(patch.character_prompt !== undefined ? { custom_direction: patch.character_prompt } : {}),
+                ...(patch.negative_prompt !== undefined ? { negative_prompt: patch.negative_prompt } : {}),
+              },
+            })
+          }
+        />
       </div>
 
       {/* Voice Selector & Live Preview */}
       <div className="space-y-2">
-        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Narration Voice</Label>
+        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Narration Voice ({config.voice.language})</Label>
         <VoicePickerDialog
           voices={voices}
           selectedVoiceId={config.voice.voice_id}
+          selectedLanguage={config.voice.language}
           disabled={disabled}
           onSelect={(v) =>
-            onChange({ ...config, voice: { ...config.voice, voice_id: v.voice_id, language: v.language } })
+            onChange({ ...config, voice: { ...config.voice, voice_id: v.voice_id } })
           }
         />
       </div>

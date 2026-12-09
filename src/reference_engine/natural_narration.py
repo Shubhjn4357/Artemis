@@ -175,12 +175,14 @@ def _pace_to_rate(pace: str) -> str:
 
 async def _synth_lines_edge_async(lines: List[Dict[str, Any]], voice_id: str, tmp_dir: Path) -> List[Path]:
     import edge_tts
+    from src.video_studio.voice_catalog_data import resolve_tts_voice
 
+    speaker, _, def_pitch = resolve_tts_voice(voice_id)
     paths: List[Path] = []
     for idx, item in enumerate(lines):
         out = tmp_dir / f"line_{idx:02d}.mp3"
         rate = _pace_to_rate(item["delivery"].pace)
-        comm = edge_tts.Communicate(item["line"], voice_id, rate=rate)
+        comm = edge_tts.Communicate(item["line"], speaker, rate=rate, pitch=def_pitch)
         await comm.save(str(out))
         paths.append(out)
     return paths

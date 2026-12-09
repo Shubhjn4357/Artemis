@@ -36,22 +36,25 @@ def _build_detailed_visual_prompt(
     camera_move: str,
     narration: str,
     scene_idx: int,
+    character_profile: str = "",
+    environment_context: str = "",
 ) -> str:
-    """Builds a rich character, facial-expression, limb, lighting, and camera-direction prompt for Wan 2.1 / 3D."""
-    stances = [
-        "standing center-frame with expressive open hand gestures, eyes wide with curiosity, eyebrows raised, lips synced to dialogue",
-        "leaning forward slightly, one hand pointing toward a glowing floating diagram, focused gaze, subtle head nod",
-        "walking briskly across the scene, legs in natural stride, arms gesturing mid-thought, warm rim light on face",
-        "reacting with a knowing half-smile, shoulders relaxed, close-up framing on eyes, nose, and expressive lip movement",
-    ]
-    from src.video_studio.template_recipes import get_template_recipe
-    recipe = get_template_recipe(style_id)
-    stance = stances[scene_idx % len(stances)]
-    return (
-        f"Scene {scene_idx} ({purpose}) for '{topic[:60]}': main character {stance}; "
-        f"environment & look: {recipe['prompt_style']} illustrating '{narration[:70]}'; "
-        f"camera: {camera_move} ({recipe['camera_movement']}) with smooth easing."
+    """Builds the 80-120 word 5-Layer Wan 2.2 Character-Consistent Prompt."""
+    from src.video_studio.wan_animator import build_wan22_5layer_prompt
+    from src.web_studio.llm_script_writer import _build_character_and_context
+
+    char_b, env_b = _build_character_and_context(topic, style_id, character_profile)
+    prompt, _neg = build_wan22_5layer_prompt(
+        topic=topic,
+        style_id=style_id,
+        character_profile=char_b,
+        environment_context=environment_context or env_b,
+        narration=narration,
+        purpose=purpose,
+        camera_movement=camera_move,
+        scene_idx=scene_idx,
     )
+    return prompt
 
 
 def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0) -> Dict[str, Any]:
@@ -61,8 +64,10 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
     duration_sec = int(cfg.duration.seconds or max(24, round(target_mins * 60)))
     lang = (cfg.voice.language or "English").strip()
 
+    from src.video_studio.wan_animator import resolve_character_anchor_prompt
     from src.web_studio.llm_script_writer import generate_real_video_script
 
+    char_dir = (cfg.visual_style.custom_direction or "").strip() or resolve_character_anchor_prompt(cfg.visual_style.character_preset)
     generated = generate_real_video_script(
         topic=project.prompt,
         aspect_ratio=cfg.aspect_ratio,
@@ -71,7 +76,7 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
         duration_sec=duration_sec,
         tone="engaging",
         variation_seed=variation_seed,
-        character_guidance=cfg.visual_style.custom_direction or "",
+        character_guidance=char_dir,
     )
 
     raw_scenes = generated.get("scenes") or []
@@ -128,6 +133,9 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
         "language": lang,
         "voice_id": cfg.voice.voice_id,
         "caption_style_id": cfg.subtitles.caption_style_id,
+        "animation_mode": cfg.visual_style.animation_mode or "auto_character_first",
+        "character_preset": cfg.visual_style.character_preset or "paper_billions_hero",
+        "negative_prompt": cfg.visual_style.negative_prompt or "",
         "character_profile": generated.get("character_profile", ""),
         "environment_context": generated.get("environment_context", ""),
         "winning_hook": hook,

@@ -149,3 +149,40 @@ def render_canvas_story_track(
                 pass
         return None
     return None
+
+
+def render_character_anchor_png(
+    out_png: Path,
+    target_w: int,
+    target_h: int,
+    recipe: Dict[str, Any],
+    caption: str = "",
+) -> Optional[Path]:
+    """Renders Frame 0 character keyframe PNG to anchor Wan 2.2 I2V / ComfyUI GGUF character consistency."""
+    if not STORY_CANVAS_HTML.exists():
+        return None
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception:
+        return None
+    fx = recipe.get("ffmpeg_fx", {})
+    cfg_payload = {
+        "canvas_mode": fx.get("canvas_mode") or "paper_billions",
+        "palette": recipe.get("palette", ["#1A1D2E", "#312E81", "#22C55E", "#FACC15"]),
+    }
+    try:
+        out_png.parent.mkdir(parents=True, exist_ok=True)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": target_w, "height": target_h})
+            page.goto(STORY_CANVAS_HTML.resolve().as_uri())
+            page.evaluate("([w, h]) => window.setCanvasSize(w, h)", [target_w, target_h])
+            durl = page.evaluate(
+                "([s, t, sp, cfg]) => window.renderStoryFrame(s, t, sp, cfg)",
+                [{"scene_index": 1, "duration_sec": 4.0, "purpose": "hook", "narration": caption}, 0.5, 0.4, cfg_payload],
+            )
+            browser.close()
+        out_png.write_bytes(base64.b64decode(durl.split(",", 1)[1]))
+        return out_png if out_png.exists() else None
+    except Exception:
+        return None

@@ -1,36 +1,10 @@
-"""Expanded Voice Registry (24 verified neural voices) and 32 Caption Style Presets."""
+"""Expanded Voice Registry (80 verified neural voices, 10+ per language) and 32 Caption Style Presets."""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List
 
-
-VOICE_REGISTRY: List[Dict[str, Any]] = [
-    {"voice_id": "en-US-AndrewMultilingualNeural", "name": "Andrew", "initials": "AN", "avatar_color": "#2563EB", "gender": "male", "language": "English", "accent": "US Neutral", "style": "documentary", "description": "Warm, articulate storytelling tone for explainers.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-US-AvaMultilingualNeural", "name": "Ava", "initials": "AV", "avatar_color": "#DB2777", "gender": "female", "language": "English", "accent": "US Warm", "style": "calm", "description": "Clear, calm female narrator for educational stories.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "hi-IN-MadhurNeural", "name": "Madhur", "initials": "MD", "avatar_color": "#EA580C", "gender": "male", "language": "Hinglish", "accent": "Hindi / Hinglish", "style": "conversational", "description": "Natural Hindi & Hinglish pronunciation for reels.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "hi-IN-SwaraNeural", "name": "Swara", "initials": "SW", "avatar_color": "#E11D48", "gender": "female", "language": "Hinglish", "accent": "Hindi / Hinglish", "style": "energetic", "description": "Expressive female narrator for dynamic Hinglish stories.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-IN-PrabhatNeural", "name": "Prabhat", "initials": "PR", "avatar_color": "#059669", "gender": "male", "language": "English (India)", "accent": "Indian English", "style": "educational", "description": "Crisp Indian English voice for tech & finance.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-IN-NeerjaNeural", "name": "Neerja", "initials": "NJ", "avatar_color": "#0D9488", "gender": "female", "language": "English (India)", "accent": "Indian English", "style": "conversational", "description": "Friendly Indian English narrator for tutorials.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-GB-RyanNeural", "name": "Ryan", "initials": "RY", "avatar_color": "#4F46E5", "gender": "male", "language": "English", "accent": "British", "style": "cinematic", "description": "Deep, measured documentary voice for history & science.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-GB-SoniaNeural", "name": "Sonia", "initials": "SO", "avatar_color": "#7C3AED", "gender": "female", "language": "English", "accent": "British", "style": "editorial", "description": "Refined British narrator for investigative essays.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-US-GuyNeural", "name": "Guy", "initials": "GY", "avatar_color": "#0284C7", "gender": "male", "language": "English", "accent": "US Broadcast", "style": "energetic", "description": "Punchy creator-style hook delivery.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-US-JennyNeural", "name": "Jenny", "initials": "JN", "avatar_color": "#9333EA", "gender": "female", "language": "English", "accent": "US Crisp", "style": "educational", "description": "Upbeat presenter voice for fast explainers.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-US-BrianNeural", "name": "Brian", "initials": "BR", "avatar_color": "#1D4ED8", "gender": "male", "language": "English", "accent": "US Deep", "style": "cinematic", "description": "Rich baritone for trailers and mystery stories.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-US-EmmaNeural", "name": "Emma", "initials": "EM", "avatar_color": "#EC4899", "gender": "female", "language": "English", "accent": "US Natural", "style": "conversational", "description": "Warm conversational cadence for storytelling shorts.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-AU-WilliamNeural", "name": "William", "initials": "WL", "avatar_color": "#15803D", "gender": "male", "language": "English", "accent": "Australian", "style": "documentary", "description": "Relaxed Australian narrator for nature & science.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-AU-NatashaNeural", "name": "Natasha", "initials": "NT", "avatar_color": "#BE123C", "gender": "female", "language": "English", "accent": "Australian", "style": "calm", "description": "Smooth, clear Australian voice for wellness & lifestyle.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-CA-LiamNeural", "name": "Liam", "initials": "LM", "avatar_color": "#0369A1", "gender": "male", "language": "English", "accent": "Canadian", "style": "educational", "description": "Balanced, trustworthy voice for product & tech.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "en-CA-ClaraNeural", "name": "Clara", "initials": "CL", "avatar_color": "#6D28D9", "gender": "female", "language": "English", "accent": "Canadian", "style": "calm", "description": "Clear editorial voice for mini-documentaries.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "es-ES-AlvaroNeural", "name": "Alvaro", "initials": "AL", "avatar_color": "#B45309", "gender": "male", "language": "Spanish", "accent": "Spain", "style": "documentary", "description": "Authoritative Spanish documentary narrator.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "es-MX-DaliaNeural", "name": "Dalia", "initials": "DL", "avatar_color": "#C2410C", "gender": "female", "language": "Spanish", "accent": "Mexican", "style": "conversational", "description": "Warm Latin American Spanish storyteller.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "fr-FR-HenriNeural", "name": "Henri", "initials": "HN", "avatar_color": "#1E40AF", "gender": "male", "language": "French", "accent": "France", "style": "cinematic", "description": "Classic French narrative tone.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "fr-FR-DeniseNeural", "name": "Denise", "initials": "DN", "avatar_color": "#9D174D", "gender": "female", "language": "French", "accent": "France", "style": "calm", "description": "Polished French editorial narrator.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "de-DE-ConradNeural", "name": "Conrad", "initials": "CN", "avatar_color": "#374151", "gender": "male", "language": "German", "accent": "Germany", "style": "educational", "description": "Crisp German voice for engineering & science.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "de-DE-KatjaNeural", "name": "Katja", "initials": "KJ", "avatar_color": "#0F766E", "gender": "female", "language": "German", "accent": "Germany", "style": "documentary", "description": "Clear German documentary presenter.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "ja-JP-KeitaNeural", "name": "Keita", "initials": "KT", "avatar_color": "#B91C1C", "gender": "male", "language": "Japanese", "accent": "Japan", "style": "energetic", "description": "Dynamic Japanese anime & gaming narration.", "available": True, "provider": "edge-tts"},
-    {"voice_id": "ja-JP-NanamiNeural", "name": "Nanami", "initials": "NN", "avatar_color": "#A21CAF", "gender": "female", "language": "Japanese", "accent": "Japan", "style": "conversational", "description": "Natural Japanese storyteller voice.", "available": True, "provider": "edge-tts"},
-]
+from src.video_studio.voice_catalog_data import VOICE_REGISTRY, resolve_tts_voice  # noqa: F401
 
 
 def _make_caption(cid: str, name: str, cat: str, primary: str, highlight: str, bg: str, uppercase: bool = False) -> Dict[str, Any]:

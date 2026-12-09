@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Layers, Search } from "lucide-react";
+import { Check, Layers, Search, Sparkles } from "lucide-react";
 import { TemplateMotionPreview } from "@/components/video-studio/template-motion-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,15 +12,23 @@ import type { StyleTemplateItem } from "@/lib/video-studio-types";
 interface StyleRecipePickerProps {
   styles: StyleTemplateItem[];
   selectedId: string;
+  includeAutoOption?: boolean;
   onSelect: (templateId: string) => void;
   disabled?: boolean;
 }
 
-export function StyleRecipePicker({ styles, selectedId, onSelect, disabled = false }: StyleRecipePickerProps) {
+export function StyleRecipePicker({
+  styles,
+  selectedId,
+  includeAutoOption = false,
+  onSelect,
+  disabled = false,
+}: StyleRecipePickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
 
+  const isAuto = includeAutoOption && selectedId === "auto";
   const selected = styles.find((s) => s.template_id === selectedId) ?? styles[0];
   const categories = ["All", ...Array.from(new Set(styles.map((s) => s.category)))];
 
@@ -38,32 +46,43 @@ export function StyleRecipePicker({ styles, selectedId, onSelect, disabled = fal
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
+        <button
           type="button"
-          variant="outline"
           disabled={disabled}
-          className="w-full justify-between bg-background border-border h-10 px-2.5"
+          className="w-full rounded-xl border border-border bg-background p-2 text-left transition-colors hover:bg-muted/40 disabled:opacity-50 space-y-2"
         >
-          <span className="flex items-center gap-2 min-w-0">
-            <Layers className="size-3.5 text-primary shrink-0" />
-            <span className="truncate text-xs font-medium">{selected?.name ?? "Choose Recipe"}</span>
-          </span>
-          <Badge variant="secondary" className="text-[10px] shrink-0">
-            {styles.length} Recipes
-          </Badge>
-        </Button>
+          {selected && !isAuto ? (
+            <TemplateMotionPreview template={selected} compact />
+          ) : (
+            <div className="h-24 w-full rounded-lg border border-dashed border-border bg-muted/40 flex flex-col items-center justify-center gap-1 text-muted-foreground">
+              <Sparkles className="size-4 text-primary" />
+              <span className="text-[11px] font-medium">Auto-Match Animated Style by Topic</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <span className="flex items-center gap-1.5 min-w-0">
+              <Layers className="size-3.5 text-primary shrink-0" />
+              <span className="truncate text-xs font-semibold text-foreground">
+                {isAuto ? "Auto-Match Style" : selected?.name ?? "Choose Animation Style"}
+              </span>
+            </span>
+            <Badge variant="secondary" className="text-[10px] shrink-0">
+              {styles.length} Styles
+            </Badge>
+          </div>
+        </button>
       </DialogTrigger>
 
       <DialogContent className="bg-card text-card-foreground border-border max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Visual & Motion Template Recipes ({styles.length})</DialogTitle>
+          <DialogTitle>Visual &amp; Animation Style Gallery ({styles.length} Animated Previews)</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2.5">
           <div className="relative">
             <Search className="size-4 text-muted-foreground absolute left-3 top-2.5" />
             <Input
-              placeholder="Filter recipes by mood, niche, or animation style..."
+              placeholder="Filter styles by look, niche, or animation motion..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="pl-9 bg-background border-border text-sm"
@@ -86,8 +105,33 @@ export function StyleRecipePicker({ styles, selectedId, onSelect, disabled = fal
         </div>
 
         <div className="grid max-h-[60vh] grid-cols-1 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+          {includeAutoOption && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelect("auto");
+                setOpen(false);
+              }}
+              className={`flex flex-col justify-between gap-2 rounded-xl border p-3 text-left transition-colors ${
+                isAuto ? "border-primary bg-muted/60" : "border-border bg-background hover:bg-muted/30"
+              }`}
+            >
+              <div className="h-28 w-full rounded-xl border border-dashed border-primary/40 bg-primary/5 flex flex-col items-center justify-center gap-1.5">
+                <Sparkles className="size-5 text-primary" />
+                <span className="text-xs font-semibold">Auto-Match Animated Style</span>
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-foreground">Auto-Match Topic</span>
+                  {isAuto && <Check className="size-3.5 text-primary shrink-0" />}
+                </div>
+                <p className="text-[11px] text-muted-foreground">Rotates across top matching animated templates per researched topic.</p>
+              </div>
+            </button>
+          )}
+
           {filtered.map((st) => {
-            const active = st.template_id === selectedId;
+            const active = !isAuto && st.template_id === selectedId;
             return (
               <button
                 key={st.template_id}

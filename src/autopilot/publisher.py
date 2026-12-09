@@ -78,10 +78,11 @@ def publish_artifact_idempotent(
     file_path: str,
     metadata: Dict[str, Any],
     platforms: Dict[str, bool],
+    force_publish: bool = False,
 ) -> List[Dict[str, Any]]:
     """Publishes to enabled platforms independently with idempotency protection and kill-switch check."""
     cfg = store.get_config()
-    if not cfg.get("enabled", False):
+    if not force_publish and not cfg.get("enabled", False):
         return [{"platform": "all", "status": "aborted_kill_switch", "error": "Autopilot Master Switch is OFF."}]
 
     results: List[Dict[str, Any]] = []

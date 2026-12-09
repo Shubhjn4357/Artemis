@@ -114,16 +114,50 @@ def generate_scene_clips_with_continuity(
     job_id: str,
     character_seed: int = 42,
     prompt_style: str = "",
+    recipe: Dict[str, Any] | None = None,
+    target_w: int = 1080,
+    target_h: int = 1920,
+    animation_mode: str = "auto_character_first",
+    negative_prompt_override: str = "",
 ) -> List[str]:
-    """Generate per-scene Wan 2.1 clips with shared character_seed and template style prompts when cached & GPU is available."""
-    import os
-    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
-    slug = "Wan-AI--Wan2.1-T2V-1.3B-Diffusers"
-    if not (cache_dir / slug).exists() and not (cache_dir / "hub" / f"models--{slug}").exists():
+    """
+    Generates character-consistent animated scene clips via:
+    1) ComfyUI Wan 2.2 I2V-A14B GGUF (anchored to generated Character Sheet PNG, 4n+1 <=81 frames)
+    2) HF /data GPU Wan 2.2 / Wan 2.1 (with 4n+1 frame limit + negative prompt)
+    """
+    if animation_mode == "canvas_2d_character":
         return []
-    from src.web_studio.hf_gpu_service import run_gpu_video_generation
+    import os
+    from src.video_studio.wan_animator import (
+        build_wan22_negative_prompt,
+        is_comfyui_available,
+        queue_comfyui_wan22_i2v,
+        split_scene_into_chunks,
+    )
+
+    comfy_url = is_comfyui_available()
+    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
+    hf_wan22 = (cache_dir / "Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists()
+    hf_wan21 = (cache_dir / "Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists()
+
+    if not comfy_url and not hf_wan22 and not hf_wan21:
+        return []
+
+    anchor_png: Path | None = None
+    if comfy_url and recipe:
+        from src.video_studio.comedy_canvas_renderer import render_character_anchor_png
+        anchor_png = render_character_anchor_png(
+            work_tmp / f"{job_id}_char_anchor.png",
+            target_w,
+            target_h,
+            recipe,
+            caption=str(scenes[0].get("narration", "") if scenes else ""),
+        )
 
     clips: List[str] = []
+    style_id = str((recipe or {}).get("template_id") or "paper_billions_comedy")
+    neg_prompt = (negative_prompt_override or "").strip() or build_wan22_negative_prompt(style_id)
+
     for idx, scene in enumerate(scenes[:3]):
         desc = str(
             scene.get("visual_direction")
@@ -133,19 +167,43 @@ def generate_scene_clips_with_continuity(
             or ""
         ).strip()
         cam_obj = scene.get("camera") or {}
-        cam = str((cam_obj.get("movement") if isinstance(cam_obj, dict) else "") or scene.get("camera_move") or "smooth cinematic camera pan, character continuity")
-        prompt = f"{desc}, {prompt_style}, camera {cam}, high detail".strip(", ")
-        out_clip = str(work_tmp / f"{job_id}_scene_{idx}.mp4")
-        res = run_gpu_video_generation(
-            prompt=prompt,
-            model_id="Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
-            character_seed=character_seed,
-            duration_seconds=max(2.0, float(scene.get("duration_sec", 4.0))),
-            output_path=out_clip,
-            auto_download=False,
-        )
-        if res.get("used_gpu_pipeline") and res.get("output_path") and Path(res["output_path"]).exists():
-            clips.append(str(res["output_path"]))
+        cam = str((cam_obj.get("movement") if isinstance(cam_obj, dict) else "") or scene.get("camera_move") or "smooth dolly-in camera movement")
+        prompt = f"{desc}, {prompt_style}, camera {cam}".strip(", ")
+        dur_sec = max(2.0, float(scene.get("duration_sec", 4.0)))
+        out_clip = work_tmp / f"{job_id}_scene_{idx}.mp4"
+
+        if comfy_url and anchor_png and anchor_png.exists():
+            # Split >5s scenes cleanly into 4n+1 chunks
+            chunk_durs = split_scene_into_chunks(dur_sec, max_chunk_sec=5.0)
+            res_p = queue_comfyui_wan22_i2v(
+                comfy_url=comfy_url,
+                anchor_image=anchor_png,
+                prompt=prompt,
+                negative_prompt=str(scene.get("negative_prompt") or neg_prompt),
+                width=target_w,
+                height=target_h,
+                duration_sec=chunk_durs[0],
+                seed=character_seed + idx,
+                out_path=out_clip.with_suffix(".webp"),
+            )
+            if res_p and res_p.exists():
+                clips.append(str(res_p))
+                continue
+
+        if hf_wan22 or hf_wan21:
+            from src.web_studio.hf_gpu_service import run_gpu_video_generation
+            model_id = "Wan-AI/Wan2.2-TI2V-5B-Diffusers" if hf_wan22 else "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
+            res = run_gpu_video_generation(
+                prompt=prompt,
+                model_id=model_id,
+                character_seed=character_seed,
+                duration_seconds=min(5.0, dur_sec),
+                output_path=str(out_clip),
+                auto_download=False,
+                negative_prompt=str(scene.get("negative_prompt") or neg_prompt),
+            )
+            if res.get("used_gpu_pipeline") and res.get("output_path") and Path(res["output_path"]).exists():
+                clips.append(str(res["output_path"]))
     return clips
 
 
@@ -159,6 +217,9 @@ def _build_multiscene_visual_track(
     template_id: str = "paper_billions_comedy",
     voice_wav: Path | None = None,
     accent_override: str = "",
+    animation_mode: str = "auto_character_first",
+    character_preset: str = "paper_billions_hero",
+    negative_prompt_override: str = "",
 ) -> Path | None:
     """Renders per-scene animated/B-roll segments driven by Wan 2.1, audio-synced Comedy/Map Canvas, or FFmpeg template fx."""
     if not scenes:
@@ -185,11 +246,37 @@ def _build_multiscene_visual_track(
     fg_h = int(target_h * (0.90 if is_landscape else 0.72))
     y_offset = 0 if is_landscape else -50
 
-    wan_clips = generate_scene_clips_with_continuity(scenes, work_tmp, job_id, prompt_style=recipe.get("prompt_style", ""))
+    wan_clips = generate_scene_clips_with_continuity(
+        scenes,
+        work_tmp,
+        job_id,
+        prompt_style=recipe.get("prompt_style", ""),
+        recipe=recipe,
+        target_w=target_w,
+        target_h=target_h,
+        animation_mode=animation_mode,
+        negative_prompt_override=negative_prompt_override,
+    )
 
-    # When Wan 2.1 GPU clips aren't active and the template uses a procedural canvas archetype (Paper Billions / GeoGlobe / HistoryChapter),
-    # render full audio-lip-synced 2D animated character/map/chart footage via Playwright Chromium + FFmpeg!
-    if not wan_clips and fx.get("canvas_mode") and voice_wav is not None:
+    # Prioritize moving animated characters over static stock B-roll photos unless user picked hybrid_broll_cutaway
+    should_animate_canvas = (
+        animation_mode != "hybrid_broll_cutaway"
+        and bool(animation_mode in ("auto_character_first", "canvas_2d_character", "wan22_i2v_comfy") or fx.get("canvas_mode") or template_id not in ("cinematic_documentary", "history_chapter_doc"))
+    )
+    if not wan_clips and should_animate_canvas and voice_wav is not None:
+        preset_modes = {
+            "geoglobe_mascot": "geoglobe_map",
+            "cel_anime_hero": "paper_billions",
+            "pixar_3d_inventor": "paper_billions",
+            "paper_billions_hero": "paper_billions",
+        }
+        canvas_recipe = {
+            **recipe,
+            "ffmpeg_fx": {
+                **fx,
+                "canvas_mode": fx.get("canvas_mode") or preset_modes.get(character_preset, "paper_billions"),
+            },
+        }
         from src.video_studio.comedy_canvas_renderer import render_canvas_story_track
         canvas_mp4 = render_canvas_story_track(
             scenes=scenes,
@@ -197,7 +284,7 @@ def _build_multiscene_visual_track(
             out_mp4=work_tmp / f"{job_id}_canvas_story.mp4",
             target_w=target_w,
             target_h=target_h,
-            recipe=recipe,
+            recipe=canvas_recipe,
             fps=24,
         )
         if canvas_mp4 and canvas_mp4.exists():
@@ -348,6 +435,9 @@ def produce_vertical_reel(
         template_id=template_id,
         voice_wav=voice_wav,
         accent_override=str(story_plan.get("accent_color") or ""),
+        animation_mode=str(story_plan.get("animation_mode") or "auto_character_first"),
+        character_preset=str(story_plan.get("character_preset") or "paper_billions_hero"),
+        negative_prompt_override=str(story_plan.get("negative_prompt") or ""),
     )
     if stitched_visual and stitched_visual.exists():
         bg_input = ["-stream_loop", "-1", "-i", str(stitched_visual)]

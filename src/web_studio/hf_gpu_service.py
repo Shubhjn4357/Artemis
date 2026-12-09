@@ -50,11 +50,25 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "description": "Watches video frames and writes scene-aware cut & effect plans.",
     },
     {
+        "id": "QuantStack/Wan2.2-I2V-A14B-GGUF",
+        "name": "Wan 2.2 I2V A14B (GGUF Q4/Q8)",
+        "role": "video_gen",
+        "size_gb": 7.8,
+        "description": "ComfyUI-GGUF quantized Wan 2.2 Image-to-Video model for character-consistent 4n+1 animation.",
+    },
+    {
+        "id": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+        "name": "Wan 2.2 TI2V 5B",
+        "role": "video_gen",
+        "size_gb": 10.2,
+        "description": "Fast hybrid text+image-to-video diffusion model supporting 81-frame 4n+1 chunks.",
+    },
+    {
         "id": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
         "name": "Wan 2.1 T2V 1.3B",
         "role": "video_gen",
         "size_gb": 5.2,
-        "description": "Lightweight local text-to-video generator for B-roll & reels.",
+        "description": "Lightweight local text-to-video generator for animated clips & B-roll.",
     },
     {
         "id": "sand-ai/MAGI-2-preview",
@@ -214,9 +228,15 @@ def run_gpu_video_generation(
     duration_seconds: float = 5.0,
     output_path: str | None = None,
     auto_download: bool = False,
+    negative_prompt: str = "",
 ) -> Dict[str, Any]:
-    """Generate T2V/I2V video using cached Wan 2.1 / Magi-2 with character seed, dialogue lip-sync, and captions."""
-    allowed_video_models = {"sand-ai/MAGI-2-preview", "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"}
+    """Generate T2V/I2V video using Wan 2.2/2.1 or Magi-2 with 4n+1 frames (cap 81), character seed, and negative prompt."""
+    allowed_video_models = {
+        "sand-ai/MAGI-2-preview",
+        "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+        "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+        "QuantStack/Wan2.2-I2V-A14B-GGUF",
+    }
     if model_id not in allowed_video_models:
         return {"ok": False, "error": f"Unsupported video_gen model: {model_id}"}
 
@@ -253,15 +273,19 @@ def run_gpu_video_generation(
             pipe = _PipelineCls.from_pretrained(load_src, cache_dir=str(cache_dir), torch_dtype=dtype, local_files_only=local_only)
             pipe = pipe.to(device)
             _WAN_PIPE_CACHE[cache_key] = pipe
+        from src.video_studio.wan_animator import enforce_4n_plus_1_frames
         generator = torch.Generator(device=device).manual_seed(character_seed)
-        num_frames = min(33, max(17, int(duration_seconds * 8)))
-        result = pipe(
-            prompt=prompt,
-            num_frames=num_frames,
-            num_inference_steps=16,
-            guidance_scale=5.0,
-            generator=generator,
-        )
+        num_frames = enforce_4n_plus_1_frames(duration_seconds, fps=16, cap=81)
+        kwargs: Dict[str, Any] = {
+            "prompt": prompt,
+            "num_frames": num_frames,
+            "num_inference_steps": 16,
+            "guidance_scale": 5.0,
+            "generator": generator,
+        }
+        if negative_prompt:
+            kwargs["negative_prompt"] = negative_prompt
+        result = pipe(**kwargs)
         frames = result.frames[0]
         raw_mp4 = rendered_path or str(cache_dir / "wan_output.mp4")
         export_to_video(frames, raw_mp4, fps=16)

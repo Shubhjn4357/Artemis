@@ -8,6 +8,8 @@ const ALLOWED_ACTIONS = new Set([
   "enable",
   "disable",
   "cron-tick",
+  "run-once",
+  "sync-tokens",
   "research/latest",
   "research/candidates",
   "ideas",
@@ -30,7 +32,7 @@ async function proxyAutomation(
   }
 
   const backendUrl = await resolveBackendUrl(req);
-  if (subPath === "enable" || subPath === "status") {
+  if (subPath === "enable" || subPath === "status" || subPath === "run-once") {
     await syncFrontendTokensToBackend(backendUrl);
   }
   const target = `${backendUrl}/api/automation/${subPath}${req.nextUrl.search}`;

@@ -260,3 +260,97 @@ def fetch_google_trends_optional(keyword: str) -> Optional[Dict[str, Any]]:
     if key:
         return {"keyword": keyword, "status": "configured", "source_platform": "google_trends"}
     return trends[0] if trends else None
+
+
+def fetch_wikipedia_topics(query: str, limit: int = 5) -> List[Dict[str, Any]]:
+    """Fetches evergreen factual subtopics & mysteries for any research category via Wikipedia public API."""
+    clean_q = (query or "").strip()
+    if not clean_q:
+        return []
+    cache_key = f"wiki:{clean_q}:{limit}"
+    cached = _cached_get(cache_key)
+    if cached is not None:
+        return cached
+
+    items: List[Dict[str, Any]] = []
+    try:
+        import re
+        from urllib.parse import quote_plus
+
+        r = requests.get(
+            "https://en.wikipedia.org/w/api.php",
+            params={"action": "query", "list": "search", "srsearch": clean_q, "srlimit": limit, "format": "json"},
+            headers=HEADERS,
+            timeout=8,
+        )
+        if r.ok:
+            for hit in r.json().get("query", {}).get("search", []):
+                title = str(hit.get("title") or "").strip()
+                snippet = re.sub(r"<[^>]+>", "", str(hit.get("snippet") or "")).strip()
+                if not title:
+                    continue
+                items.append(
+                    {
+                        "source_platform": "wikipedia",
+                        "title": f"{title}: {snippet[:95]}" if snippet else title,
+                        "topic_title": title,
+                        "url": f"https://en.wikipedia.org/wiki/{quote_plus(title.replace(' ', '_'))}",
+                        "channel": "Wikipedia",
+                        "published_at": hit.get("timestamp"),
+                        "views": int(hit.get("wordcount") or 1200),
+                        "engagement": 0.78,
+                        "rights_note": "public_encyclopedia_original_script_required",
+                    }
+                )
+    except Exception:
+        return []
+    if items:
+        _cached_set(cache_key, items)
+    return items
+
+
+def fetch_reddit_search(query: str, limit: int = 5) -> List[Dict[str, Any]]:
+    """Searches public Reddit discussions matching an arbitrary user research category."""
+    clean_q = (query or "").strip()
+    if not clean_q:
+        return []
+    cache_key = f"reddit_q:{clean_q}:{limit}"
+    cached = _cached_get(cache_key)
+    if cached is not None:
+        return cached
+
+    results: List[Dict[str, Any]] = []
+    try:
+        r = requests.get(
+            "https://www.reddit.com/search.json",
+            params={"q": clean_q, "sort": "top", "t": "year", "limit": limit},
+            headers={"User-Agent": "python:artemis.research:v1.0 (by /u/artemis_studio)"},
+            timeout=8,
+        )
+        if r.ok:
+            for child in r.json().get("data", {}).get("children", []):
+                d = child.get("data", {})
+                title = str(d.get("title") or "").strip()
+                if not title:
+                    continue
+                created_utc = d.get("created_utc")
+                pub_iso = datetime.fromtimestamp(created_utc, tz=timezone.utc).isoformat() if created_utc else None
+                score = d.get("score")
+                comments = d.get("num_comments")
+                results.append(
+                    {
+                        "source_platform": "reddit",
+                        "title": title,
+                        "url": f"https://www.reddit.com{d.get('permalink', '')}",
+                        "channel": str(d.get("subreddit_name_prefixed") or "reddit"),
+                        "published_at": pub_iso,
+                        "views": int(score) if score is not None else None,
+                        "engagement": float(comments) if comments is not None else None,
+                        "rights_note": "public_discussion_original_script_required",
+                    }
+                )
+    except Exception:
+        return []
+    if results:
+        _cached_set(cache_key, results)
+    return results

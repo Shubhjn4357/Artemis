@@ -5,6 +5,7 @@ import { Clock, Download, Globe, History, Link2, Loader2, MessageSquarePlus, Pap
 import { ExportCenterDialog } from "@/components/video-studio/export-center-dialog";
 import { ProductionPlanCard } from "@/components/video-studio/production-plan-card";
 import { StudioSettingsPanel } from "@/components/video-studio/studio-settings-panel";
+import { pickBestVoiceForLanguage } from "@/lib/voice-catalog-fallback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,9 +42,9 @@ const DEFAULT_CONFIG: VideoProductionConfig = {
 };
 
 const QUICK_PROMPTS = [
-  "Create a 2-minute 16:9 comedic 2D cartoon explainer on why Apple would struggle without Tim Cook (Paper Billions style).",
-  "Make a 3-minute animated history map story on how the Maratha Empire expanded across India (GeoGlobeTales style).",
-  "Build a 5-minute 16:9 Hinglish misty mountain documentary on History of Sikkim with calm dramatic narration.",
+  "Create a 2-minute 16:9 comedic 2D cartoon explainer on why giant tech empires rise and fall.",
+  "Make a 3-minute animated history map story on how the Maratha Empire expanded across India.",
+  "Build a 5-minute 16:9 Hinglish misty mountain documentary on lost Himalayan kingdoms with calm dramatic narration.",
 ];
 
 export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string }) {
@@ -399,7 +400,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
                   <SheetTitle>Production Settings</SheetTitle>
                 </SheetHeader>
                 <div className="mt-4">
-                  <StudioSettingsPanel config={draftConfig} voices={voices} styles={styles} onChange={handleConfigChange} disabled={busy || isGenerating} />
+                  <StudioSettingsPanel config={draftConfig} voices={voices} styles={styles} captionStyles={captionStyles} onChange={handleConfigChange} disabled={busy || isGenerating} />
                 </div>
               </SheetContent>
             </Sheet>
@@ -561,7 +562,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
                   disabled={busy || isGenerating}
                   value={draftConfig.voice.language}
                   onValueChange={(lang) => {
-                    const matched = voices.find((v) => v.language.toLowerCase().includes(lang.toLowerCase()));
+                    const matched = pickBestVoiceForLanguage(voices, lang, draftConfig.voice.voice_id);
                     void handleConfigChange({
                       ...draftConfig,
                       voice: {

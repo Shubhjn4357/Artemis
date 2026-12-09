@@ -30,6 +30,9 @@ export interface VisualStyleConfig {
   accent_color?: string | null;
   pacing_mode?: string | null;
   camera_override?: string | null;
+  animation_mode?: string | null;
+  character_preset?: string | null;
+  negative_prompt?: string | null;
 }
 
 export interface SubtitleConfig {

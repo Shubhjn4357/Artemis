@@ -120,8 +120,14 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     else:
         voice_id = configured_voice
 
+    from src.video_studio.wan_animator import resolve_character_anchor_prompt
+
     caption_style_id = str(cfg.get("caption_style_id") or "kinetic_yellow_pop")
-    char_guidance = str(cfg.get("character_guidance") or "")
+    animation_mode = str(cfg.get("animation_mode") or "auto_character_first")
+    character_preset = str(cfg.get("character_preset") or "paper_billions_hero")
+    negative_prompt = str(cfg.get("negative_prompt") or "").strip()
+    research_category = str(cfg.get("research_category") or "").strip()
+    char_guidance = str(cfg.get("character_guidance") or "").strip() or resolve_character_anchor_prompt(character_preset)
 
     generated = generate_real_video_script(
         topic=topic,
@@ -210,6 +216,10 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         "accent_color": str(cfg.get("accent_color") or ""),
         "pacing_mode": str(cfg.get("pacing_mode") or "snappy_1_5s"),
         "camera_override": str(cfg.get("camera_override") or ""),
+        "animation_mode": animation_mode,
+        "character_preset": character_preset,
+        "negative_prompt": negative_prompt,
+        "research_category": research_category,
         "character_profile": generated.get("character_profile", ""),
         "environment_context": generated.get("environment_context", ""),
         "generation_backend": generated.get("generation_backend", "live_research_synthesis"),

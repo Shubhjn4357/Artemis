@@ -191,6 +191,24 @@ class VideoStudioStore:
             )
         return self.get_project(project_id)
 
+    def delete_project(self, project_id: str, user_id: Optional[str] = None) -> bool:
+        proj = self.get_project(project_id, user_id=user_id)
+        if not proj:
+            return False
+        versions = self.list_versions(project_id)
+        for v in versions:
+            if v.artifact_path:
+                try:
+                    Path(v.artifact_path).unlink(missing_ok=True)
+                except Exception:
+                    pass
+        with self._conn() as conn:
+            conn.execute("DELETE FROM export_jobs WHERE project_id=?", (project_id,))
+            conn.execute("DELETE FROM project_versions WHERE project_id=?", (project_id,))
+            conn.execute("DELETE FROM project_messages WHERE project_id=?", (project_id,))
+            conn.execute("DELETE FROM video_projects WHERE id=?", (project_id,))
+        return True
+
     def add_message(
         self,
         project_id: str,

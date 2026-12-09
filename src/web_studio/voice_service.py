@@ -197,7 +197,12 @@ async def synthesize_speech(
         raise ValueError("Text script cannot be empty")
 
     VOICEOVER_DIR.mkdir(parents=True, exist_ok=True)
-    voice_id = voice or "en-US-ChristopherNeural"
+    from src.video_studio.voice_catalog_data import resolve_tts_voice
+
+    voice_id = voice or "en-US-AndrewMultilingualNeural"
+    tts_speaker, def_rate, def_pitch = resolve_tts_voice(voice_id)
+    eff_rate = rate if rate and rate != "+0%" else def_rate
+    eff_pitch = pitch if pitch and pitch != "+0Hz" else def_pitch
     clean_stem = f"vo_{uuid.uuid4().hex[:8]}"
     out_name = output_filename or f"{clean_stem}.mp3"
     dest_path = VOICEOVER_DIR / out_name
@@ -205,7 +210,7 @@ async def synthesize_speech(
     synthesized = False
     try:
         import edge_tts
-        communicator = edge_tts.Communicate(text=text.strip(), voice=voice_id, rate=rate, pitch=pitch)
+        communicator = edge_tts.Communicate(text=text.strip(), voice=tts_speaker, rate=eff_rate, pitch=eff_pitch)
         await communicator.save(str(dest_path))
         if dest_path.exists() and dest_path.stat().st_size > 0:
             synthesized = True

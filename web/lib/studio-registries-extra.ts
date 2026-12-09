@@ -2,7 +2,7 @@ import type { StyleTemplateItem } from "@/lib/video-studio-types";
 
 export const FLAGSHIP_AND_EXTRA_STYLES: StyleTemplateItem[] = [
   {
-    template_id: "paper_billions_comedy", name: "Paper Billions Comedy Explainer (Default)", category: "Shorts & Comic", motion_archetype: "paper_billions",
+    template_id: "paper_billions_comedy", name: "2D Cartoon Comedy Explainer (Default)", category: "Shorts & Comic", motion_archetype: "paper_billions",
     description: "Round-headed 2D comedy cartoon characters, bold 2-3px outlines, chalkboard stats, cash towers, and snappy black gag cards.",
     camera_movement: "whip_pan + reaction_zoom", animation_behavior: "Fast 2-3s comedic gags, expressive brows & talking mouth sync",
     palette: ["#1A1D2E", "#312E81", "#22C55E", "#FACC15"], subtitle_treatment: "Bold outlined comic speech & pill badges",
@@ -10,7 +10,7 @@ export const FLAGSHIP_AND_EXTRA_STYLES: StyleTemplateItem[] = [
     preview_gradient: "linear-gradient(135deg, #1a1d2e 0%, #7c3aed 48%, #22c55e 100%)", sample_caption: "18% CHANCE?!",
   },
   {
-    template_id: "geoglobe_history_map", name: "GeoGlobe Animated History Map", category: "Kinetic & Editorial", motion_archetype: "geoglobe_map",
+    template_id: "geoglobe_history_map", name: "Animated History Map & Mascots", category: "Kinetic & Editorial", motion_archetype: "geoglobe_map",
     description: "Matte olive-tan & ocean-teal historical maps, sweeping border fills, chunky white arrows, top year timeline, and country mascots.",
     camera_movement: "map_pan + continent_zoom", animation_behavior: "Continuous pan across territories with animated country-character eyes & hands",
     palette: ["#4C7378", "#B5A888", "#DC2626", "#2563EB"], subtitle_treatment: "Historical year timeline + clean serif labels",
@@ -18,15 +18,15 @@ export const FLAGSHIP_AND_EXTRA_STYLES: StyleTemplateItem[] = [
     preview_gradient: "linear-gradient(135deg, #4c7378 0%, #b5a888 55%, #dc2626 100%)", sample_caption: "1756 -> INDEPENDENCE",
   },
   {
-    template_id: "history_chapter_doc", name: "HistoryChapter Misty Documentary", category: "3D & Cinema", motion_archetype: "history_chapter",
-    description: "Photorealistic mountain vistas & heritage landmarks, drifting mist, waving flags, warm amber-slate grade, and measured Hinglish/English voice.",
+    template_id: "history_chapter_doc", name: "Misty Mountain Documentary", category: "3D & Cinema", motion_archetype: "history_chapter",
+    description: "Photorealistic mountain vistas & heritage landmarks, drifting mist, waving flags, warm amber-slate grade, and measured voice.",
     camera_movement: "slow_drone_push + aerial_pan", animation_behavior: "Slow 5-8s cinematic aerial reveals with warm atmospheric haze",
     palette: ["#0F172A", "#334155", "#F59E0B", "#F8FAFC"], subtitle_treatment: "Warm sunset amber documentary captions",
     recommended_categories: ["History", "India", "Himalayas", "Mysteries"], supported_ratios: ["16:9", "9:16"],
     preview_gradient: "linear-gradient(135deg, #0f172a 0%, #78350f 55%, #f59e0b 100%)", sample_caption: "MYSTERIOUS KINGDOM",
   },
   {
-    template_id: "kurzgesagt_cosmic", name: "Kurzgesagt Cosmic Vector", category: "2D & Metaphor", motion_archetype: "orbital_3d",
+    template_id: "kurzgesagt_cosmic", name: "Cosmic Flat Vector Metaphor", category: "2D & Metaphor", motion_archetype: "orbital_3d",
     description: "Vibrant flat vector illustrations, glowing celestial orbs, smooth eased arcs, and calming scientific humanism storytelling.",
     camera_movement: "smooth_orbital_pan", animation_behavior: "Mathematically eased vector reveals & floating planet metaphors",
     palette: ["#0B1026", "#1E3A8A", "#F97316", "#38BDF8"], subtitle_treatment: "Warm teal & sky-blue humanist highlights",
@@ -34,7 +34,7 @@ export const FLAGSHIP_AND_EXTRA_STYLES: StyleTemplateItem[] = [
     preview_gradient: "linear-gradient(135deg, #0b1026 0%, #1e3a8a 52%, #f97316 100%)", sample_caption: "IN A NUTSHELL",
   },
   {
-    template_id: "vox_motion_essay", name: "Vox Motion Journalism", category: "Kinetic & Editorial", motion_archetype: "bar_riser",
+    template_id: "vox_motion_essay", name: "Editorial Paper & Highlighter", category: "Kinetic & Editorial", motion_archetype: "bar_riser",
     description: "Minimalist off-white paper canvas, bold yellow highlighter tape, zooming maps, and crisp animated charts & timelines.",
     camera_movement: "pan + chart_focus", animation_behavior: "Smooth timeline scrubs, yellow highlighter wipes & map zooms",
     palette: ["#FAF8F2", "#18181B", "#FACC15", "#0284C7"], subtitle_treatment: "Highlighter tape accent subs",
@@ -42,12 +42,12 @@ export const FLAGSHIP_AND_EXTRA_STYLES: StyleTemplateItem[] = [
     preview_gradient: "linear-gradient(135deg, #faf8f2 0%, #e2e8f0 60%, #facc15 100%)", sample_caption: "THE DATA EXPLAINS IT",
   },
   {
-    template_id: "oversimplified_satire", name: "OverSimplified Satire Map", category: "Shorts & Comic", motion_archetype: "paper_billions",
+    template_id: "oversimplified_satire", name: "Satirical Bean-Character Map", category: "Shorts & Comic", motion_archetype: "paper_billions",
     description: "Satirical simplified 2D characters on pastel parchment maps, dramatic red invasion arrows, and hilarious historical punchlines.",
     camera_movement: "whip_pan + map_zoom", animation_behavior: "Fast comedic cuts, bouncing bean characters & speech bubbles",
     palette: ["#F3E8D2", "#334155", "#EF4444", "#2563EB"], subtitle_treatment: "Comedic bold pop speech subtitles",
     recommended_categories: ["History", "Satire", "Comedy"], supported_ratios: ["16:9", "9:16"],
-    preview_gradient: "linear-gradient(135deg, #f3e8d2 0%, #334155 55%, #ef4444 100%)", sample_caption: "DUDE... UNCOOL!",
+    preview_gradient: "linear-gradient(135deg, #f3e8d2 0%, #334155 55%, #ef4444 100%)", sample_caption: "WAIT A MINUTE!",
   },
   {
     template_id: "chalkboard_stick", name: "Chalkboard Stick-Figure", category: "2D & Metaphor", motion_archetype: "swiss_snap",

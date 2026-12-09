@@ -38,6 +38,9 @@ class VisualStyleConfig(BaseModel):
     accent_color: Optional[str] = None
     pacing_mode: Optional[str] = None
     camera_override: Optional[str] = None
+    animation_mode: Optional[str] = "auto_character_first"
+    character_preset: Optional[str] = None
+    negative_prompt: Optional[str] = None
 
 
 class SubtitleConfig(BaseModel):

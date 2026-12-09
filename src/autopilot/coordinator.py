@@ -130,14 +130,22 @@ def run_autopilot_cycle(
     checkpoint: Dict[str, Any] = {"cycle_id": cycle_id}
 
     try:
-        # 1. Check if a queued multi-branch opportunity is waiting before running fresh discovery
+        # 1. Check if a queued multi-branch opportunity matches current category focus
+        research_category = str(cfg.get("research_category") or "").strip().lower()
+        custom_topic = str(cfg.get("custom_niche_prompt") or "").strip()
         queued_opp_row = None
-        with st._conn() as conn:
-            queued_opp_row = conn.execute(
-                "SELECT * FROM content_opportunities WHERE status='queued' ORDER BY created_at ASC, rowid ASC LIMIT 1"
-            ).fetchone()
-            if queued_opp_row:
-                conn.execute("UPDATE content_opportunities SET status='selected' WHERE id=?", (queued_opp_row["id"],))
+        if not custom_topic:
+            with st._conn() as conn:
+                candidate_row = conn.execute(
+                    "SELECT * FROM content_opportunities WHERE status='queued' ORDER BY created_at ASC, rowid ASC LIMIT 1"
+                ).fetchone()
+                if candidate_row:
+                    haystack = f"{candidate_row['niche_name']} {candidate_row['topic']}".lower()
+                    if not research_category or research_category in haystack:
+                        queued_opp_row = candidate_row
+                        conn.execute("UPDATE content_opportunities SET status='selected' WHERE id=?", (queued_opp_row["id"],))
+                    else:
+                        conn.execute("UPDATE content_opportunities SET status='superseded' WHERE status='queued'")
 
         if queued_opp_row:
             opp = {
@@ -235,6 +243,7 @@ def run_autopilot_cycle(
                 file_path=produced["file_path"],
                 metadata=metadata,
                 platforms=cfg.get("platforms", {}),
+                force_publish=force_run,
             )
 
         # 6. LEARN + COMPLETE
