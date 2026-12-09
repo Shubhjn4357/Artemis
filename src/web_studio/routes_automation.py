@@ -94,6 +94,7 @@ class ConfigPatchRequest(BaseModel):
     custom_niche_prompt: Optional[str] = None
     character_guidance: Optional[str] = None
     animation_mode: Optional[str] = None
+    video_model: Optional[str] = None
     character_preset: Optional[str] = None
     negative_prompt: Optional[str] = None
     research_interval_hours: Optional[int] = None
@@ -155,8 +156,21 @@ async def get_automation_status():
     latest_cycle = dict(cycle_row) if cycle_row else None
     latest_artifact = dict(art_row) if art_row else None
     if latest_artifact and latest_artifact.get("file_path"):
-        fname = str(latest_artifact["file_path"]).replace("\\", "/").split("/")[-1]
-        latest_artifact["preview_url"] = f"/api/media/{fname}"
+        from pathlib import Path as _Path
+        from src.asset_retention import compute_expiry_iso
+        fpath = _Path(str(latest_artifact["file_path"]))
+        fname = fpath.name
+        exists_ok = fpath.exists() and not bool(latest_artifact.get("asset_deleted"))
+        latest_artifact["asset_deleted"] = not exists_ok
+        latest_artifact["expires_at"] = compute_expiry_iso(latest_artifact.get("created_at"))
+        if exists_ok:
+            latest_artifact["preview_url"] = f"/api/media/{fname}"
+        else:
+            latest_artifact["preview_url"] = None
+            latest_artifact["asset_deleted_reason"] = (
+                latest_artifact.get("asset_deleted_reason")
+                or "Automatically deleted after 48 hours for storage cleanup."
+            )
     ui_status = _derive_ui_status(bool(cfg.get("enabled")), latest_job)
     from src.web_studio.service import get_system_telemetry
     return api_success(
@@ -287,17 +301,23 @@ async def get_automation_videos():
     with store._conn() as conn:
         jobs = conn.execute("SELECT * FROM video_jobs ORDER BY updated_at DESC LIMIT 15").fetchall()
         arts = conn.execute("SELECT * FROM video_artifacts ORDER BY created_at DESC LIMIT 15").fetchall()
+    from pathlib import Path as _Path
+    from src.asset_retention import compute_expiry_iso
+    enriched_arts = []
+    for a in arts:
+        rec = dict(a)
+        fpath = _Path(str(rec.get("file_path") or "")) if rec.get("file_path") else None
+        exists_ok = bool(fpath and fpath.exists()) and not bool(rec.get("asset_deleted"))
+        rec["asset_deleted"] = not exists_ok
+        rec["expires_at"] = compute_expiry_iso(rec.get("created_at"))
+        rec["preview_url"] = f"/api/media/{fpath.name}" if (exists_ok and fpath) else None
+        rec["qa_report"] = json.loads(rec["qa_report_json"])
+        rec["metadata"] = json.loads(rec["metadata_json"])
+        enriched_arts.append(rec)
     return api_success(
         {
             "jobs": [{**dict(j), "checkpoint": json.loads(j["checkpoint_json"])} for j in jobs],
-            "artifacts": [
-                {
-                    **dict(a),
-                    "qa_report": json.loads(a["qa_report_json"]),
-                    "metadata": json.loads(a["metadata_json"]),
-                }
-                for a in arts
-            ],
+            "artifacts": enriched_arts,
         }
     )
 

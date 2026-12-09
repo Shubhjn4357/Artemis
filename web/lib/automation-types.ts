@@ -24,6 +24,7 @@ export interface AutomationConfig {
   custom_niche_prompt?: string;
   character_guidance?: string;
   animation_mode?: string;
+  video_model?: string;
   character_preset?: string;
   negative_prompt?: string;
   platforms: { youtube: boolean; instagram: boolean };
@@ -57,6 +58,20 @@ export interface ResearchCycleRecord {
   completed_at: string | null;
 }
 
+export interface LatestArtifactRecord {
+  id: string;
+  job_id: string;
+  file_path: string;
+  width: number;
+  height: number;
+  duration_seconds: number;
+  preview_url: string | null;
+  asset_deleted?: boolean;
+  asset_deleted_reason?: string | null;
+  expires_at?: string | null;
+  created_at: string;
+}
+
 export interface AutomationStatusResponse {
   ok: boolean;
   config: AutomationConfig;
@@ -64,6 +79,7 @@ export interface AutomationStatusResponse {
   cycle_running: boolean;
   latest_job: VideoJobRecord | null;
   latest_cycle: ResearchCycleRecord | null;
+  latest_artifact?: LatestArtifactRecord | null;
   storage: StorageProbe;
 }
 

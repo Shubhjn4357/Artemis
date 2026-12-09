@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Layers, Search, Sparkles } from "lucide-react";
+import { Check, ExternalLink, Layers, Search, Sparkles } from "lucide-react";
 import { TemplateMotionPreview } from "@/components/video-studio/template-motion-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -133,26 +133,43 @@ export function StyleRecipePicker({
           {filtered.map((st) => {
             const active = !isAuto && st.template_id === selectedId;
             return (
-              <button
+              <div
                 key={st.template_id}
-                type="button"
-                onClick={() => {
-                  onSelect(st.template_id);
-                  setOpen(false);
-                }}
-                className={`flex flex-col gap-2.5 rounded-xl border p-3 text-left transition-colors ${
+                className={`group flex flex-col justify-between gap-2 rounded-xl border p-3 text-left transition-colors ${
                   active ? "border-primary bg-muted/60" : "border-border bg-background hover:bg-muted/30"
                 }`}
               >
-                <TemplateMotionPreview template={st} compact />
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-foreground">{st.name}</span>
-                    {active && <Check className="size-3.5 text-primary shrink-0" />}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelect(st.template_id);
+                    setOpen(false);
+                  }}
+                  className="flex flex-col gap-2.5 text-left"
+                >
+                  <TemplateMotionPreview template={st} compact />
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground">{st.name}</span>
+                      {active && <Check className="size-3.5 text-primary shrink-0" />}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground line-clamp-2">{st.description}</p>
                   </div>
-                  <p className="text-[11px] text-muted-foreground line-clamp-2">{st.description}</p>
-                </div>
-              </button>
+                </button>
+                {st.preview_image_url && (
+                  <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-1.5 text-[10px]">
+                    <span className="truncate text-muted-foreground font-mono">{st.preview_image_url}</span>
+                    <a
+                      href={st.preview_image_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 font-medium text-primary hover:underline"
+                    >
+                      GIF <ExternalLink className="size-2.5" />
+                    </a>
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

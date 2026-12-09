@@ -83,14 +83,20 @@ def list_all_storage_videos() -> List[Dict[str, Any]]:
                         pass
 
             title = meta.get("title") or clean_title(mp4.stem)
-            default_desc = f"{title}\n\nSubscribe to @lifetale.official for more viral moments!\n\n#Shorts #Viral #Gaming"
+            default_desc = f"{title}\n\nGenerated with ArtemisStudio.\n\n#Shorts #AI #Explainer"
             description = meta.get("description") or meta.get("caption") or default_desc
-            tags = meta.get("tags") or ["Shorts", "Viral", "Gaming", "Trending", "GTA6"]
+            tags = meta.get("tags") or ["Shorts", "Explainer", "Storytelling", "AI"]
             if isinstance(tags, str):
                 tags = [t.strip("# ") for t in tags.split() if t.strip()]
 
             thumb_cands = [mp4.with_suffix(".jpg"), mp4.parent / f"{mp4.stem}_thumbnail.jpg"]
             thumb_url = next((f"/api/media/{quote(tc.name)}" for tc in thumb_cands if tc.exists()), None)
+
+            from src.asset_retention import DEFAULT_RETENTION_HOURS
+            import time as _time
+            age_hours = max(0.0, (_time.time() - stat.st_mtime) / 3600.0)
+            hours_left = max(0.0, round(DEFAULT_RETENTION_HOURS - age_hours, 1))
+            expires_at = datetime.fromtimestamp(stat.st_mtime + DEFAULT_RETENTION_HOURS * 3600).isoformat()
 
             items.append({
                 "id": mp4.stem,
@@ -105,6 +111,8 @@ def list_all_storage_videos() -> List[Dict[str, Any]]:
                 "location": loc_tag,
                 "status": "ready",
                 "modified_at": datetime.fromtimestamp(stat.st_mtime).isoformat(),
+                "expires_at": expires_at,
+                "hours_remaining": hours_left,
             })
 
     return items

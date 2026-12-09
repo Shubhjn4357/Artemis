@@ -24,9 +24,61 @@ class JobEnqueuePayload(BaseModel):
 @queue_router.get("")
 @queue_router.get("/status")
 async def api_get_queue_status():
-    """Returns real-time queue telemetry, active worker status, and RAM headroom."""
-    telemetry = task_queue.get_telemetry()
-    recent_jobs = task_queue.list_jobs()[:15]
+    """Returns unified queue telemetry combining task_queue, Chat Studio renders, and Autopilot jobs."""
+    telemetry = dict(task_queue.get_telemetry())
+    recent_jobs = list(task_queue.list_jobs()[:15])
+    extra_active: List[Dict[str, Any]] = []
+
+    try:
+        from src.video_studio.store import get_video_studio_store
+        st = get_video_studio_store()
+        with st._conn() as conn:
+            rows = conn.execute(
+                """SELECT v.id, v.project_id, v.version_number, v.status, v.created_at, p.title
+                FROM project_versions v
+                JOIN video_projects p ON p.id = v.project_id
+                WHERE v.status IN ('queued', 'running')
+                ORDER BY v.created_at DESC LIMIT 5"""
+            ).fetchall()
+        for r in rows:
+            extra_active.append({
+                "id": r["id"],
+                "type": "studio_render",
+                "title": f"{r['title']} (v{r['version_number']})",
+                "status": r["status"],
+                "progress": 45 if r["status"] == "running" else 10,
+                "message": "Rendering Chat Studio scenes & voiceover...",
+                "created_at": r["created_at"],
+            })
+    except Exception:
+        pass
+
+    try:
+        from src.autopilot.store import get_autopilot_store
+        ap = get_autopilot_store()
+        with ap._conn() as conn:
+            rows = conn.execute(
+                "SELECT id, stage, status, updated_at FROM video_jobs WHERE status IN ('queued','running') ORDER BY updated_at DESC LIMIT 3"
+            ).fetchall()
+        for r in rows:
+            extra_active.append({
+                "id": r["id"],
+                "type": "autopilot_cycle",
+                "title": f"Autopilot · {r['stage']}",
+                "status": r["status"],
+                "progress": 55 if r["status"] == "running" else 15,
+                "message": f"Pipeline stage: {r['stage']}",
+                "created_at": r["updated_at"],
+            })
+    except Exception:
+        pass
+
+    if extra_active:
+        telemetry["active_jobs_count"] = int(telemetry.get("active_jobs_count") or 0) + len(extra_active)
+        if not telemetry.get("current_job"):
+            telemetry["current_job"] = extra_active[0]
+        recent_jobs = [*extra_active, *recent_jobs][:15]
+
     return {
         **telemetry,
         "recent_jobs": recent_jobs,

@@ -144,6 +144,7 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
         "voice_id": cfg.voice.voice_id,
         "caption_style_id": cfg.subtitles.caption_style_id,
         "animation_mode": cfg.visual_style.animation_mode or "auto_character_first",
+        "video_model": cfg.visual_style.video_model or "auto",
         "character_preset": cfg.visual_style.character_preset or "paper_billions_hero",
         "negative_prompt": cfg.visual_style.negative_prompt or "",
         "character_profile": generated.get("character_profile", ""),
@@ -204,6 +205,14 @@ def execute_project_version_render(
         plan["subtitles_enabled"] = ver.config.subtitles.enabled
         plan["voice_id"] = ver.config.voice.voice_id
         plan["music_enabled"] = ver.config.music_enabled
+        if ver.config.visual_style.animation_mode:
+            plan["animation_mode"] = ver.config.visual_style.animation_mode
+        if ver.config.visual_style.video_model:
+            plan["video_model"] = ver.config.visual_style.video_model
+        if ver.config.visual_style.character_preset:
+            plan["character_preset"] = ver.config.visual_style.character_preset
+        if ver.config.visual_style.negative_prompt:
+            plan["negative_prompt"] = ver.config.visual_style.negative_prompt
         if ver.config.visual_style.accent_color:
             plan["accent_color"] = ver.config.visual_style.accent_color
         if ver.config.visual_style.pacing_mode:
@@ -231,6 +240,9 @@ def execute_project_version_render(
             height=produced["height"],
             qa_report=qa,
             story_plan=plan,
+            asset_deleted=0,
+            asset_deleted_at=None,
+            asset_deleted_reason=None,
             error_detail=None if qa.get("passed") else "; ".join(qa.get("failures", [])),
         )
         studio_store.update_project(

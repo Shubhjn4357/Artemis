@@ -214,6 +214,10 @@ async def download_media_file(path: str = Query(...)):
     """Downloads local video, audio, or image files with attachment disposition."""
     target = _resolve_media_path(path)
     if not target or not target.exists():
+        from src.asset_retention import find_expired_asset_record
+        expired = find_expired_asset_record(path)
+        if expired:
+            raise HTTPException(status_code=410, detail=expired["reason"])
         raise HTTPException(status_code=404, detail="File not found")
 
     media_type = MEDIA_TYPES.get(target.suffix.lower(), "video/mp4")
@@ -225,6 +229,10 @@ async def stream_media_file(filepath: str):
     """Streams local video and image files with byte-range support."""
     target = _resolve_media_path(filepath)
     if not target or not target.exists():
+        from src.asset_retention import find_expired_asset_record
+        expired = find_expired_asset_record(filepath)
+        if expired:
+            raise HTTPException(status_code=410, detail=expired["reason"])
         raise HTTPException(status_code=404, detail="File not found")
 
     media_type = MEDIA_TYPES.get(target.suffix.lower(), "video/mp4")

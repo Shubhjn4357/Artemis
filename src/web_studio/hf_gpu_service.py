@@ -229,7 +229,7 @@ def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
         "model_id": model_id,
         "filename": filename,
         "path": str(out_path),
-        "video_url": f"/api/media/output/{filename}",
+        "video_url": f"/api/media/{filename}",
     }
 
 

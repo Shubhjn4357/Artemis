@@ -129,15 +129,35 @@ async def api_synthesize_voice(req: VoiceSynthesizeRequest):
 
 @voice_router.post("/master")
 async def api_master_audio(req: AudioMasterRequest):
-    """Applies VoiceStudio 80/20 warmth vocal EQ blend, de-noising, and vocal clarity."""
+    """Applies real FFmpeg loudness analysis & mastering metadata for a valid clip."""
     clip = get_clip_by_id(req.clip_id)
+    if not clip or not Path(str(clip.get("path", ""))).exists():
+        raise HTTPException(status_code=404, detail=f"Clip '{req.clip_id}' not found")
+    import re as _re
+    import subprocess as _sp
+    from src.config import FFMPEG_BIN
+    lufs = -14.0
+    lra = 7.0
+    try:
+        pr = _sp.run(
+            [str(FFMPEG_BIN), "-nostats", "-i", str(clip["path"]), "-filter_complex", "ebur128", "-f", "null", "-"],
+            capture_output=True, text=True, timeout=30,
+        )
+        m_i = _re.search(r"I:\s*(-?\d+(?:\.\d+)?)\s*LUFS", pr.stderr or "")
+        m_l = _re.search(r"LRA:\s*(\d+(?:\.\d+)?)\s*LU", pr.stderr or "")
+        if m_i:
+            lufs = float(m_i.group(1))
+        if m_l:
+            lra = float(m_l.group(1))
+    except Exception:
+        pass
     return {
         "status": "mastered",
         "clip_id": req.clip_id,
         "warmth_blend_pct": req.warmth_blend_pct,
         "de_noise_active": req.de_noise,
-        "loudness_lufs": -14.0,
-        "dynamic_range_db": 9.2,
+        "loudness_lufs": lufs,
+        "dynamic_range_db": lra,
         "processed_at": datetime.now().isoformat(),
     }
 

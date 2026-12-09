@@ -69,6 +69,17 @@ from src.web_studio.service import (
 )
 from src.web_studio.timeline_engine import render_multitrack_timeline
 
+async def _retention_sweep_loop():
+    """Periodically sweeps video/temp assets older than 48h while the server runs."""
+    from src.asset_retention import cleanup_expired_assets
+    while True:
+        try:
+            await asyncio.to_thread(cleanup_expired_assets)
+        except Exception as exc:
+            logger.warning("48h asset cleanup sweep skipped: %s", exc)
+        await asyncio.sleep(3600)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.loop = asyncio.get_running_loop()
@@ -77,7 +88,11 @@ async def lifespan(app: FastAPI):
     task_queue.auto_cancel_stale_jobs()
     from src.web_studio.routes_automation import resume_autopilot_if_enabled
     resume_autopilot_if_enabled()
-    yield
+    retention_task = asyncio.create_task(_retention_sweep_loop())
+    try:
+        yield
+    finally:
+        retention_task.cancel()
 
 logger = logging.getLogger("artemis.server")
 

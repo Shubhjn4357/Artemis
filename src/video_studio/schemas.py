@@ -39,6 +39,7 @@ class VisualStyleConfig(BaseModel):
     pacing_mode: Optional[str] = None
     camera_override: Optional[str] = None
     animation_mode: Optional[str] = "auto_character_first"
+    video_model: Optional[str] = "auto"
     character_preset: Optional[str] = None
     negative_prompt: Optional[str] = None
 
@@ -98,6 +99,11 @@ class VideoVersionModel(BaseModel):
     height: int = 1920
     qa_report: Dict[str, Any] = Field(default_factory=dict)
     error_detail: Optional[str] = None
+    asset_deleted: bool = False
+    asset_deleted_at: Optional[str] = None
+    asset_deleted_reason: Optional[str] = None
+    expires_at: Optional[str] = None
+    hours_remaining: Optional[float] = None
     created_at: str
 
 
@@ -112,6 +118,8 @@ class ExportJobModel(BaseModel):
     output_path: Optional[str] = None
     download_url: Optional[str] = None
     error_detail: Optional[str] = None
+    asset_deleted: bool = False
+    expires_at: Optional[str] = None
     created_at: str
 
 

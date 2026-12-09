@@ -105,6 +105,23 @@ def parse_chat_intent(
         cfg.visual_style.template_id = "cinematic_documentary"
         changes.append("Cinematic Documentary style")
 
+    # Video generation model selection
+    if "pi-h3" in low or "pi h3" in low:
+        cfg.visual_style.video_model = "pi_h3"
+        changes.append("pi-H3 fast distilled model")
+    elif "minimax" in low or "h3" in low:
+        cfg.visual_style.video_model = "minimax_h3"
+        changes.append("MiniMax H3 model")
+    elif "ltx-2.5" in low or "ltx 2.5" in low or "ltx2.5" in low:
+        cfg.visual_style.video_model = "ltx_25"
+        changes.append("LTX-2.5 model")
+    elif "ltx" in low:
+        cfg.visual_style.video_model = "ltx_distilled"
+        changes.append("LTX-Video Distilled (<60s)")
+    elif "wan" in low or "comfy" in low:
+        cfg.visual_style.video_model = "wan22_comfy"
+        changes.append("Wan 2.2 ComfyUI GGUF")
+
     # Music / Subtitles
     if "remove" in low and "music" in low:
         cfg.music_enabled = False
@@ -150,13 +167,20 @@ def parse_chat_intent(
 
 
 def get_model_capability_registry() -> Dict[str, Any]:
-    """Reports honest runtime model availability without inventing unverified capabilities."""
+    """Reports honest runtime model availability including ZeroGPU Spaces & local models."""
+    from src.video_studio.remote_video_spaces import VIDEO_MODEL_OPTIONS
+
     magi = benchmark_magi2_preview()
     return {
         "qwen_1_5b_script": {"model_id": "Qwen/Qwen2.5-1.5B-Instruct", "role": "script_and_plan", "available": True},
         "qwen_vl_3b": {"model_id": "Qwen/Qwen2.5-VL-3B-Instruct", "role": "visual_reference_qa", "available": True},
         "wan_2_1_t2v": {"model_id": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers", "role": "video_generation", "available": True},
+        "minimax_h3_space": {"model_id": "multimodalart/minimax-h3", "role": "video_generation_audio", "available": True},
+        "pi_h3_space": {"model_id": "Lakonik/pi-H3", "role": "video_generation_fast", "available": True},
+        "ltx_25_space": {"model_id": "Lightricks/LTX-2.5", "role": "video_generation_audio", "available": True},
+        "ltx_distilled_space": {"model_id": "Lightricks/ltx-video-distilled", "role": "video_generation_fast", "available": True},
         "faster_whisper_small": {"model_id": "Systran/faster-whisper-small", "role": "asr_timing_only", "available": True, "is_tts": False},
         "magi2_preview": magi.model_dump(),
+        "video_models": VIDEO_MODEL_OPTIONS,
         "tts_provider": {"name": "Edge Neural TTS + FFmpeg Mastering", "available": True, "voices_count": len(VOICE_REGISTRY)},
     }

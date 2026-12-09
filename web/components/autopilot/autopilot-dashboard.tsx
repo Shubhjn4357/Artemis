@@ -216,15 +216,27 @@ export function AutopilotDashboard() {
               </div>
             )}
 
-            {(st as unknown as { latest_artifact?: { preview_url?: string } })?.latest_artifact?.preview_url && (
-              <div className="pt-2 border-t border-border/50">
-                <p className="text-[11px] font-medium text-muted-foreground mb-1.5">Live Rendered Preview</p>
-                <video
-                  src={(st as unknown as { latest_artifact: { preview_url: string } }).latest_artifact.preview_url}
-                  controls
-                  playsInline
-                  className="w-full max-h-64 rounded-lg bg-black object-contain"
-                />
+            {st?.latest_artifact && (
+              <div className="pt-2 border-t border-border/50 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-medium text-muted-foreground">Live Rendered Preview</p>
+                  <Badge variant="outline" className="text-[10px]">
+                    {st.latest_artifact.asset_deleted ? "Auto-Cleaned (>48h)" : "48h Auto-Cleanup"}
+                  </Badge>
+                </div>
+                {st.latest_artifact.asset_deleted || !st.latest_artifact.preview_url ? (
+                  <div className="rounded-lg border border-dashed border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                    {st.latest_artifact.asset_deleted_reason ||
+                      "This generated video was automatically removed after 48 hours to keep storage lightweight. Trigger a new cycle above to create the next reel."}
+                  </div>
+                ) : (
+                  <video
+                    src={st.latest_artifact.preview_url}
+                    controls
+                    playsInline
+                    className="w-full max-h-64 rounded-lg bg-black object-contain"
+                  />
+                )}
               </div>
             )}
           </StudioSurface>

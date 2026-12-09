@@ -43,6 +43,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "custom_niche_prompt": "",
     "character_guidance": "",
     "animation_mode": "auto_character_first",
+    "video_model": "auto",
     "character_preset": "paper_billions_hero",
     "negative_prompt": "",
     "platforms": {"youtube": True, "instagram": True},

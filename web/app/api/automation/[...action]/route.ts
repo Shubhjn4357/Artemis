@@ -18,6 +18,9 @@ const ALLOWED_ACTIONS = new Set([
   "events",
   "models/health",
   "models/benchmark",
+  "models/benchmark-magi2",
+  "references",
+  "references/analyze",
   "performance",
 ]);
 
@@ -42,13 +45,14 @@ async function proxyAutomation(
     const hasBody = method !== "GET" && method !== "HEAD";
     const bodyText = hasBody ? await req.text() : undefined;
 
+    const timeoutMs = subPath.includes("benchmark") || subPath.includes("analyze") ? 45000 : 15000;
     const upstream = await fetch(target, {
       method,
       headers: {
         ...(hasBody ? { "Content-Type": "application/json" } : {}),
       },
       body: bodyText,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
     });
 

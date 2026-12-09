@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
+from src.asset_retention import DEFAULT_RETENTION_HOURS, compute_expiry_iso, parse_iso_utc
 from src.config import WORKSPACE_DIR
 from src.video_studio.schemas import (
     AttachmentRef,
@@ -90,6 +91,9 @@ class VideoStudioStore:
                     height INTEGER NOT NULL DEFAULT 1920,
                     qa_report_json TEXT NOT NULL DEFAULT '{}',
                     error_detail TEXT,
+                    asset_deleted INTEGER NOT NULL DEFAULT 0,
+                    asset_deleted_at TEXT,
+                    asset_deleted_reason TEXT,
                     created_at TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS export_jobs (
@@ -103,10 +107,22 @@ class VideoStudioStore:
                     output_path TEXT,
                     download_url TEXT,
                     error_detail TEXT,
+                    asset_deleted INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL
                 );
                 """
             )
+            # Safe additive migrations for existing DBs
+            v_cols = {r["name"] for r in conn.execute("PRAGMA table_info(project_versions)").fetchall()}
+            if "asset_deleted" not in v_cols:
+                conn.execute("ALTER TABLE project_versions ADD COLUMN asset_deleted INTEGER NOT NULL DEFAULT 0")
+            if "asset_deleted_at" not in v_cols:
+                conn.execute("ALTER TABLE project_versions ADD COLUMN asset_deleted_at TEXT")
+            if "asset_deleted_reason" not in v_cols:
+                conn.execute("ALTER TABLE project_versions ADD COLUMN asset_deleted_reason TEXT")
+            e_cols = {r["name"] for r in conn.execute("PRAGMA table_info(export_jobs)").fetchall()}
+            if "asset_deleted" not in e_cols:
+                conn.execute("ALTER TABLE export_jobs ADD COLUMN asset_deleted INTEGER NOT NULL DEFAULT 0")
             # Mark any interrupted generation jobs across restarts as failed cleanly so users can retry
             conn.execute(
                 "UPDATE project_versions SET status='failed', error_detail='Interrupted by server restart; ready to retry.' WHERE status IN ('queued','running')"
@@ -282,7 +298,20 @@ class VideoStudioStore:
         return ver
 
     def update_version(self, version_id: str, **fields: Any) -> Optional[VideoVersionModel]:
-        allowed = {"status", "artifact_path", "preview_url", "duration_seconds", "width", "height", "qa_report_json", "error_detail", "story_plan_json"}
+        allowed = {
+            "status",
+            "artifact_path",
+            "preview_url",
+            "duration_seconds",
+            "width",
+            "height",
+            "qa_report_json",
+            "error_detail",
+            "story_plan_json",
+            "asset_deleted",
+            "asset_deleted_at",
+            "asset_deleted_reason",
+        }
         updates = {}
         for k, v in fields.items():
             if k == "qa_report":
@@ -356,27 +385,53 @@ class VideoStudioStore:
         )
 
     def _row_to_version(self, r: sqlite3.Row) -> VideoVersionModel:
+        keys = set(r.keys())
+        apath = r["artifact_path"]
+        status = r["status"]
+        db_deleted = bool(r["asset_deleted"]) if "asset_deleted" in keys else False
+        file_missing = status == "completed" and (not apath or not Path(apath).exists())
+        is_deleted = db_deleted or file_missing
+        reason = (r["asset_deleted_reason"] if "asset_deleted_reason" in keys else None) or (
+            "Video asset was removed or expired after the 48-hour auto-cleanup policy."
+            if is_deleted
+            else None
+        )
+        created_dt = parse_iso_utc(r["created_at"])
+        hours_rem: Optional[float] = None
+        if not is_deleted and created_dt:
+            elapsed_h = max(0.0, (datetime.now(timezone.utc) - created_dt).total_seconds() / 3600.0)
+            hours_rem = max(0.0, round(DEFAULT_RETENTION_HOURS - elapsed_h, 1))
         return VideoVersionModel(
             id=r["id"],
             project_id=r["project_id"],
             version_number=int(r["version_number"]),
-            status=r["status"],
+            status=status,
             job_id=r["job_id"],
             revision_note=r["revision_note"],
             revision_scope=r["revision_scope"],
             config=VideoProductionConfig.model_validate_json(r["config_json"]),
             story_plan=json.loads(r["story_plan_json"] or "{}"),
-            artifact_path=r["artifact_path"],
+            artifact_path=apath,
             preview_url=r["preview_url"],
             duration_seconds=float(r["duration_seconds"] or 0.0),
             width=int(r["width"] or 1080),
             height=int(r["height"] or 1920),
             qa_report=json.loads(r["qa_report_json"] or "{}"),
             error_detail=r["error_detail"],
+            asset_deleted=is_deleted,
+            asset_deleted_at=r["asset_deleted_at"] if "asset_deleted_at" in keys else None,
+            asset_deleted_reason=reason,
+            expires_at=compute_expiry_iso(r["created_at"]),
+            hours_remaining=hours_rem,
             created_at=r["created_at"],
         )
 
     def _row_to_export(self, r: sqlite3.Row) -> ExportJobModel:
+        keys = set(r.keys())
+        opath = r["output_path"]
+        status = r["status"]
+        db_deleted = bool(r["asset_deleted"]) if "asset_deleted" in keys else False
+        file_missing = status == "completed" and (not opath or not Path(opath).exists())
         return ExportJobModel(
             id=r["id"],
             project_id=r["project_id"],
@@ -384,10 +439,12 @@ class VideoStudioStore:
             format=r["format"],
             resolution=r["resolution"],
             fps=int(r["fps"] or 30),
-            status=r["status"],
-            output_path=r["output_path"],
+            status=status,
+            output_path=opath,
             download_url=r["download_url"],
             error_detail=r["error_detail"],
+            asset_deleted=db_deleted or file_missing,
+            expires_at=compute_expiry_iso(r["created_at"]),
             created_at=r["created_at"],
         )
 

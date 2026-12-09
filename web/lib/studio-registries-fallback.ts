@@ -4,7 +4,38 @@ import type { CaptionStyleItem, StyleTemplateItem } from "@/lib/video-studio-typ
 
 export { DEFAULT_VOICES };
 
-export const DEFAULT_STYLES: StyleTemplateItem[] = [
+export const STYLE_PREVIEW_GIFS: Record<string, string> = {
+  paper_billions_comedy: "https://upload.wikimedia.org/wikipedia/commons/b/b5/Cartoon_character_talking.gif",
+  geoglobe_history_map: "https://upload.wikimedia.org/wikipedia/commons/1/1d/Battle_of_Walaja.gif",
+  history_chapter_doc: "https://upload.wikimedia.org/wikipedia/commons/3/37/Severe_Geomagnetic_Storm_Causes_Visible_Aurora_in_North_America_%28NESDIS_2024-10-16%29.gif",
+  cinematic_documentary: "https://upload.wikimedia.org/wikipedia/commons/0/03/Black_hole_lensing_web.gif",
+  realistic_3d_animation: "https://upload.wikimedia.org/wikipedia/commons/8/8c/Animiertes_Prinzip_Malteserkreuzgetriebe_3D.gif",
+  stylized_3d_cartoon: "https://upload.wikimedia.org/wikipedia/commons/a/a0/Cartoon_steamer_duck_walking_animation.gif",
+  "2d_explainer": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Convolution_arithmetic_-_No_padding_no_strides.gif",
+  viral_story_shorts: "https://upload.wikimedia.org/wikipedia/commons/a/a0/Fire_tornado_GIF_Manda_Lights.gif",
+  swiss_grid: "https://upload.wikimedia.org/wikipedia/commons/5/55/Miura-ori.gif",
+  neon_cyberpunk: "https://upload.wikimedia.org/wikipedia/commons/4/4a/Digital_rain_animation_big_letters_blue_and_white.gif",
+  paper_collage: "https://upload.wikimedia.org/wikipedia/commons/c/c7/Optical_Toy%2C_Phenakistiscope_Disc_with_Cats_and_Donkey%2C_ca._1830.gif",
+  minimal_monochrome: "https://upload.wikimedia.org/wikipedia/commons/0/01/Horse_in_Motion_-_Sallie_Gardner_%28animation%29.gif",
+  data_journalism: "https://upload.wikimedia.org/wikipedia/commons/d/d2/Brazil_population_pyramid_1950-2100_UN_WPP2024_medium_en.gif",
+  isometric_tech: "https://upload.wikimedia.org/wikipedia/commons/8/80/Gyratory_cube_sifter_animated.gif",
+  retro_pc98: "https://upload.wikimedia.org/wikipedia/commons/8/83/Digital_rain_animation_big_letters_black_and_white.gif",
+  golden_luxury: "https://upload.wikimedia.org/wikipedia/commons/a/a4/Moving_Penny.gif",
+  risograph_comic: "https://upload.wikimedia.org/wikipedia/commons/a/a6/Animated_phenakistiscope_disc_-_Running_rats_Fantascope_by_Thomas_Mann_Baynes_1833.gif",
+  medical_atlas: "https://upload.wikimedia.org/wikipedia/commons/1/12/CG_Heart.gif",
+  liquid_gradient: "https://upload.wikimedia.org/wikipedia/commons/b/ba/Karman_Vortex_street_ani.gif",
+  kurzgesagt_cosmic: "https://upload.wikimedia.org/wikipedia/commons/1/17/Computer_simulation_of_a_planet_in_orbit_1.gif",
+  vox_motion_essay: "https://upload.wikimedia.org/wikipedia/commons/2/2f/1850-_Global_average_temperature_changes_-_annually%2C_during_one_month_each_year_GIF.gif",
+  oversimplified_satire: "https://upload.wikimedia.org/wikipedia/commons/9/93/Transparent_Cartoon_Running_Cat.gif",
+  chalkboard_stick: "https://upload.wikimedia.org/wikipedia/commons/c/c9/15simplependulum.gif",
+  manga_action_ink: "https://upload.wikimedia.org/wikipedia/commons/3/3d/Chinese_character_%E9%BE%8D_-_Dragon.gif",
+  clay_stopmotion: "https://upload.wikimedia.org/wikipedia/commons/7/75/Lego_sto_motion.gif",
+  synthwave_arcade: "https://upload.wikimedia.org/wikipedia/commons/b/b0/Lissajous_figures_on_oscilloscope_%2890_degrees_phase_shift%29.gif",
+  watercolor_storybook: "https://upload.wikimedia.org/wikipedia/commons/c/c6/Fractals-julia.gif",
+  anime_sakuga_2d: "https://upload.wikimedia.org/wikipedia/commons/e/e4/Muybridge_zoetrope.gif",
+};
+
+const _BASE_STYLES: StyleTemplateItem[] = [
   ...FLAGSHIP_AND_EXTRA_STYLES,
   {
     template_id: "cinematic_documentary", name: "Cinematic Documentary", category: "3D & Cinema", motion_archetype: "dolly_letterbox",
@@ -135,6 +166,14 @@ export const DEFAULT_STYLES: StyleTemplateItem[] = [
     preview_gradient: "linear-gradient(135deg, #0d1b2a 0%, #7209b7 50%, #4cc9f0 100%)", sample_caption: "SMOOTH GLASS UI",
   },
 ];
+
+export const DEFAULT_STYLES: StyleTemplateItem[] = _BASE_STYLES.map((st) => ({
+  ...st,
+  preview_image_url:
+    st.preview_image_url ||
+    STYLE_PREVIEW_GIFS[st.template_id] ||
+    "https://upload.wikimedia.org/wikipedia/commons/b/b5/Cartoon_character_talking.gif",
+}));
 
 export const DEFAULT_CAPTION_STYLES: CaptionStyleItem[] = [
   { id: "kinetic_yellow_pop", name: "Kinetic Yellow Pop", category: "Viral Shorts", primary_color: "#FFFFFF", highlight_color: "#FACC15", bg_color: "rgba(0,0,0,0.55)", uppercase: true },

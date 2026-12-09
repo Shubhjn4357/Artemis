@@ -119,13 +119,16 @@ def generate_scene_clips_with_continuity(
     target_h: int = 1920,
     animation_mode: str = "auto_character_first",
     negative_prompt_override: str = "",
+    video_model: str = "auto",
+    aspect_ratio: str = "16:9",
 ) -> List[str]:
     """
     Generates character-consistent animated scene clips via:
-    1) ComfyUI Wan 2.2 I2V-A14B GGUF (anchored to generated Character Sheet PNG, 4n+1 <=81 frames)
-    2) HF /data GPU Wan 2.2 / Wan 2.1 (with 4n+1 frame limit + negative prompt)
+    1) Selected ZeroGPU Space model (MiniMax H3, pi-H3 2-4 steps, LTX-2.5, LTX-Video Distilled)
+    2) ComfyUI Wan 2.2 I2V-A14B GGUF (anchored to generated Character Sheet PNG, 4n+1 <=81 frames)
+    3) HF /data GPU Wan 2.2 / Wan 2.1 (with 4n+1 frame limit + negative prompt)
     """
-    if animation_mode == "canvas_2d_character":
+    if animation_mode == "canvas_2d_character" or video_model == "canvas_2d":
         return []
     import os
     from src.video_studio.wan_animator import (
@@ -139,8 +142,10 @@ def generate_scene_clips_with_continuity(
     cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
     hf_wan22 = (cache_dir / "Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists()
     hf_wan21 = (cache_dir / "Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists()
+    remote_engines = {"minimax_h3", "pi_h3", "ltx_25", "ltx_distilled"}
+    use_remote_space = video_model in remote_engines
 
-    if not comfy_url and not hf_wan22 and not hf_wan21:
+    if not use_remote_space and not comfy_url and not hf_wan22 and not hf_wan21:
         return []
 
     anchor_png: Path | None = None
@@ -171,6 +176,23 @@ def generate_scene_clips_with_continuity(
         prompt = f"{desc}, {prompt_style}, camera {cam}".strip(", ")
         dur_sec = max(2.0, float(scene.get("duration_sec", 4.0)))
         out_clip = work_tmp / f"{job_id}_scene_{idx}.mp4"
+
+        if use_remote_space:
+            from src.video_studio.remote_video_spaces import call_hf_video_space
+            # Respect MiniMax H3 free-tier quota (1-2 clips/day) by routing scene 1 to H3 and follow-up clips via fast pi_h3/ltx_distilled
+            target_engine = video_model if (video_model != "minimax_h3" or idx == 0) else "pi_h3"
+            r_res = call_hf_video_space(
+                target_engine,
+                prompt=prompt,
+                aspect_ratio=aspect_ratio,
+                duration_sec=min(5.0, dur_sec),
+                negative_prompt=str(scene.get("negative_prompt") or neg_prompt),
+                seed=character_seed + idx,
+                out_path=out_clip,
+            )
+            if r_res.get("ok") and out_clip.exists():
+                clips.append(str(out_clip))
+                continue
 
         if comfy_url and anchor_png and anchor_png.exists():
             # Split >5s scenes cleanly into 4n+1 chunks
@@ -220,8 +242,9 @@ def _build_multiscene_visual_track(
     animation_mode: str = "auto_character_first",
     character_preset: str = "paper_billions_hero",
     negative_prompt_override: str = "",
+    video_model: str = "auto",
 ) -> Path | None:
-    """Renders per-scene animated/B-roll segments driven by Wan 2.1, audio-synced Comedy/Map Canvas, or FFmpeg template fx."""
+    """Renders per-scene animated/B-roll segments driven by Wan 2.2, MiniMax H3/pi-H3/LTX, Comedy/Map Canvas, or FFmpeg template fx."""
     if not scenes:
         return None
     from src.video_studio.template_recipes import get_template_recipe
@@ -245,6 +268,7 @@ def _build_multiscene_visual_track(
     fg_w = int(target_w * (0.72 if is_landscape else 0.94))
     fg_h = int(target_h * (0.90 if is_landscape else 0.72))
     y_offset = 0 if is_landscape else -50
+    aspect_str = "16:9" if is_landscape else ("1:1" if abs(dst_ratio - 1.0) < 0.1 else "9:16")
 
     wan_clips = generate_scene_clips_with_continuity(
         scenes,
@@ -256,6 +280,8 @@ def _build_multiscene_visual_track(
         target_h=target_h,
         animation_mode=animation_mode,
         negative_prompt_override=negative_prompt_override,
+        video_model=video_model,
+        aspect_ratio=aspect_str,
     )
 
     # Prioritize moving animated characters over static stock B-roll photos unless user picked hybrid_broll_cutaway
@@ -458,6 +484,7 @@ def produce_vertical_reel(
         animation_mode=str(story_plan.get("animation_mode") or "auto_character_first"),
         character_preset=str(story_plan.get("character_preset") or "paper_billions_hero"),
         negative_prompt_override=str(story_plan.get("negative_prompt") or ""),
+        video_model=str(story_plan.get("video_model") or "auto"),
     )
     if stitched_visual and stitched_visual.exists():
         bg_input = ["-stream_loop", "-1", "-i", str(stitched_visual)]
@@ -520,44 +547,85 @@ def produce_vertical_reel(
             raise RuntimeError(proc.stderr[-300:])
     except Exception as exc:
         store.log_event("FFMPEG_WARN", f"Primary render fell back: {exc}", level="warning", job_id=job_id)
-        # Universal lavfi color+drawbox fallback supported by every FFmpeg binary
+        # Universal lavfi color+drawbox fallback preserving voiceover when available
         universal_vf = (
-            f"drawbox=x=60:y=160:w=960:h=1600:color=0x1e293b@0.85:t=fill,"
+            f"drawbox=x=60:y=160:w={max(240, target_w - 120)}:h={max(240, target_h - 320)}:color=0x1e293b@0.85:t=fill,"
             f"subtitles='{ass_escaped}'"
         )
-        cmd_fallback = [
-            ffmpeg_cmd,
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            f"color=c=#0f172a:s={target_w}x{target_h}:r=30:d={total_dur:.2f}",
-            "-i",
-            primary_sfx,
-            "-filter_complex",
-            f"[0:v]{universal_vf}[vout];[1:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume=0.35[aout]",
-            "-map",
-            "[vout]",
-            "-map",
-            "[aout]",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "128k",
-            "-movflags",
-            "+faststart",
-            *build_ffmpeg_seo_metadata_args(generate_platform_metadata(story_plan).get("youtube")),
-            str(out_mp4),
-        ]
+        has_voice = voice_wav.exists() and voice_wav.stat().st_size > 128
+        if has_voice:
+            cmd_fallback = [
+                ffmpeg_cmd,
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                f"color=c=#0f172a:s={target_w}x{target_h}:r=30:d={total_dur:.2f}",
+                "-i",
+                str(voice_wav),
+                "-i",
+                primary_sfx,
+                "-filter_complex",
+                f"[0:v]{universal_vf}[vout];[1:a]atrim=0:{total_dur:.2f},volume=1.0[v];[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume={sfx_vol}[s];[v][s]amix=inputs=2:duration=first[aout]",
+                "-map",
+                "[vout]",
+                "-map",
+                "[aout]",
+                "-t",
+                f"{total_dur:.2f}",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "128k",
+                "-movflags",
+                "+faststart",
+                *build_ffmpeg_seo_metadata_args(generate_platform_metadata(story_plan).get("youtube")),
+                str(out_mp4),
+            ]
+        else:
+            cmd_fallback = [
+                ffmpeg_cmd,
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                f"color=c=#0f172a:s={target_w}x{target_h}:r=30:d={total_dur:.2f}",
+                "-i",
+                primary_sfx,
+                "-filter_complex",
+                f"[0:v]{universal_vf}[vout];[1:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume=0.35[aout]",
+                "-map",
+                "[vout]",
+                "-map",
+                "[aout]",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "128k",
+                "-movflags",
+                "+faststart",
+                *build_ffmpeg_seo_metadata_args(generate_platform_metadata(story_plan).get("youtube")),
+                str(out_mp4),
+            ]
         proc2 = subprocess.run(cmd_fallback, capture_output=True, text=True, check=True, timeout=180)
         if proc2.returncode != 0:
             raise RuntimeError(f"FFmpeg fallback failed: {proc2.stderr[-300:]}")
+    finally:
+        # Immediately purge per-job intermediate scratch files so nexus_tmp does not bloat
+        from src.asset_retention import cleanup_job_scratch
+        cleanup_job_scratch(work_tmp, job_id)
 
     return {
         "artifact_id": f"art-{uuid.uuid4().hex[:8]}",

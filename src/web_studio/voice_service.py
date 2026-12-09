@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from src.config import FFMPEG_BIN, OUTPUT_DIR, WORKSPACE_DIR
+from src.config import FFMPEG_BIN, FFPROBE_BIN, OUTPUT_DIR, WORKSPACE_DIR
 from utils.hw_accel import run_ffmpeg_with_qsv_fallback
 
 VOICEOVER_DIR = OUTPUT_DIR / "voiceover"
@@ -158,7 +158,7 @@ def _get_audio_duration(file_path: Path) -> float:
     """Measures audio duration in seconds using ffprobe or file size estimate."""
     try:
         cmd = [
-            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            str(FFPROBE_BIN), "-v", "error", "-show_entries", "format=duration",
             "-of", "default=noprint_wrappers=1:nokey=1", str(file_path)
         ]
         res = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=5)
@@ -308,13 +308,18 @@ def dub_video_with_audio(
 
 
 def list_voice_history() -> List[Dict[str, Any]]:
-    """Returns list of previously synthesized voiceovers."""
+    """Returns list of previously synthesized voiceovers that still exist on disk."""
     VOICEOVER_DIR.mkdir(parents=True, exist_ok=True)
     history = []
     for meta_file in sorted(VOICEOVER_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         try:
             with open(meta_file, "r", encoding="utf-8") as f:
-                history.append(json.load(f))
+                rec = json.load(f)
+            mp3 = Path(str(rec.get("path") or "")) if rec.get("path") else meta_file.with_suffix(".mp3")
+            if not mp3.exists():
+                meta_file.unlink(missing_ok=True)
+                continue
+            history.append(rec)
         except Exception:
             pass
     return history

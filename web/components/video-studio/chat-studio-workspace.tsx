@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Clock, Download, Globe, History, Link2, Loader2, MessageSquarePlus, Paperclip, Send, Settings2, Sparkles, Upload, X } from "lucide-react";
+import { AlertCircle, Clock, Download, Film, Globe, History, Link2, Loader2, MessageSquarePlus, Paperclip, RefreshCw, Send, Settings2, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { ExportCenterDialog } from "@/components/video-studio/export-center-dialog";
 import { ProductionPlanCard } from "@/components/video-studio/production-plan-card";
@@ -66,6 +66,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const [busy, setBusy] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [brokenVideoVersionId, setBrokenVideoVersionId] = useState<string | null>(null);
 
   const safeJson = async (res: Response) => {
     const raw = await res.text();
@@ -76,10 +77,32 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
     }
   };
 
+  const clearActiveProject = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("artemis_active_studio_project");
+      localStorage.removeItem("artemis_studio_snapshot");
+    }
+    setActiveProject(null);
+    setMessages([]);
+    setVersions([]);
+    setChatError(null);
+    setBrokenVideoVersionId(null);
+  };
+
   const loadProject = useCallback(async (projectId: string) => {
     const res = await fetch(`/api/video-projects/${projectId}`, { cache: "no-store" });
+    if (res.status === 404 || res.status === 410) {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("artemis_active_studio_project");
+        localStorage.removeItem("artemis_studio_snapshot");
+      }
+      setActiveProject(null);
+      setMessages([]);
+      setVersions([]);
+      return;
+    }
     if (!res.ok) return;
-    const data = (await res.json()) as {
+    const data = (await safeJson(res)) as {
       project?: VideoProjectItem;
       messages?: ChatMessageItem[];
       versions?: VideoVersionItem[];
@@ -87,6 +110,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
     if (data.project) {
       setActiveProject(data.project);
       setDraftConfig(data.project.config);
+      setBrokenVideoVersionId(null);
       if (typeof window !== "undefined") {
         localStorage.setItem("artemis_active_studio_project", data.project.id);
         try {
@@ -109,24 +133,31 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try {
-      const snapRaw = localStorage.getItem("artemis_studio_snapshot");
-      if (snapRaw) {
-        const snap = JSON.parse(snapRaw) as {
-          project?: VideoProjectItem;
-          messages?: ChatMessageItem[];
-          versions?: VideoVersionItem[];
-        };
-        if (snap.project) {
-          setActiveProject(snap.project);
-          setDraftConfig(snap.project.config);
-          setMessages(snap.messages ?? []);
-          setVersions(snap.versions ?? []);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const snapRaw = localStorage.getItem("artemis_studio_snapshot");
+        if (snapRaw) {
+          const snap = JSON.parse(snapRaw) as {
+            project?: VideoProjectItem;
+            messages?: ChatMessageItem[];
+            versions?: VideoVersionItem[];
+          };
+          if (snap.project) {
+            setActiveProject(snap.project);
+            setDraftConfig(snap.project.config);
+            setMessages(snap.messages ?? []);
+            setVersions(snap.versions ?? []);
+          }
         }
+      } catch {
+        // ignore invalid cache
       }
-    } catch {
-      // ignore invalid cache
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadRegistries = useCallback(async () => {
@@ -164,7 +195,13 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   }, [loadProject]);
 
   useEffect(() => {
-    void loadRegistries();
+    let active = true;
+    (async () => {
+      if (active) await loadRegistries();
+    })();
+    return () => {
+      active = false;
+    };
   }, [loadRegistries]);
 
   const isGenerating =
@@ -240,45 +277,78 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const handleConfigChange = async (next: VideoProductionConfig) => {
     setDraftConfig(next);
     if (!activeProject) return;
-    const res = await fetch(`/api/video-projects/${activeProject.id}/settings`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ config: next }),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { project: VideoProjectItem };
-      setActiveProject(data.project);
+    try {
+      const res = await fetch(`/api/video-projects/${activeProject.id}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config: next }),
+      });
+      const data = (await safeJson(res)) as { project?: VideoProjectItem; detail?: string; error?: string };
+      if (!res.ok) {
+        throw new Error(String(data.detail || data.error || `Settings update failed (${res.status})`));
+      }
+      if (data.project) setActiveProject(data.project);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save settings update.");
     }
   };
 
   const handleSavePlan = async (nextPlan: StoryPlanPreview) => {
     if (!activeProject) return;
-    const res = await fetch(`/api/video-projects/${activeProject.id}/settings`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ config: draftConfig, preview_plan: nextPlan }),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { project: VideoProjectItem };
-      setActiveProject(data.project);
+    try {
+      const res = await fetch(`/api/video-projects/${activeProject.id}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config: draftConfig, preview_plan: nextPlan }),
+      });
+      const data = (await safeJson(res)) as { project?: VideoProjectItem; detail?: string; error?: string };
+      if (!res.ok) {
+        throw new Error(String(data.detail || data.error || `Plan save failed (${res.status})`));
+      }
+      if (data.project) setActiveProject(data.project);
+      toast.success("Storyboard edit saved.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save storyboard edits.");
     }
   };
 
-  const handleApproveGenerate = async () => {
+  const handleDeleteProject = async (projectId: string) => {
+    try {
+      const res = await fetch(`/api/video-projects/${projectId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const d = (await safeJson(res)) as { detail?: string; error?: string };
+        throw new Error(String(d.detail || d.error || "Could not delete project"));
+      }
+      setProjects((prev) => prev.filter((p) => p.id !== projectId));
+      if (activeProject?.id === projectId) {
+        clearActiveProject();
+      }
+      toast.success("Project deleted.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete project.");
+    }
+  };
+
+  const handleApproveGenerate = async (planOverride?: StoryPlanPreview) => {
     if (!activeProject) return;
     setBusy(true);
     setChatError(null);
+    setBrokenVideoVersionId(null);
     try {
       const res = await fetch(`/api/video-projects/${activeProject.id}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision_note: "Approved storyboard generation", story_plan: activeProject.preview_plan }),
+        body: JSON.stringify({
+          revision_note: planOverride ? "Regenerated from saved storyboard" : "Approved storyboard generation",
+          story_plan: planOverride ?? activeProject.preview_plan,
+        }),
       });
       const data = (await safeJson(res)) as { error?: string; detail?: string };
       if (!res.ok) {
         throw new Error(String(data.detail || data.error || `Generation failed (${res.status})`));
       }
       await loadProject(activeProject.id);
+      void loadRegistries();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not start video generation.";
       setChatError(msg);
@@ -291,16 +361,22 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const handleAttachUrl = async () => {
     if (!activeProject || !refUrl.trim()) return;
     setBusy(true);
+    setChatError(null);
     try {
       const fd = new FormData();
       fd.append("url", refUrl.trim());
       fd.append("apply_mode", "full_profile");
       const res = await fetch(`/api/video-projects/${activeProject.id}/references`, { method: "POST", body: fd });
-      if (res.ok) {
-        setRefUrl("");
-        setShowRefInput(false);
-        await loadProject(activeProject.id);
-      }
+      const data = (await safeJson(res)) as { detail?: string; error?: string };
+      if (!res.ok) throw new Error(String(data.detail || data.error || `Failed to attach reference (${res.status})`));
+      setRefUrl("");
+      setShowRefInput(false);
+      await loadProject(activeProject.id);
+      toast.success("Reference URL analyzed & attached.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not attach URL reference.";
+      setChatError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -309,12 +385,20 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
   const handleAttachFile = async (file: File | null) => {
     if (!activeProject || !file) return;
     setBusy(true);
+    setChatError(null);
     try {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("apply_mode", "full_profile");
       const res = await fetch(`/api/video-projects/${activeProject.id}/references`, { method: "POST", body: fd });
-      if (res.ok) await loadProject(activeProject.id);
+      const data = (await safeJson(res)) as { detail?: string; error?: string };
+      if (!res.ok) throw new Error(String(data.detail || data.error || `Upload failed (${res.status})`));
+      await loadProject(activeProject.id);
+      toast.success(`Analyzed reference "${file.name}".`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not analyze attached file.";
+      setChatError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -322,26 +406,39 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
 
   const handleRestoreVersion = async (versionId: string) => {
     if (!activeProject) return;
-    const res = await fetch(`/api/video-projects/${activeProject.id}/versions/${versionId}/restore`, { method: "POST" });
-    if (res.ok) await loadProject(activeProject.id);
+    try {
+      const res = await fetch(`/api/video-projects/${activeProject.id}/versions/${versionId}/restore`, { method: "POST" });
+      const data = (await safeJson(res)) as { detail?: string; error?: string };
+      if (!res.ok) throw new Error(String(data.detail || data.error || `Restore failed (${res.status})`));
+      setBrokenVideoVersionId(null);
+      await loadProject(activeProject.id);
+      toast.success("Restored version.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not restore version.");
+    }
   };
 
   const activeVersion = versions.find((v) => v.id === activeProject?.active_version_id) ?? versions.find((v) => v.status === "completed");
   const latestFailedVersion = versions[0]?.status === "failed" ? versions[0] : null;
+  const activeVersionDeleted = Boolean(
+    activeVersion &&
+      activeVersion.status === "completed" &&
+      (activeVersion.asset_deleted || !activeVersion.preview_url || brokenVideoVersionId === activeVersion.id)
+  );
+  const activeHoursRemaining =
+    !activeVersionDeleted && typeof activeVersion?.hours_remaining === "number"
+      ? activeVersion.hours_remaining
+      : null;
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh w-full overflow-hidden bg-background text-foreground">
+    <div className="flex h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))] md:h-dvh w-full overflow-hidden bg-background text-foreground">
       {/* Left Desktop Project History Sidebar */}
       <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-border bg-card/50 p-3 gap-2">
         <Button
           type="button"
           variant="outline"
           className="justify-start gap-2 bg-background border-border"
-          onClick={() => {
-            setActiveProject(null);
-            setMessages([]);
-            setVersions([]);
-          }}
+          onClick={clearActiveProject}
         >
           <MessageSquarePlus className="size-4" />
           New Video Project
@@ -352,17 +449,29 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
             Saved Projects
           </p>
           {projects.map((p) => (
-            <button
+            <div
               key={p.id}
-              type="button"
-              onClick={() => void loadProject(p.id)}
-              className={`w-full text-left rounded-lg px-2.5 py-2 text-xs transition-colors ${
+              className={`group flex items-center justify-between gap-1 rounded-lg px-2.5 py-2 text-xs transition-colors ${
                 activeProject?.id === p.id ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
               }`}
             >
-              <div className="truncate">{p.title}</div>
-              <div className="text-[10px] opacity-75 capitalize">{p.status.replace("_", " ")}</div>
-            </button>
+              <button
+                type="button"
+                onClick={() => void loadProject(p.id)}
+                className="min-w-0 flex-1 text-left"
+              >
+                <div className="truncate">{p.title}</div>
+                <div className="text-[10px] opacity-75 capitalize">{p.status.replace("_", " ")}</div>
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete project ${p.title}`}
+                onClick={() => void handleDeleteProject(p.id)}
+                className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded hover:bg-destructive/10 text-destructive transition-opacity shrink-0"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            </div>
           ))}
         </div>
       </aside>
@@ -425,7 +534,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
           </div>
 
           <div className="flex items-center gap-1.5">
-            {activeVersion && activeProject && (
+            {activeVersion && activeProject && !activeVersionDeleted && (
               <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setExportOpen(true)}>
                 <Download className="size-3.5" />
                 Export
@@ -500,29 +609,69 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
             </div>
           ))}
 
-          {/* Active Video Player & Version Switcher */}
-          {activeVersion && activeVersion.preview_url && (
+          {/* Active Video Player, 48h Expiry Notice & Version Switcher */}
+          {activeVersion && (
             <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge>Version {activeVersion.version_number}</Badge>
                   <span className="text-xs text-muted-foreground">
                     {activeVersion.width}x{activeVersion.height} · {Math.round(activeVersion.duration_seconds)}s
                   </span>
+                  {activeVersionDeleted ? (
+                    <Badge variant="destructive" className="text-[10px]">
+                      Video Auto-Deleted (&gt;48h)
+                    </Badge>
+                  ) : activeHoursRemaining !== null ? (
+                    <Badge variant="outline" className="text-[10px]">
+                      Auto-cleans in {activeHoursRemaining}h
+                    </Badge>
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setExportOpen(true)}>
-                    <Download className="size-3 mr-1" /> Export
-                  </Button>
+                  {activeVersionDeleted ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy || isGenerating}
+                      className="h-7 text-xs gap-1.5"
+                      onClick={() => void handleApproveGenerate(activeVersion.story_plan)}
+                    >
+                      <RefreshCw className="size-3" /> Regenerate Video
+                    </Button>
+                  ) : (
+                    <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setExportOpen(true)}>
+                      <Download className="size-3 mr-1" /> Export
+                    </Button>
+                  )}
                 </div>
               </div>
 
-              <video
-                src={activeVersion.preview_url}
-                controls
-                playsInline
-                className="w-full max-h-[420px] rounded-xl bg-black object-contain"
-              />
+              {activeVersionDeleted ? (
+                <div className="rounded-xl border border-dashed border-border bg-muted/40 p-4 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 font-semibold text-foreground">
+                    <Film className="size-4 text-muted-foreground" />
+                    <span>Video Deleted After 48-Hour Storage Cleanup</span>
+                  </div>
+                  <p className="text-muted-foreground leading-relaxed">
+                    {activeVersion.asset_deleted_reason ||
+                      "This video file exceeded the 48-hour automatic bloat cleanup window or was removed from storage."}
+                    {activeVersion.preview_url ? ` (Previous URL: ${activeVersion.preview_url})` : ""}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Your conversation, script, and storyboard remain saved — click Regenerate Video anytime to rebuild it.
+                  </p>
+                </div>
+              ) : activeVersion.preview_url ? (
+                <video
+                  key={activeVersion.id}
+                  src={activeVersion.preview_url}
+                  controls
+                  playsInline
+                  onError={() => setBrokenVideoVersionId(activeVersion.id)}
+                  className="w-full max-h-[420px] rounded-xl bg-black object-contain"
+                />
+              ) : null}
 
               {versions.length > 1 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border">
@@ -536,7 +685,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
                       className="h-6 px-2 text-[11px]"
                       onClick={() => void handleRestoreVersion(v.id)}
                     >
-                      v{v.version_number} ({v.status})
+                      v{v.version_number} ({v.asset_deleted ? "expired" : v.status})
                     </Button>
                   ))}
                 </div>
@@ -582,18 +731,23 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
           {/* Pre-Generation Script & Storyboard Preview */}
           {activeProject && activeProject.preview_plan?.scenes?.length > 0 && (
             <ProductionPlanCard
+              key={activeProject.preview_plan.id}
               plan={activeProject.preview_plan}
               config={draftConfig}
               generating={busy || isGenerating}
               onSavePlan={(p) => void handleSavePlan(p)}
               onRegeneratePreview={async () => {
                 setBusy(true);
+                setChatError(null);
                 try {
                   const res = await fetch(`/api/video-projects/${activeProject.id}/preview`, { method: "POST" });
-                  if (res.ok) {
-                    const data = (await res.json()) as { project?: VideoProjectItem };
-                    if (data.project) setActiveProject(data.project);
-                  }
+                  const data = (await safeJson(res)) as { project?: VideoProjectItem; detail?: string; error?: string };
+                  if (!res.ok) throw new Error(String(data.detail || data.error || `Preview refresh failed (${res.status})`));
+                  if (data.project) setActiveProject(data.project);
+                } catch (err) {
+                  const msg = err instanceof Error ? err.message : "Could not regenerate storyboard preview.";
+                  setChatError(msg);
+                  toast.error(msg);
                 } finally {
                   setBusy(false);
                 }

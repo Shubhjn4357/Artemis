@@ -124,6 +124,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
 
     caption_style_id = str(cfg.get("caption_style_id") or "kinetic_yellow_pop")
     animation_mode = str(cfg.get("animation_mode") or "auto_character_first")
+    video_model = str(cfg.get("video_model") or "auto")
     character_preset = str(cfg.get("character_preset") or "paper_billions_hero")
     negative_prompt = str(cfg.get("negative_prompt") or "").strip()
     research_category = str(cfg.get("research_category") or "").strip()
@@ -224,6 +225,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         "pacing_mode": str(cfg.get("pacing_mode") or "snappy_1_5s"),
         "camera_override": str(cfg.get("camera_override") or ""),
         "animation_mode": animation_mode,
+        "video_model": video_model,
         "character_preset": character_preset,
         "negative_prompt": negative_prompt,
         "research_category": research_category,

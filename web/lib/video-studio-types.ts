@@ -31,6 +31,7 @@ export interface VisualStyleConfig {
   pacing_mode?: string | null;
   camera_override?: string | null;
   animation_mode?: string | null;
+  video_model?: string | null;
   character_preset?: string | null;
   negative_prompt?: string | null;
 }
@@ -119,6 +120,11 @@ export interface VideoVersionItem {
   height: number;
   qa_report: Record<string, unknown>;
   error_detail?: string | null;
+  asset_deleted?: boolean;
+  asset_deleted_at?: string | null;
+  asset_deleted_reason?: string | null;
+  expires_at?: string | null;
+  hours_remaining?: number | null;
   created_at: string;
 }
 
@@ -172,6 +178,7 @@ export interface StyleTemplateItem {
   recommended_categories: string[];
   supported_ratios: string[];
   preview_gradient: string;
+  preview_image_url?: string;
   prompt_style?: string;
   sample_caption?: string;
 }
@@ -186,4 +193,6 @@ export interface ExportJobItem {
   status: "queued" | "running" | "completed" | "failed";
   download_url?: string | null;
   error_detail?: string | null;
+  asset_deleted?: boolean;
+  expires_at?: string | null;
 }

@@ -32,6 +32,7 @@ export function ExportCenterDialog({
   const [resolution, setResolution] = useState<"480p" | "720p" | "1080p" | "1440p">("1080p");
   const [job, setJob] = useState<ExportJobItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!job || job.status === "completed" || job.status === "failed") return;
@@ -41,6 +42,9 @@ export function ExportCenterDialog({
         if (res.ok) {
           const data = (await res.json()) as { export_job?: ExportJobItem };
           if (data.export_job) setJob(data.export_job);
+        } else {
+          const err = (await res.json().catch(() => ({}))) as { detail?: string; error?: string };
+          setErrorMsg(err.detail || err.error || `Export check failed (${res.status})`);
         }
       } catch {
         // retry next tick
@@ -52,16 +56,21 @@ export function ExportCenterDialog({
   const startExport = async () => {
     setSubmitting(true);
     setJob(null);
+    setErrorMsg(null);
     try {
       const res = await fetch(`/api/video-projects/${projectId}/exports`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version_id: versionId, format, resolution, fps: 30 }),
       });
-      if (res.ok) {
-        const data = (await res.json()) as { export_job?: ExportJobItem };
-        if (data.export_job) setJob(data.export_job);
+      const data = (await res.json().catch(() => ({}))) as { export_job?: ExportJobItem; detail?: string; error?: string };
+      if (!res.ok) {
+        setErrorMsg(data.detail || data.error || `Export failed (${res.status})`);
+        return;
       }
+      if (data.export_job) setJob(data.export_job);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not start export.");
     } finally {
       setSubmitting(false);
     }
@@ -112,14 +121,22 @@ export function ExportCenterDialog({
             </div>
           )}
 
+          {errorMsg && (
+            <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+              {errorMsg}
+            </div>
+          )}
+
           {job && (
             <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-medium text-foreground">Status: {job.status}</span>
+                <span className="font-medium text-foreground">
+                  Status: {job.asset_deleted ? "expired (auto-cleaned >48h)" : job.status}
+                </span>
                 {job.status === "running" && <Loader2 className="size-3.5 animate-spin text-primary" />}
               </div>
               {job.status === "failed" && <p className="text-destructive">{job.error_detail}</p>}
-              {job.status === "completed" && job.download_url && (
+              {job.status === "completed" && !job.asset_deleted && job.download_url && (
                 <a
                   href={job.download_url}
                   download

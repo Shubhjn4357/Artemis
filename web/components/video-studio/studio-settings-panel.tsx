@@ -1,7 +1,5 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Play, Square, Volume2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,42 +29,7 @@ export function StudioSettingsPanel({
   onChange,
   disabled = false,
 }: StudioSettingsPanelProps) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [previewPlaying, setPreviewPlaying] = useState(false);
-
   const selectedStyle = styles.find((s) => s.template_id === config.visual_style.template_id) ?? styles[0];
-  const selectedVoice = voices.find((v) => v.voice_id === config.voice.voice_id) ?? voices[0];
-
-  const playVoiceSample = async () => {
-    if (previewPlaying && audioRef.current) {
-      audioRef.current.pause();
-      setPreviewPlaying(false);
-      return;
-    }
-    try {
-      setPreviewPlaying(true);
-      const res = await fetch("/api/voice/synthesize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text:
-            config.voice.language === "Hinglish"
-              ? "Namaste creator, dekho kaise yeh story natural lagti hai."
-              : "Here is a quick preview of how your story will sound.",
-          voice: config.voice.voice_id,
-        }),
-      });
-      if (!res.ok) throw new Error("Voice synthesis unavailable");
-      const data = (await res.json()) as { audio_url?: string };
-      if (!data.audio_url) throw new Error("No audio returned");
-      const el = new Audio(data.audio_url);
-      audioRef.current = el;
-      el.onended = () => setPreviewPlaying(false);
-      await el.play();
-    } catch {
-      setPreviewPlaying(false);
-    }
-  };
 
   return (
     <div className="space-y-5 text-sm text-foreground">
@@ -292,6 +255,7 @@ export function StudioSettingsPanel({
         />
         <AnimationRefSelector
           animationMode={config.visual_style.animation_mode ?? "auto_character_first"}
+          videoModel={config.visual_style.video_model ?? "auto"}
           characterPreset={config.visual_style.character_preset ?? "paper_billions_hero"}
           negativePrompt={config.visual_style.negative_prompt ?? undefined}
           disabled={disabled}
@@ -301,6 +265,7 @@ export function StudioSettingsPanel({
               visual_style: {
                 ...config.visual_style,
                 ...(patch.animation_mode !== undefined ? { animation_mode: patch.animation_mode } : {}),
+                ...(patch.video_model !== undefined ? { video_model: patch.video_model } : {}),
                 ...(patch.character_preset !== undefined ? { character_preset: patch.character_preset } : {}),
                 ...(patch.character_prompt !== undefined ? { custom_direction: patch.character_prompt } : {}),
                 ...(patch.negative_prompt !== undefined ? { negative_prompt: patch.negative_prompt } : {}),

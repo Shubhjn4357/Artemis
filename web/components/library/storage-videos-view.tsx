@@ -18,6 +18,22 @@ export function StorageVideosView() {
   const [locationFilter, setLocationFilter] = useState<"all" | "ready_to_upload" | "output">("all");
   const [activePublishVideo, setActivePublishVideo] = useState<StorageVideo | null>(null);
   const [deletingPath, setDeletingPath] = useState<string | null>(null);
+  const [cleaningUp, setCleaningUp] = useState(false);
+
+  const handleCleanupOld = async () => {
+    setCleaningUp(true);
+    try {
+      const res = await fetch(`${getApiBase()}/system/retention/cleanup`, { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { deleted_files?: number; freed_mb?: number; detail?: string };
+      if (!res.ok) throw new Error(data.detail || "Cleanup failed");
+      toast.success(`Auto-cleanup finished: removed ${data.deleted_files ?? 0} expired files (${data.freed_mb ?? 0} MB freed).`);
+      await fetchVideos();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not clean expired assets");
+    } finally {
+      setCleaningUp(false);
+    }
+  };
 
   const handleDelete = async (vid: StorageVideo) => {
     setDeletingPath(vid.path);
@@ -126,6 +142,10 @@ export function StorageVideosView() {
             <RefreshCw className={cn("size-3.5 mr-1", isLoading && "animate-spin")} />
             Refresh
           </Button>
+          <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={cleaningUp} onClick={() => void handleCleanupOld()}>
+            {cleaningUp ? <Loader2 className="size-3.5 mr-1 animate-spin" /> : <Trash2 className="size-3.5 mr-1" />}
+            Clean &gt;48h
+          </Button>
         </div>
       </div>
 
@@ -165,6 +185,11 @@ export function StorageVideosView() {
                   <span className="rounded-md bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
                     {vid.size_mb} MB
                   </span>
+                  {typeof vid.hours_remaining === "number" && (
+                    <span className="rounded-md bg-black/60 px-2 py-0.5 text-[10px] font-medium text-amber-200 backdrop-blur">
+                      {vid.hours_remaining > 0 ? `${vid.hours_remaining}h left` : "Expiring"}
+                    </span>
+                  )}
                   <span
                     className={cn(
                       "rounded-md px-2 py-0.5 text-[10px] font-semibold backdrop-blur",

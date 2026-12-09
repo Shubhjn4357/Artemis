@@ -40,6 +40,7 @@ export function AutopilotCustomizationCard({
   const [customTopic, setCustomTopic] = useState("");
   const [characterGuidance, setCharacterGuidance] = useState("");
   const [animationMode, setAnimationMode] = useState("auto_character_first");
+  const [videoModel, setVideoModel] = useState("auto");
   const [characterPreset, setCharacterPreset] = useState("paper_billions_hero");
   const [negativePrompt, setNegativePrompt] = useState("");
   const [accentColor, setAccentColor] = useState("");
@@ -55,25 +56,33 @@ export function AutopilotCustomizationCard({
 
   useEffect(() => {
     if (!config || isDirty) return;
-    setLanguage(config.languages?.[0] ?? "English");
-    setVideoFormat(config.video_format ?? "16:9");
-    setDurationSec(config.target_duration_seconds ?? 45);
-    setVisualStyleId(config.visual_style_id ?? "auto");
-    setVoiceId(config.voice_id ?? "en-US-GuyNeural");
-    setCaptionStyleId(config.caption_style_id ?? "kinetic_yellow_pop");
-    setResearchCategory(config.research_category ?? "");
-    setCustomTopic(config.custom_niche_prompt ?? "");
-    setCharacterGuidance(config.character_guidance ?? "");
-    setAnimationMode(config.animation_mode ?? "auto_character_first");
-    setCharacterPreset(config.character_preset ?? "paper_billions_hero");
-    setNegativePrompt(config.negative_prompt ?? "");
-    setAccentColor(config.accent_color ?? "");
-    setPacingMode(config.pacing_mode ?? "snappy_1_5s");
-    setCameraOverride(config.camera_override || "default");
-    setAutoPublish(Boolean(config.auto_publish));
-    setPublishYoutube(config.platforms?.youtube ?? true);
-    setPublishInstagram(config.platforms?.instagram ?? true);
-    setDailyLimit(config.daily_publish_limit ?? 1);
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setLanguage(config.languages?.[0] ?? "English");
+      setVideoFormat(config.video_format ?? "16:9");
+      setDurationSec(config.target_duration_seconds ?? 45);
+      setVisualStyleId(config.visual_style_id ?? "auto");
+      setVoiceId(config.voice_id ?? "en-US-GuyNeural");
+      setCaptionStyleId(config.caption_style_id ?? "kinetic_yellow_pop");
+      setResearchCategory(config.research_category ?? "");
+      setCustomTopic(config.custom_niche_prompt ?? "");
+      setCharacterGuidance(config.character_guidance ?? "");
+      setAnimationMode(config.animation_mode ?? "auto_character_first");
+      setVideoModel(config.video_model ?? "auto");
+      setCharacterPreset(config.character_preset ?? "paper_billions_hero");
+      setNegativePrompt(config.negative_prompt ?? "");
+      setAccentColor(config.accent_color ?? "");
+      setPacingMode(config.pacing_mode ?? "snappy_1_5s");
+      setCameraOverride(config.camera_override || "default");
+      setAutoPublish(Boolean(config.auto_publish));
+      setPublishYoutube(config.platforms?.youtube ?? true);
+      setPublishInstagram(config.platforms?.instagram ?? true);
+      setDailyLimit(config.daily_publish_limit ?? 1);
+    });
+    return () => {
+      active = false;
+    };
   }, [config, isDirty]);
 
   const handleSave = async () => {
@@ -96,6 +105,7 @@ export function AutopilotCustomizationCard({
           custom_niche_prompt: customTopic.trim(),
           character_guidance: characterGuidance.trim(),
           animation_mode: animationMode,
+          video_model: videoModel,
           character_preset: characterPreset,
           negative_prompt: negativePrompt.trim(),
           auto_publish: autoPublish,
@@ -316,11 +326,13 @@ export function AutopilotCustomizationCard({
 
       <AnimationRefSelector
         animationMode={animationMode}
+        videoModel={videoModel}
         characterPreset={characterPreset}
         negativePrompt={negativePrompt}
         onUpdate={(patch) => {
           setIsDirty(true);
           if (patch.animation_mode !== undefined) setAnimationMode(patch.animation_mode);
+          if (patch.video_model !== undefined) setVideoModel(patch.video_model);
           if (patch.character_preset !== undefined) setCharacterPreset(patch.character_preset);
           if (patch.character_prompt !== undefined) setCharacterGuidance(patch.character_prompt);
           if (patch.negative_prompt !== undefined) setNegativePrompt(patch.negative_prompt);

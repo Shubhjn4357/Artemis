@@ -33,18 +33,63 @@ export function CloudGpuModelsSettings() {
   const [prompt, setPrompt] = useState("Fast-paced tech reel about AI coding with neon kinetic captions");
   const [planOutput, setPlanOutput] = useState<string>("");
   const [videoUrl, setVideoUrl] = useState<string>("");
+  const [retention, setRetention] = useState<{
+    retention_hours: number;
+    managed_files: number;
+    managed_size_mb: number;
+    last_cleanup?: { last_run_at?: string | null; deleted_files?: number; freed_mb?: number };
+  } | null>(null);
+  const [cleaning, setCleaning] = useState(false);
+
+  const safeJson = async (res: Response) => {
+    const raw = await res.text();
+    try {
+      return JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return { detail: raw.slice(0, 180) || `HTTP ${res.status}` };
+    }
+  };
 
   const fetchGpuStatus = useCallback(async () => {
-    const res = await fetch("/api/gpu/status", { cache: "no-store" });
+    const [res, retRes] = await Promise.all([
+      fetch("/api/gpu/status", { cache: "no-store" }),
+      fetch("/api/system/retention", { cache: "no-store" }),
+    ]);
     if (!res.ok) throw new Error("Could not reach GPU status endpoint.");
-    const d = await res.json();
-    setStorage(d.storage || null);
-    setModels(Array.isArray(d.models) ? d.models : []);
+    const d = await safeJson(res);
+    setStorage((d.storage as StorageBucketInfo) || null);
+    setModels(Array.isArray(d.models) ? (d.models as GpuModelInfo[]) : []);
+    if (retRes.ok) {
+      const r = await safeJson(retRes);
+      if (typeof r.retention_hours === "number") {
+        setRetention(r as unknown as typeof retention);
+      }
+    }
     return d;
   }, []);
 
+  const runRetentionCleanup = async () => {
+    setCleaning(true);
+    try {
+      const res = await fetch("/api/system/retention/cleanup", { method: "POST" });
+      if (res.ok) await fetchGpuStatus();
+    } finally {
+      setCleaning(false);
+    }
+  };
+
   useEffect(() => {
-    void fetchGpuStatus().catch(() => {});
+    let active = true;
+    (async () => {
+      try {
+        if (active) await fetchGpuStatus();
+      } catch {
+        // ignore initial offline probe
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [fetchGpuStatus]);
 
   const refreshAction = useAsyncAction(
@@ -66,11 +111,11 @@ export function CloudGpuModelsSettings() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ model_id: modelId }),
         });
-        const d = await res.json();
-        if (!res.ok) throw new Error(d.detail || "Download failed");
+        const d = await safeJson(res);
+        if (!res.ok) throw new Error(String(d.detail || "Download failed"));
         setProgress(95);
-        if (d.storage) setStorage(d.storage);
-        return `Cached ${modelId} (${d.elapsed_sec}s)`;
+        if (d.storage) setStorage(d.storage as StorageBucketInfo);
+        return `Cached ${modelId} (${String(d.elapsed_sec ?? 0)}s)`;
       } finally {
         setDownloadingId(null);
       }
@@ -87,11 +132,11 @@ export function CloudGpuModelsSettings() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt }),
       });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || "Edit plan failed");
+      const d = await safeJson(res);
+      if (!res.ok) throw new Error(String(d.detail || "Edit plan failed"));
       setProgress(90);
       setPlanOutput(typeof d.plan === "string" ? d.plan : JSON.stringify(d.plan, null, 2));
-      return `Generated plan on ${d.device}`;
+      return `Generated plan on ${String(d.device ?? "server")}`;
     },
     { successMessage: (msg) => msg, autoClearMs: 4500 },
   );
@@ -105,11 +150,11 @@ export function CloudGpuModelsSettings() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt, num_frames: 25 }),
       });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || "Video generation failed");
+      const d = await safeJson(res);
+      if (!res.ok) throw new Error(String(d.detail || "Video generation failed"));
       setProgress(95);
-      setVideoUrl(d.video_url || "");
-      return `Generated ${d.filename}`;
+      setVideoUrl(String(d.video_url || ""));
+      return `Generated ${String(d.filename || "clip")}`;
     },
     { successMessage: (msg) => msg, autoClearMs: 5000 },
   );
@@ -184,6 +229,26 @@ export function CloudGpuModelsSettings() {
           Refresh
         </Button>
       </div>
+
+      {retention && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-background/60 p-3 text-xs">
+          <div className="space-y-0.5">
+            <p className="font-medium text-foreground">
+              Auto-Cleanup Retention: Videos &amp; scratch assets &gt; {retention.retention_hours}h deleted automatically
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Active media footprint: {retention.managed_files} file(s) · {retention.managed_size_mb} MB
+              {retention.last_cleanup?.last_run_at
+                ? ` · Last sweep freed ${retention.last_cleanup.freed_mb ?? 0} MB`
+                : ""}
+            </p>
+          </div>
+          <Button type="button" size="sm" variant="outline" disabled={cleaning} onClick={() => void runRetentionCleanup()} className="h-8 text-xs">
+            {cleaning ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+            Clean &gt;48h Now
+          </Button>
+        </div>
+      )}
 
       {models.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CheckCircle2, Copy, ExternalLink, Loader2, PlaySquare, Sparkles } from "lucide-react";
+import { Check, CheckCircle2, Copy, ExternalLink, Loader2 } from "lucide-react";
 import { Youtube } from "@/components/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,8 @@ export interface StorageVideo {
   location: string;
   status: string;
   modified_at: string;
+  expires_at?: string;
+  hours_remaining?: number;
 }
 
 interface Props {

@@ -435,7 +435,7 @@ def _synthesize_from_research(
         "hook": hook,
         "character_profile": char_bible,
         "environment_context": env_ctx,
-        "facts": facts or [fact1, fact2],
+        "facts": facts or [narr for _, narr, _ in chosen[:3]],
         "title_variants": [
             f"What Really Happens With {clean}?",
             f"The Wild Physics Behind {clean}",

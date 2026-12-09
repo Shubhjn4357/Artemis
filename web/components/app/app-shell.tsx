@@ -171,12 +171,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {mobileNav.map((item) => {
             const active = item.match(pathname);
             const mobileLabels: Record<string, string> = {
+              studio: "Studio",
               create: "Create",
               autopilot: "Autopilot",
+              styles: "Styles",
+              voice: "Voices",
               director: "Director",
               animation: "3D",
               editor: "Editor",
-              library: "Library",
+              library: "Videos",
               social: "Social",
               settings: "Settings",
             };

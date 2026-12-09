@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Camera, Palette, Sparkles } from "lucide-react";
+import { ArrowRight, Camera, ExternalLink, Palette, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { StudioPageHeader, StudioSurface } from "@/components/studio/studio-surface";
 import { TemplateMotionPreview } from "@/components/video-studio/template-motion-preview";
@@ -81,12 +81,25 @@ export default function StylesGalleryPage() {
                   </div>
                 </div>
 
-                <Button asChild variant="outline" size="sm" className="w-full justify-between border-border">
-                  <Link href={`/studio?style=${encodeURIComponent(st.template_id)}`}>
-                    <span>Edit &amp; Use in Chat Studio</span>
-                    <ArrowRight className="size-3.5" />
-                  </Link>
-                </Button>
+                <div className="space-y-2">
+                  {st.preview_image_url && (
+                    <a
+                      href={st.preview_image_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/60 px-2.5 py-1.5 text-[11px] text-muted-foreground hover:text-primary"
+                    >
+                      <span className="truncate font-mono">{st.preview_image_url}</span>
+                      <ExternalLink className="size-3 shrink-0" />
+                    </a>
+                  )}
+                  <Button asChild variant="outline" size="sm" className="w-full justify-between border-border">
+                    <Link href={`/studio?style=${encodeURIComponent(st.template_id)}`}>
+                      <span>Edit &amp; Use in Chat Studio</span>
+                      <ArrowRight className="size-3.5" />
+                    </Link>
+                  </Button>
+                </div>
               </StudioSurface>
             ))}
           </div>

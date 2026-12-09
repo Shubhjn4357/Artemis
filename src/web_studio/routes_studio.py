@@ -240,11 +240,30 @@ async def approve_and_generate(
     proj = store.get_project(project_id, user_id=_actor_id(x_user_id))
     if not proj:
         raise HTTPException(status_code=404, detail="Video project not found")
-    plan = req.story_plan or proj.preview_plan or build_preview_storyboard(proj)
+    plan = req.story_plan or proj.preview_plan or await asyncio.to_thread(build_preview_storyboard, proj, 0, True)
     ver = store.create_version(project_id, proj.config, plan, revision_note=req.revision_note, revision_scope="full_video")
     store.update_project(project_id, status="generating", preview_plan=plan)
     background_tasks.add_task(execute_project_version_render, store, project_id, ver.id, "full_video", req.revision_note, None)
     return {"ok": True, "version": ver.model_dump(), "job_id": ver.job_id}
+
+
+@studio_router.get("/video-projects/{project_id}/versions/{version_id}/stream")
+async def stream_project_version(
+    project_id: str,
+    version_id: str,
+    x_user_id: Optional[str] = Header(default=None),
+):
+    store = get_video_studio_store()
+    proj = store.get_project(project_id, user_id=_actor_id(x_user_id))
+    ver = store.get_version(version_id)
+    if not proj or not ver or ver.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Version not found")
+    if ver.asset_deleted or not ver.artifact_path or not Path(ver.artifact_path).exists():
+        raise HTTPException(
+            status_code=410,
+            detail=ver.asset_deleted_reason or "This video was deleted after the 48-hour storage cleanup policy. Use Regenerate to rebuild it from your saved script.",
+        )
+    return FileResponse(path=str(ver.artifact_path), media_type="video/mp4")
 
 
 @studio_router.post("/video-projects/{project_id}/versions/{version_id}/restore")
@@ -276,18 +295,25 @@ async def start_project_export(
 
 
 @studio_router.get("/export-jobs/{export_id}")
-async def get_export_status(export_id: str):
-    exp = get_video_studio_store().get_export_job(export_id)
-    if not exp:
+async def get_export_status(export_id: str, x_user_id: Optional[str] = Header(default=None)):
+    store = get_video_studio_store()
+    exp = store.get_export_job(export_id)
+    if not exp or not store.get_project(exp.project_id, user_id=_actor_id(x_user_id)):
         raise HTTPException(status_code=404, detail="Export job not found")
     return {"ok": True, "export_job": exp.model_dump()}
 
 
 @studio_router.get("/export-jobs/{export_id}/download")
-async def download_exported_file(export_id: str):
-    exp = get_video_studio_store().get_export_job(export_id)
-    if not exp or not exp.output_path or not Path(exp.output_path).exists():
-        raise HTTPException(status_code=404, detail="Exported file unavailable")
+async def download_exported_file(export_id: str, x_user_id: Optional[str] = Header(default=None)):
+    store = get_video_studio_store()
+    exp = store.get_export_job(export_id)
+    if not exp or not store.get_project(exp.project_id, user_id=_actor_id(x_user_id)):
+        raise HTTPException(status_code=404, detail="Export job not found")
+    if exp.asset_deleted or not exp.output_path or not Path(exp.output_path).exists():
+        raise HTTPException(
+            status_code=410,
+            detail="Exported file expired and was automatically deleted after 48 hours for storage cleanup.",
+        )
     p = Path(exp.output_path)
     return FileResponse(path=str(p), filename=p.name, media_type="application/octet-stream")
 
@@ -300,6 +326,12 @@ async def list_voices_registry():
 @studio_router.get("/styles/registry")
 async def list_styles_registry():
     return {"ok": True, "styles": STYLE_TEMPLATES, "capabilities": get_model_capability_registry()}
+
+
+@studio_router.get("/video-models")
+async def list_video_models():
+    from src.video_studio.remote_video_spaces import VIDEO_MODEL_OPTIONS
+    return {"ok": True, "models": VIDEO_MODEL_OPTIONS}
 
 
 @studio_router.post("/video-projects/{project_id}/save-autopilot-profile")
