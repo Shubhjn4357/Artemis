@@ -64,7 +64,7 @@ def _fetch_wiki(clean_topic: str) -> tuple[List[str], List[str], str]:
                     extract = str(data.get("extract") or "")
                     if not summary and extract:
                         summary = extract
-                    for sent in _clean_sentences(extract, max_sentences=3):
+                    for sent in _clean_sentences(extract, max_sentences=6):
                         if sent not in facts:
                             facts.append(sent)
                     url = data.get("content_urls", {}).get("desktop", {}).get("page") or title
@@ -227,10 +227,11 @@ def _build_llm_prompt(
         "title_variants (array of 6 strings), tags (array of strings), "
         "scenes (array of objects with: purpose, duration_sec, narration, visual_direction, sfx_cue). "
         "Rules: "
-        "1) Keep the SAME recurring character_profile (exact clothes, hair, build) and continuous environment_context across ALL scenes so video generation models maintain continuity. "
-        "2) Write ALL hook/narration/titles strictly in the requested Script Language. "
-        "3) Match the target duration & word budget closely across the requested scene count; sum of scene durations must equal target duration. "
-        "4) In EVERY scene's visual_direction, explicitly describe: character pose, hand/leg movement, eyes/eyebrows/nose reaction, mouth lip-sync, props/context, lighting, and camera angle/motion."
+        "1) NEVER repeat the same sentence, opener, or phrasing across scenes. Every scene must advance the story with a new fact, twist, joke, or visual reveal. "
+        "2) Start with a scroll-stopping 0-2s hook that creates an immediate curiosity gap. "
+        "3) Keep the SAME recurring character_profile (exact clothes, hair, build) and continuous environment_context across ALL scenes. "
+        "4) Write ALL hook/narration/titles strictly in the requested Script Language. "
+        "5) Match the target duration & word budget closely across the requested scene count."
     )
     user_msg = (
         f"Topic / User Prompt: {topic}\n"
@@ -343,58 +344,76 @@ def _synthesize_from_research(
     variation_seed: int,
     character_guidance: str = "",
 ) -> Dict[str, Any]:
-    """Creates a character-continuous, context-rich script scaled to exact duration_sec and script language."""
+    """Creates a non-repeating, hook-driven story from extracted Wikipedia/News facts without boilerplate filler."""
     clean = topic.strip() or "Unexpected Everyday Science"
-    facts: List[str] = list(research.get("facts") or [])
+    facts: List[str] = [f for f in (research.get("facts") or []) if isinstance(f, str) and len(f.strip()) > 18]
     low_lang = language.lower()
     is_devanagari = "hindi" in low_lang and "hinglish" not in low_lang
     is_hinglish = "hinglish" in low_lang
     style_label = style_id.replace("_", " ")
     char_bible, env_ctx = _build_character_and_context(clean, style_id, character_guidance)
 
-    fact1 = facts[0] if len(facts) > 0 else f"Every real-world system around {clean} runs on tight physical trade-offs."
-    fact2 = facts[1] if len(facts) > 1 else f"When conditions shift inside {clean}, small side-effects amplify faster than expected."
-    fact3 = facts[2] if len(facts) > 2 else f"Real case studies on {clean} reveal why intuition gets fooled at scale."
+    def _fact_at(i: int, default: str) -> str:
+        if i < len(facts):
+            return facts[i]
+        return default
 
     if is_devanagari:
-        hook = f"अगर {clean} सच में हो जाए, तो पहले 10 सेकंड में क्या होगा?"
+        hooks = [
+            f"क्या होगा अगर {clean} आज ही पूरी तरह बदल जाए?",
+            f"{clean} के पीछे एक ऐसा सच है जो ज़्यादातर लोग नहीं जानते।",
+            f"सिर्फ 10 सेकंड में समझिए {clean} की असली कहानी।",
+        ]
+        hook = hooks[variation_seed % len(hooks)]
         pool = [
-            ("hook", hook, f"{char_bible}; close-up ({style_label}) inside {env_ctx}: eyes wide, eyebrows raised, mouth open lip-syncing question, quick dolly-in."),
-            ("setup", f"ज़्यादातर लोग {clean} का सिर्फ आसान हिस्सा सोचते हैं, पर असली कहानी बहुत अलग है।", f"{char_bible}; medium full-body shot walking across scene, expressive hand gestures, subtle smirk, tracking camera."),
-            ("mechanism", fact1, f"{char_bible}; 3D cutaway showing '{fact1[:85]}': pointing right hand toward glowing props, attentive eyes, crisp lip-sync, cyan key light."),
-            ("twist", f"यहीं आता है सबसे बड़ा मोड़: {fact2}", f"{char_bible}; dramatic low-angle tilt, legs braced, eyebrows furrowed in surprise as environment reacts, fast whip-pan."),
-            ("escalation", fact3, f"{char_bible}; over-the-shoulder kinetic camera sweep locking visual proof into place."),
-            ("payoff", f"सीधी बात: {clean} जितना सीधा लगता है, असल में उतना ही दिलचस्प है।", f"{char_bible}; warm portrait close-up, confident nod and relaxed smile, smooth settle-back."),
+            ("hook", hook, f"{char_bible}; close-up ({style_label}) inside {env_ctx}: eyes wide, eyebrows raised, quick dolly-in."),
+            ("setup", _fact_at(0, f"{clean} की शुरुआत एक छोटे से बदलाव से हुई थी।"), f"{char_bible}; medium shot walking across set, expressive hand gestures, lateral tracking."),
+            ("mechanism", _fact_at(1, f"इसके अंदर का असली सिस्टम बिल्कुल अलग तरीके से काम करता है।"), f"{char_bible}; 3D cutaway showing glowing props, pointing right hand, crisp lip-sync."),
+            ("twist", _fact_at(2, f"लेकिन यहीं एक ऐसा मोड़ आता है जिसने सबको चौंका दिया।"), f"{char_bible}; low-angle tilt, legs braced in surprise, whip-pan."),
+            ("escalation", _fact_at(3, f"इसके बाद जो असर दिखा, उसने पूरा खेल बदल दिया।"), f"{char_bible}; over-the-shoulder kinetic sweep locking visual proof."),
+            ("payoff", f"अब आप जानते हैं कि {clean} की असली ताकत कहाँ छिपी है।", f"{char_bible}; warm portrait close-up, confident nod, smooth pull-back."),
         ]
     elif is_hinglish:
-        hook = f"Agar {clean} sach mein ho jaye, toh pehle 10 second mein kya hoga?"
+        hooks = [
+            f"Agar {clean} kal hi gayab ho jaye, toh sabse pehle kya tootega?",
+            f"{clean} ke baare mein ek detail hai jo 99% log miss kar dete hain.",
+            f"Socho {clean} ka asli game kaise chalta hai — 30 second mein dekho.",
+        ]
+        hook = hooks[variation_seed % len(hooks)]
         pool = [
-            ("hook", hook, f"{char_bible}; close-up ({style_label}) inside {env_ctx}: eyes wide, eyebrows raised, mouth open lip-syncing question, quick dolly-in."),
-            ("setup", f"Log sirf cool side dekhte hain {clean} ka, par real scene bilkul alag start hota hai.", f"{char_bible}; medium shot walking across foreground, wide open hand gestures, confused half-smile, parallax orbit."),
-            ("mechanism", fact1, f"{char_bible}; wide 3D cutaway showing '{fact1[:85]}': pointing with right hand toward floating glowing props, eyes tracking motion, crisp lip-sync."),
-            ("twist", f"Yahin aata hai hilarious aur scary twist: {fact2}", f"{char_bible}; low-angle shot, legs braced stepping back, nose crinkled in surprise as props react, whip-pan."),
-            ("escalation", fact3, f"{char_bible}; over-the-shoulder kinetic sweep following character hands locking floating diagram pieces."),
-            ("payoff", f"Matlab clear hai — {clean} jitna simple lagta hai, utna hi wild hai real life mein.", f"{char_bible}; warm 3-point key light close-up, confident nod, relaxed grin, slow push-in."),
+            ("hook", hook, f"{char_bible}; close-up ({style_label}) inside {env_ctx}: eyes wide, eyebrows raised, quick dolly-in."),
+            ("setup", _fact_at(0, f"Log sirf surface dekhte hain, par {clean} ki asli kahani yahan se start hoti hai."), f"{char_bible}; medium shot walking across foreground, wide hand gestures, parallax orbit."),
+            ("mechanism", _fact_at(1, f"Asli engine tab chalta hai jab chhote decisions milkar bada impact banate hain."), f"{char_bible}; wide 3D cutaway pointing at glowing props, crisp lip-sync."),
+            ("twist", _fact_at(2, f"Yahin aata hai sabse wild twist jo kisi ne expect nahi kiya tha."), f"{char_bible}; low-angle shot, legs braced stepping back, nose crinkled, whip-pan."),
+            ("escalation", _fact_at(3, f"Aur isi chain reaction ne poora system ulta kar diya."), f"{char_bible}; over-the-shoulder kinetic sweep following character hands."),
+            ("payoff", f"Isiliye {clean} jitna simple dikhta hai, andar se utna hi deep hai.", f"{char_bible}; warm 3-point key light close-up, confident nod, slow push-in."),
         ]
     else:
-        hook = f"What actually happens in the first 10 seconds of {clean}?"
+        hooks = [
+            f"What happens the moment {clean} hits its breaking point?",
+            f"There is one hidden detail inside {clean} that changes the entire story.",
+            f"Watch how {clean} flips from ordinary to unstoppable in seconds.",
+        ]
+        hook = hooks[variation_seed % len(hooks)]
         pool = [
-            ("hook", hook, f"{char_bible}; tight close-up ({style_label}) inside {env_ctx}: eyes locked on viewer, eyebrows raised, hands framing the air, snappy dolly-in."),
-            ("setup", f"Everyone imagines the movie version of {clean}, right up until real-world physics kicks in.", f"{char_bible}; medium full-body shot striding across the set, arms gesturing mid-joke, skeptical smirk, lateral tracking shot."),
-            ("mechanism", fact1, f"{char_bible}; 3D cutaway diorama illustrating '{fact1[:85]}': pointing sharply with right index finger, attentive brow, clear mouth lip-sync, volumetric key light."),
-            ("twist", f"Here is the unexpected twist nobody plans for: {fact2}", f"{char_bible}; dramatic low-angle camera tilt, legs planted recoiling comically, both hands raised defensively, eyes darting."),
-            ("escalation", fact3, f"{char_bible}; over-the-shoulder kinetic camera sweep following hand motion as visual evidence locks in."),
-            ("payoff", f"Bottom line: {clean} sounds effortless—until you watch every chain reaction unfold.", f"{char_bible}; clean portrait framing, exhaling with a knowing grin, relaxed shoulders, smooth pull-back."),
+            ("hook", hook, f"{char_bible}; tight close-up ({style_label}) inside {env_ctx}: eyes locked on viewer, eyebrows raised, snappy dolly-in."),
+            ("setup", _fact_at(0, f"At first glance {clean} looks straightforward, until you trace where the pressure builds."), f"{char_bible}; medium full-body shot striding across set, arms gesturing, lateral tracking."),
+            ("mechanism", _fact_at(1, f"Under the hood, one interlocking mechanism drives every visible result."), f"{char_bible}; 3D cutaway diorama pointing sharply at annotated layers, clear lip-sync."),
+            ("twist", _fact_at(2, f"Then came the sudden twist that caught everyone off guard."), f"{char_bible}; dramatic low-angle tilt, legs planted recoiling, both hands raised."),
+            ("escalation", _fact_at(3, f"From that turning point onward, every ripple compounded faster than expected."), f"{char_bible}; over-the-shoulder kinetic sweep following hand motion."),
+            ("payoff", f"That is why {clean} still surprises people who only look at the surface.", f"{char_bible}; clean portrait framing, knowing grin, smooth pull-back."),
         ]
 
     target_n = _scene_count_for_duration(duration_sec)
     chosen = []
+    used_lines = set()
     for i in range(target_n):
         base_p, base_n, base_v = pool[i % len(pool)]
-        if i >= len(pool):
-            extra_fact = facts[i % len(facts)] if facts else f"Deepening stage {i + 1} inside {clean}."
-            base_n = f"{extra_fact}"
+        if i >= len(pool) or base_n.lower() in used_lines:
+            alt_fact = facts[i % len(facts)] if facts else f"Stage {i + 1}: another surprising layer of {clean} unfolds."
+            base_n = alt_fact if alt_fact.lower() not in used_lines else f"Next in {clean}: {alt_fact[:95]}"
             base_p = f"chapter_{i + 1}"
+        used_lines.add(base_n.lower())
         chosen.append((base_p, base_n, base_v))
 
     per_dur = round(max(3.0, duration_sec / max(1, len(chosen))), 1)
