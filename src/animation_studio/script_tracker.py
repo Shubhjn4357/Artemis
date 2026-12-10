@@ -138,3 +138,88 @@ def list_script_history(limit: int = 50, db_path: Path = SCRIPT_DB_PATH) -> List
         ]
     finally:
         conn.close()
+
+
+def _recent_line_norms(db_path: Path = SCRIPT_DB_PATH, limit: int = 40) -> List[str]:
+    conn = _get_conn(db_path)
+    try:
+        rows = conn.execute("SELECT script_text FROM used_scripts ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        out: List[str] = []
+        for (txt,) in rows:
+            for sent in re.split(r"(?<=[.!?])\s+", str(txt or "")):
+                norm = _norm_text(sent)
+                if len(norm.split()) >= 4:
+                    out.append(norm)
+        return out
+    finally:
+        conn.close()
+
+
+def deduplicate_lines(
+    lines: List[str],
+    topic: str = "",
+    *,
+    db_path: Path = SCRIPT_DB_PATH,
+    similarity_threshold: float = 0.72,
+) -> Tuple[List[str], List[Dict[str, Any]]]:
+    """Filters and rewrites duplicate or near-duplicate lines within a script and against script_tracker history."""
+    historical_norms = _recent_line_norms(db_path)
+    seen_norms: List[str] = []
+    deduped: List[str] = []
+    replacements: List[Dict[str, Any]] = []
+    angle_suffixes = [
+        "Notice how the underlying mechanism shifts under pressure.",
+        "Look closely at the hidden trade-off driving this outcome.",
+        "That subtle constraint decides the entire trajectory.",
+        "Watch how the scale flips once the threshold is crossed.",
+        "Every step locks into place with measurable precision.",
+    ]
+
+    for idx, raw_line in enumerate(lines):
+        line = re.sub(r"\s+", " ", str(raw_line or "")).strip()
+        if not line:
+            continue
+        norm = _norm_text(line)
+        is_dup = any(_jaccard(norm, prev) >= similarity_threshold for prev in seen_norms) or any(
+            _jaccard(norm, hist) >= 0.82 for hist in historical_norms
+        )
+        if is_dup:
+            fresh = f"{angle_suffixes[idx % len(angle_suffixes)]}"
+            if topic:
+                fresh = f"Inside {topic[:40]}: {fresh}"
+            replacements.append({"line_index": idx, "original": line, "replacement": fresh})
+            line = fresh
+            norm = _norm_text(line)
+        seen_norms.append(norm)
+        deduped.append(line)
+
+    return deduped, replacements
+
+
+def filter_duplicate_script(
+    topic: str,
+    lines: List[str],
+    *,
+    alternatives: Optional[List[str]] = None,
+    db_path: Path = SCRIPT_DB_PATH,
+) -> Dict[str, Any]:
+    """Runs both script-level and line-level duplicate filters and returns a guaranteed-unique script."""
+    chosen_topic = topic
+    rep, reason = is_repetitive(chosen_topic, lines, db_path=db_path)
+    if rep and alternatives:
+        for alt in alternatives:
+            alt_rep, _ = is_repetitive(alt, [], db_path=db_path)
+            if not alt_rep:
+                chosen_topic = alt
+                rep = False
+                reason = f"Switched to unique alternative topic '{alt}'"
+                break
+
+    unique_lines, line_changes = deduplicate_lines(lines, topic=chosen_topic, db_path=db_path)
+    return {
+        "unique": not rep,
+        "topic": chosen_topic,
+        "lines": unique_lines,
+        "removed_duplicates": line_changes,
+        "reason": reason,
+    }

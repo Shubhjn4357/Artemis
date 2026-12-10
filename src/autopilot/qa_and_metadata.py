@@ -105,6 +105,8 @@ def run_automated_qa(
                 timeout=20,
             )
             checks["audio_not_clipped"] = "max_volume: 0.0 dB" not in vr.stderr
+            if not checks["audio_not_clipped"]:
+                failures.append("Audio track peaks at 0.0 dB (clipped).")
 
     passed = len(failures) == 0 and all(checks.values())
     return {"passed": passed, "checks": checks, "failures": failures, "probe": probe_meta}

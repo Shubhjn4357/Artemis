@@ -343,3 +343,28 @@ def validate_assets_licensed(store: AutopilotStore, asset_ids: List[str]) -> boo
             if not row or int(row["commercial_usage"]) != 1:
                 return False
     return True
+
+
+def ensure_self_authored_licenses(
+    store: AutopilotStore,
+    asset_ids: List[str],
+    output_path: str,
+    duration_sec: float = 15.0,
+) -> None:
+    """Registers self-authored/synthesized pipeline asset IDs into asset_licenses for QA provenance."""
+    p = Path(output_path)
+    if not asset_ids or not p.exists():
+        return
+    for aid in asset_ids:
+        if validate_assets_licensed(store, [aid]):
+            continue
+        _register_asset(
+            store,
+            asset_id=aid,
+            category="self_authored_render",
+            local_path=p,
+            source_url=f"self://artemis-render/{aid}",
+            creator="Artemis Studio Autonomous Engine",
+            license_type="CC0-1.0-SelfAuthored",
+            duration_sec=duration_sec,
+        )

@@ -1,0 +1,13 @@
+[
+  {
+    "url": "https://publisher.example/feed/",
+    "name": "Publisher Name",
+    "category_key": "B",
+    "niche": "Historical research",
+    "opuscar_style": "map-explainer",
+    "render_mode": "hybrid_2d_3d",
+    "style_reference": "animref/reanimate_ref_01.mp4",
+    "primary_engine": "sand-ai/MAGI-2-preview",
+    "code_engine": "shinyobjectz/raea"
+  }
+]
