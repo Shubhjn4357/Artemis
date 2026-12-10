@@ -19,29 +19,56 @@ from src.autopilot.research_connectors import (
     fetch_youtube_research,
 )
 from src.autopilot.store import AutopilotStore, utc_now_iso
+from src.autopilot.trend_finder_bridge import (
+    CATEGORY_OPUSCAR_DEFAULTS,
+    TREND_CATEGORIES,
+    evaluate_evidence_corroboration,
+    fetch_gdelt_topics,
+    load_approved_feeds,
+    trust_for_url,
+)
 
 RESEARCH_SEEDS: Dict[str, List[Dict[str, str]]] = {
-    "A": [
-        {"niche": "AI Tools & Agents", "category": "Technology & Knowledge", "subreddit": "artificial", "rss": "https://hnrss.org/frontpage?q=AI", "query": "AI agents demo"},
-        {"niche": "Programming & Technology", "category": "Technology & Knowledge", "subreddit": "programming", "rss": "https://hnrss.org/frontpage", "query": "developer tools coding"},
-        {"niche": "Science & Space", "category": "Technology & Knowledge", "subreddit": "space", "rss": "https://www.nasa.gov/rss/dyn/breaking_news.rss", "query": "space discovery explained"},
-        {"niche": "Business & Startups", "category": "Technology & Knowledge", "subreddit": "startups", "rss": "https://hnrss.org/newest?q=startup", "query": "startup founder story"},
-        {"niche": "Career & Productivity", "category": "Technology & Knowledge", "subreddit": "productivity", "rss": "https://hnrss.org/newest?q=productivity", "query": "productivity science skills"},
-    ],
-    "B": [
-        {"niche": "Human Psychology", "category": "Human Interest & Conversations", "subreddit": "psychology", "rss": "https://www.sciencedaily.com/rss/mind_brain.xml", "query": "cognitive bias experiment"},
-        {"niche": "Strange History", "category": "Human Interest & Conversations", "subreddit": "todayilearned", "rss": "https://feeds.npr.org/1001/rss.xml", "query": "forgotten history mystery"},
-        {"niche": "Internet Mysteries", "category": "Human Interest & Conversations", "subreddit": "cybersecurity", "rss": "https://hnrss.org/newest?q=security", "query": "internet incident explained"},
-        {"niche": "Podcast Storytelling", "category": "Human Interest & Conversations", "subreddit": "podcasts", "rss": "https://feeds.simplecast.com/54nAGcIl", "query": "podcast storytelling insight"},
-        {"niche": "Creator Economy", "category": "Human Interest & Conversations", "subreddit": "NewTubers", "rss": "https://hnrss.org/newest?q=creator", "query": "creator economy strategy"},
-    ],
-    "C": [
-        {"niche": "What-If Science", "category": "Entertainment & Animated Stories", "subreddit": "AskScience", "rss": "https://www.sciencedaily.com/rss/top/science.xml", "query": "what if science hypothetical"},
-        {"niche": "Animated Mini-Documentaries", "category": "Entertainment & Animated Stories", "subreddit": "Documentaries", "rss": "https://www.sciencedaily.com/rss/matter_energy.xml", "query": "animated mini documentary"},
-        {"niche": "Gaming Storytelling", "category": "Entertainment & Animated Stories", "subreddit": "gaming", "rss": "https://hnrss.org/newest?q=game", "query": "gaming lore story"},
-        {"niche": "Sports Analysis", "category": "Entertainment & Animated Stories", "subreddit": "sports", "rss": "https://feeds.bbci.co.uk/sport/rss.xml", "query": "sports tactics breakdown"},
-        {"niche": "Viral Topic Explainers", "category": "Entertainment & Animated Stories", "subreddit": "OutOfTheLoop", "rss": "https://feeds.npr.org/1019/rss.xml", "query": "viral internet trend explained"},
-    ],
+    "A": TREND_CATEGORIES["A"][:2] + TREND_CATEGORIES["H"][:2] + TREND_CATEGORIES["D"][2:3],
+    "B": TREND_CATEGORIES["B"][:2] + TREND_CATEGORIES["E"][:2] + TREND_CATEGORIES["D"][3:4],
+    "C": TREND_CATEGORIES["C"][:2] + TREND_CATEGORIES["F"][:1] + TREND_CATEGORIES["G"][:2],
+}
+
+
+ANIMREF_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
+    "A": {
+        "ref_video": "animref/oversimplified_ref.mp4",
+        "style_id": "oversimplified_2d_3d_hybrid",
+        "dimension": "2d_3d_hybrid",
+        "camera_motion": "snap_pan_zoom_with_3d_map_tilt",
+        "subject_motion": "expressive_2d_character_cutouts_with_pop_in",
+        "cut_sync": "beat_synced_hard_cuts_every_2.2s",
+        "rea_video_layers": ["2d_character_rig", "3d_map_camera", "kinetic_captions", "sfx_whoosh_pop"],
+        "primary_engine": "sand-ai/MAGI-2-preview",
+        "generation_mode": "t2v_and_i2v_with_native_audio",
+    },
+    "B": {
+        "ref_video": "animref/reanimate_ref_01.mp4",
+        "style_id": "reanimate_cinematic_3d_2d",
+        "dimension": "3d_stylized_with_2d_overlays",
+        "camera_motion": "smooth_dolly_orbit_and_whip_pan",
+        "subject_motion": "fluid_pose_to_pose_keyframe_arc",
+        "cut_sync": "narrative_beat_match_cut",
+        "rea_video_layers": ["3d_env_camera", "subject_occlusion_text", "ambient_bgm_ducking"],
+        "primary_engine": "sand-ai/MAGI-2-preview",
+        "generation_mode": "i2v_first_frame_with_native_audio",
+    },
+    "C": {
+        "ref_video": "animref/handdrawn_comedy_ref.mp4",
+        "style_id": "handdrawn_comedy_2d_kinetic",
+        "dimension": "2d_handdrawn_boil",
+        "camera_motion": "punch_in_zoom_and_micro_shake",
+        "subject_motion": "snappy_2d_line_boil_and_squash_stretch",
+        "cut_sync": "punchline_timing_cut",
+        "rea_video_layers": ["handdrawn_2d_lines", "bold_outline_captions", "comic_sfx_stings"],
+        "primary_engine": "sand-ai/MAGI-2-preview",
+        "generation_mode": "t2v_with_native_audio",
+    },
 }
 
 
@@ -102,7 +129,11 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
     now = utc_now_iso()
     cfg = store.get_config()
     research_category = str(cfg.get("research_category") or "").strip()
-    seed_batches = _build_category_seeds(research_category) if research_category else RESEARCH_SEEDS
+    seed_batches = _build_category_seeds(research_category) if research_category else dict(RESEARCH_SEEDS)
+    if not research_category:
+        approved = load_approved_feeds()
+        if approved:
+            seed_batches["A"] = approved[:2] + seed_batches["A"][len(approved[:2]):]
 
     direct_wiki_pool: List[Dict[str, Any]] = []
     if research_category and not offline_mode:
@@ -132,6 +163,7 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                     evidence.extend(fetch_reddit_search(seed["query"], limit=3))
                 if seed.get("rss"):
                     evidence.extend(fetch_rss_feed(seed["rss"], platform_label="rss", limit=2))
+                evidence.extend(fetch_gdelt_topics(seed["query"], limit=2))
                 evidence.extend(fetch_youtube_research(seed["query"], include_live=False, max_results=2))
                 trend_opt = fetch_google_trends_optional(research_category or seed["niche"])
                 if trend_opt and trend_opt not in evidence:
@@ -152,6 +184,9 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
             total_views = sum(measured_views) if measured_views else 0
             coverage = round(min(1.0, len(evidence) / 4.0), 2) if evidence else 0.25
 
+            style_profile = ANIMREF_STYLE_PROFILES.get(batch_key, ANIMREF_STYLE_PROFILES["A"])
+            corrob = evaluate_evidence_corroboration(evidence)
+            cat_defaults = CATEGORY_OPUSCAR_DEFAULTS.get(seed.get("category_key", batch_key), CATEGORY_OPUSCAR_DEFAULTS["A"])
             cand_id = f"cand-{uuid.uuid4().hex[:8]}"
             payload = {
                 "id": cand_id,
@@ -167,10 +202,18 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                 "measured_views": total_views if measured_views else None,
                 "evidence_count": len(evidence),
                 "evidence_coverage": coverage,
+                "evidence_status": corrob["evidence_status"],
+                "independent_publisher_count": corrob["independent_publisher_count"],
+                "best_direct_source_trust": corrob["best_direct_source_trust"],
                 "top_topic": top_title,
                 "storytelling_potential": 0.85 if batch_key in ("A", "C") else 0.8,
                 "rights_cleared": True,
                 "production_complexity": "medium" if batch_key == "C" else "low",
+                "style_reference": style_profile,
+                "opuscar_style": seed.get("opuscar_style") or cat_defaults["opuscar_style"],
+                "render_mode": seed.get("render_mode") or cat_defaults["render_mode"],
+                "primary_engine": "sand-ai/MAGI-2-preview",
+                "code_engine": "shinyobjectz/raea",
                 "evidence": evidence,
             }
 

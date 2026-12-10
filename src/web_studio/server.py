@@ -46,6 +46,7 @@ from src.web_studio.routes_library import library_router
 from src.web_studio.routes_media import media_router
 from src.web_studio.routes_models import models_router
 from src.web_studio.routes_memes import memes_router
+from src.web_studio.routes_opuscar import opuscar_router
 from src.web_studio.routes_queue import queue_router
 from src.web_studio.routes_gpu import gpu_router
 from src.web_studio.routes_share import share_router
@@ -88,7 +89,11 @@ async def lifespan(app: FastAPI):
     task_queue.set_broadcaster(broadcaster)
     auto_cancel_stale_projects()
     task_queue.auto_cancel_stale_jobs()
-    # Do not auto-spawn heavy Autopilot render loops on container boot (prevents OOM/restart loops)
+    import threading
+    from src.web_studio.routes_automation import resume_autopilot_if_enabled
+    t = threading.Timer(15.0, resume_autopilot_if_enabled)
+    t.daemon = True
+    t.start()
     retention_task = asyncio.create_task(_retention_sweep_loop())
     try:
         yield
@@ -132,6 +137,7 @@ app.include_router(gpu_router)
 app.include_router(director_router)
 app.include_router(pro_editor_router)
 app.include_router(automation_router)
+app.include_router(opuscar_router)
 app.include_router(studio_router)
 
 @app.get("/")

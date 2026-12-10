@@ -75,9 +75,12 @@ def test_full_cycle_ffmpeg_render_ffprobe_qa_and_kill_switch(tmp_path: Path):
     weights = get_niche_learning_weights(store)
     assert weights["Human Psychology"] > 0
 
-    # 5. Model benchmark records all 5 installed/recommended models
+    # 5. Model benchmark records all installed/recommended models (including Magi-2)
+    from src.web_studio.hf_gpu_service import RECOMMENDED_MODELS
+
     bms = benchmark_installed_models(store, run_live_load=False)
-    assert len(bms) == 5
+    assert len(bms) == len(RECOMMENDED_MODELS)
+    assert len(bms) >= 5
 
 
 def test_automation_api_routes():

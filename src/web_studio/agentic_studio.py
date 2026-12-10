@@ -34,6 +34,8 @@ def research_topic_and_script(
     video_type: str = "short",
     tone: str = "high_energy",
     provider: str = "gemini",
+    opuscar_style: str = "swiss-motion",
+    render_mode: str = "auto",
 ) -> Dict[str, Any]:
     """Executes live research + LLM/synthesis script writing calibrated for completion & retention."""
     clean_topic = topic.strip() or "Unexpected Everyday Science"
@@ -74,11 +76,24 @@ def research_topic_and_script(
         },
     ]
 
+    from src.opuscar_engine import build_agent_execution_packs, compile_treatment
+
+    treatment = compile_treatment(
+        clean_topic,
+        style_query=opuscar_style,
+        mode=render_mode,
+        duration_sec=float(total_dur),
+        aspect_ratio="9:16" if video_type == "short" else "16:9",
+    )
+    packs = build_agent_execution_packs(treatment)
+
     return {
         "status": "completed",
         "topic": clean_topic,
         "video_type": video_type,
         "provider": generated.get("generation_backend", provider),
+        "opuscar_treatment": treatment,
+        "agent_packs": packs,
         "research_facts": facts,
         "research_sources": generated.get("research_sources", []),
         "script": {

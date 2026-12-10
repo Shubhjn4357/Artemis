@@ -529,8 +529,143 @@ class CharacterAnimatorProvider(BaseVideoProvider):
         )
 
 
+class Magi2Provider(BaseVideoProvider):
+    """Primary Sand-AI Magi-2 (114B/6B MoE) Audio-Video T2V/I2V Provider."""
+
+    id = "magi_2"
+
+    def get_capabilities(self) -> ModelCapabilities:
+        from src.web_studio.hf_gpu_service import HAS_ZEROGPU
+        from utils.hw_accel import fast_cuda_probe
+
+        cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
+        cached = (
+            (cache_dir / "sand-ai--MAGI-2-preview").exists()
+            or (cache_dir / "hub" / "models--sand-ai--MAGI-2-preview").exists()
+            or (cache_dir / "models--sand-ai--MAGI-2-preview").exists()
+        )
+        api_url = (os.getenv("MAGI2_API_URL") or "").strip()
+        cuda_ok, _ = fast_cuda_probe()
+        avail = bool(api_url) or ((cuda_ok or HAS_ZEROGPU) and cached)
+        return ModelCapabilities(
+            model_id="sand-ai/MAGI-2-preview",
+            provider="sand_ai_magi2",
+            display_name="Magi-2 Preview (Primary Audio-Video T2V/I2V)",
+            text_to_video=True,
+            image_to_video=True,
+            first_frame_conditioning=True,
+            native_audio_generation=True,
+            resolution_options=["1280x720", "1080x1920", "1920x1080", "1080x1080"],
+            max_duration_sec=10.0,
+            seed_support=True,
+            camera_control=True,
+            keyframe_control=True,
+            api_available=avail,
+            availability_reason="" if avail else "Set MAGI2_API_URL or cache sand-ai/MAGI-2-preview on CUDA/ZeroGPU host",
+            cost_per_5s_usd=0.0,
+            known_limitations=["114B/6B MoE requires >=80GB VRAM, CPU/NVMe offload, or MAGI2_API_URL endpoint"],
+        )
+
+    def generate(self, request: VideoGenerationRequest) -> GenerationJob:
+        from src.web_studio.hf_gpu_service import generate_video_with_wan_or_magi2
+
+        mode = "i2v" if request.first_frame_path else "t2v"
+        res = generate_video_with_wan_or_magi2(
+            prompt=request.prompt,
+            model_id="sand-ai/MAGI-2-preview",
+            character_seed=request.seed,
+            duration_seconds=request.duration_sec,
+            output_path=request.out_path,
+            negative_prompt=request.negative_prompt,
+        )
+        if res.get("ok") and res.get("video_path"):
+            return GenerationJob(
+                job_id=f"magi2-{mode}-{uuid.uuid4().hex[:8]}",
+                provider_id=self.id,
+                model_id="sand-ai/MAGI-2-preview",
+                status="completed",
+                output_path=str(res["video_path"]),
+                metadata={"mode": mode, "native_audio": True, "used_gpu_pipeline": bool(res.get("used_gpu_pipeline"))},
+            )
+        return GenerationJob(
+            job_id=f"magi2-{mode}-{uuid.uuid4().hex[:8]}",
+            provider_id=self.id,
+            model_id="sand-ai/MAGI-2-preview",
+            status="failed",
+            error=str(res.get("error") or "Magi-2 runtime unavailable"),
+            failure_category="infrastructure",
+        )
+
+
+class RaeaEngineProvider(BaseVideoProvider):
+    """RAEA (github.com/shinyobjectz/raea) Rust/Bevy + React/TS deterministic 2D/3D & audio render engine."""
+
+    id = "raea_engine"
+
+    def get_capabilities(self) -> ModelCapabilities:
+        import shutil
+
+        raea_bin = shutil.which("raea")
+        return ModelCapabilities(
+            model_id="shinyobjectz/raea",
+            provider="raea_local_bevy",
+            display_name="RAEA (2D/3D Deterministic Render Engine)",
+            text_to_video=True,
+            image_to_video=True,
+            first_frame_conditioning=True,
+            native_audio_generation=True,
+            resolution_options=["1080x1920", "1920x1080", "1080x1080", "1280x720"],
+            max_duration_sec=120.0,
+            draft_mode=True,
+            camera_control=True,
+            keyframe_control=True,
+            api_available=bool(raea_bin),
+            availability_reason="" if raea_bin else "Install RAEA CLI (https://github.com/shinyobjectz/raea.git) for native Bevy 2D/3D rendering",
+            cost_per_5s_usd=0.0,
+            known_limitations=["Deterministic 2D/3D React+Bevy engine; use Magi-2 for photorealistic hyper-render"],
+        )
+
+    def generate(self, request: VideoGenerationRequest) -> GenerationJob:
+        import shutil
+        import subprocess
+
+        raea_bin = shutil.which("raea")
+        if not raea_bin:
+            return GenerationJob(
+                job_id=f"raea-{uuid.uuid4().hex[:8]}",
+                provider_id=self.id,
+                model_id="shinyobjectz/raea",
+                status="failed",
+                error="RAEA CLI not installed on PATH (github.com/shinyobjectz/raea.git).",
+                failure_category="infrastructure",
+            )
+        out_path = Path(request.out_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [raea_bin, "render", "--out", str(out_path), "--duration", f"{request.duration_sec:.2f}"]
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        if proc.returncode == 0 and out_path.exists():
+            return GenerationJob(
+                job_id=f"raea-{uuid.uuid4().hex[:8]}",
+                provider_id=self.id,
+                model_id="shinyobjectz/raea",
+                status="completed",
+                output_path=str(out_path),
+                metadata={"engine": "raea", "deterministic_2d_3d": True, "native_audio": True},
+            )
+        return GenerationJob(
+            job_id=f"raea-{uuid.uuid4().hex[:8]}",
+            provider_id=self.id,
+            model_id="shinyobjectz/raea",
+            status="failed",
+            error=(proc.stderr or proc.stdout or "RAEA render failed")[-300:],
+            failure_category="infrastructure",
+        )
+
+
 def list_all_providers() -> Dict[str, BaseVideoProvider]:
     return {
+        "magi_2": Magi2Provider(),
+        "raea_engine": RaeaEngineProvider(),
         "seedance_2_5": Seedance25Provider(),
         "minimax_h3": MiniMaxHailuoProvider("minimax_h3"),
         "pi_h3": MiniMaxHailuoProvider("pi_h3"),

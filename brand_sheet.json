@@ -1,0 +1,49 @@
+{
+  "brand_name": "Studio Slate & Signal Amber",
+  "version": "1.0-approved",
+  "approved": true,
+  "format": {
+    "resolution": "1080x1920",
+    "fps": 30,
+    "safe_zone": "middle_80_percent"
+  },
+  "fonts": {
+    "display": "Impact / Space Grotesk Bold",
+    "ui": "Inter / Geist",
+    "mono": "JetBrains Mono / Consolas"
+  },
+  "colors": {
+    "stage_bg": "#0B0F17",
+    "card_bg": "#111827",
+    "card_border": "rgba(255,255,255,0.12)",
+    "swiss_paper": "#F5F2EA",
+    "swiss_ink": "#111111",
+    "accent_primary": "#FACC15",
+    "accent_secondary": "#38BDF8",
+    "accent_success": "#4ADE80",
+    "accent_signal": "#E63323"
+  },
+  "captions": {
+    "speaker_mode": "text_behind_subject_refined_matte",
+    "social_pop_mode": "1_to_3_words_6_frame_overshoot",
+    "highlight_color": "#FACC15",
+    "banned": ["opaque_box_behind_title", "face_outline_overlay"]
+  },
+  "pacing": {
+    "beat_duration_sec": [1.8, 3.2],
+    "beats_per_reel": "6-10+",
+    "cut_alignment": "camera_cuts_and_audio_beats"
+  },
+  "zooms_and_camera": {
+    "shrink_style": "full_9_16_rounded_card_518x920_r36",
+    "demo_zoom": "1.0_to_1.12_ease_in_out",
+    "split_layout": "2_frame_up_down_rounded_r34"
+  },
+  "audio": {
+    "target_lufs": -14.0,
+    "true_peak_db": -1.5,
+    "sample_rate": 48000,
+    "bitrate": "192k",
+    "eq": "highpass_80hz_presence_3200hz_plus3db"
+  }
+}

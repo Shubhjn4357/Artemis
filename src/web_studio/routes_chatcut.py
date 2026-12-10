@@ -97,6 +97,56 @@ async def api_execute_chatcut_command(req: ChatCutCommandRequest):
         actions.append("Calibrated audio ducking to -16dB under dialogue")
         reply_parts.append("Configured multi-track audio ducking so background lo-fi music drops smoothly under spoken dialogue.")
 
+    # 7. Lemo-Opuscar Mode & 99-Style Customization + Agent Routing (Antigravity, Qwen, Magi-2, RAEA)
+    from src.opuscar_engine import OPUSCAR_MODES, build_agent_execution_packs, compile_treatment, list_styles
+
+    matched_style = None
+    for st in list_styles(include_custom=True):
+        slug = str(st.get("slug", "")).lower()
+        en_name = str(st.get("en", "")).lower()
+        if (slug and slug in text) or (en_name and len(en_name) >= 5 and en_name in text):
+            matched_style = st
+            break
+
+    matched_mode = None
+    for mk in ("code_2d", "code_3d", "hybrid_2d_3d", "hyper_render_magi2", "edit_documentary", "custom_style"):
+        if mk in text:
+            matched_mode = mk
+            break
+    if not matched_mode:
+        if "2d" in text:
+            matched_mode = "code_2d"
+        elif "3d" in text or "raea" in text:
+            matched_mode = "code_3d"
+        elif "magi" in text or "hyper" in text:
+            matched_mode = "hyper_render_magi2"
+        elif "hybrid" in text:
+            matched_mode = "hybrid_2d_3d"
+
+    hex_overrides = re.findall(r"#[0-9a-fA-F]{6}", req.prompt)
+    if matched_style or matched_mode or hex_overrides or any(a in text for a in ("antigravity", "qwen", "opuscar")):
+        style_slug = (matched_style or {}).get("slug") or settings.get("opuscar_style") or "swiss-motion"
+        mode_id = matched_mode or settings.get("render_mode") or "auto"
+        custom_ovr = dict(settings.get("style_customizations") or {})
+        if hex_overrides:
+            custom_ovr["palette"] = hex_overrides[:4]
+        treatment = compile_treatment(
+            req.prompt[:80],
+            style_query=style_slug,
+            mode=mode_id,
+            customizations=custom_ovr,
+        )
+        packs = build_agent_execution_packs(treatment)
+        settings["opuscar_style"] = style_slug
+        settings["render_mode"] = mode_id
+        settings["style_customizations"] = custom_ovr
+        settings["opuscar_treatment"] = treatment
+        settings["agent_packs"] = packs
+        actions.append(f"Applied Lemo-Opuscar style '{style_slug}' in '{mode_id}' mode")
+        reply_parts.append(
+            f"Configured Lemo-Opuscar '{treatment['style']['en']}' ({mode_id}) with multi-agent packs for Antigravity, Qwen, Magi-2, and RAEA."
+        )
+
     # Fallback response if no specific trigger recognized
     if not actions:
         actions.append("Optimized clip for viral completion rate")
@@ -111,6 +161,13 @@ async def api_execute_chatcut_command(req: ChatCutCommandRequest):
     }
 
 
+@chatcut_router.get("/opuscar-modes")
+async def api_get_chatcut_opuscar_modes():
+    """Returns Lemo-Opuscar customization modes & agent targets for the chat assistant."""
+    from src.opuscar_engine import OPUSCAR_MODES
+    return {"modes": list(OPUSCAR_MODES.values()), "agents": ["antigravity", "qwen", "magi_2", "raea", "opuscar_canvas"]}
+
+
 @chatcut_router.get("/suggested-prompts")
 async def api_get_suggested_prompts():
     """Returns quick-action chips for conversational video editing."""
@@ -119,8 +176,8 @@ async def api_get_suggested_prompts():
             "Cut dead air pauses longer than 0.6s",
             "Add 1.25x punch-in zoom keyframes",
             "Switch subtitles to Hormozi style with yellow highlight",
-            "Insert relevant stock B-roll overlay",
-            "Add meme reaction clip at the climax",
+            "Apply Blueprint style in code_2d mode with Antigravity & Qwen",
+            "Use Impasto Oil Painting in hybrid_2d_3d mode with Magi-2",
             "Auto-duck background music -16dB under vocals",
         ]
     }

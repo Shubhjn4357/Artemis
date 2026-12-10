@@ -63,6 +63,12 @@ def route_shot_provider(
 
     # User explicit provider preference if available and affordable
     pref_map = {
+        "magi_2": "magi_2",
+        "magi2": "magi_2",
+        "sand-ai/MAGI-2-preview": "magi_2",
+        "raea": "raea_engine",
+        "raea_engine": "raea_engine",
+        "shinyobjectz/raea": "raea_engine",
         "seedance_2_5": "seedance_2_5",
         "minimax_h3": "minimax_h3",
         "pi_h3": "pi_h3",
@@ -78,15 +84,15 @@ def route_shot_provider(
     if preferred_model in pref_map and pref_map[preferred_model] in provs:
         ordered_candidates.append(pref_map[preferred_model])
 
-    # Shot-role priority ranking
+    # Shot-role priority ranking (Magi-2 primary for T2V/I2V + native audio)
     if role == "character_closeup":
-        rank = ["seedance_2_5", "kling_4_0", "minimax_h3", "wan_2_2", "ltx_25", "character_keyframe_animator"]
+        rank = ["magi_2", "seedance_2_5", "kling_4_0", "minimax_h3", "wan_2_2", "ltx_25", "character_keyframe_animator"]
     elif role == "complex_transformation":
-        rank = ["seedance_2_5", "kling_4_0", "ltx_25", "minimax_h3", "pi_h3", "ltx_distilled", "wan_2_2", "character_keyframe_animator"]
+        rank = ["magi_2", "seedance_2_5", "kling_4_0", "ltx_25", "minimax_h3", "pi_h3", "ltx_distilled", "wan_2_2", "character_keyframe_animator"]
     elif role == "continuity_extension":
-        rank = ["seedance_2_5", "kling_4_0", "wan_2_2", "minimax_h3", "ltx_25", "character_keyframe_animator"]
+        rank = ["magi_2", "seedance_2_5", "kling_4_0", "wan_2_2", "minimax_h3", "ltx_25", "character_keyframe_animator"]
     else:
-        rank = ["seedance_2_5", "ltx_25", "pi_h3", "ltx_distilled", "wan_2_2", "minimax_h3", "character_keyframe_animator"]
+        rank = ["magi_2", "seedance_2_5", "ltx_25", "pi_h3", "ltx_distilled", "wan_2_2", "minimax_h3", "character_keyframe_animator"]
 
     for cid in rank:
         if cid not in ordered_candidates:

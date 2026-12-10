@@ -1,0 +1,50 @@
+from pathlib import Path
+from fastapi.testclient import TestClient
+
+from src.animation_studio.script_tracker import (
+    is_repetitive,
+    pick_unique_topic,
+    record_script,
+)
+from src.web_studio.server import app
+
+
+def test_script_tracker_blocks_repetitive_topics_and_scripts(tmp_path: Path):
+    db = tmp_path / "tracker.db"
+    lines = [
+        "Earth spins at 1,670 kilometers per hour right now.",
+        "Suddenly, the planet brakes to a dead stop.",
+        "Everything launches sideways at supersonic speed.",
+    ]
+    rep0, _ = is_repetitive("What If Earth Stopped Spinning?", lines, db_path=db)
+    assert rep0 is False
+
+    record_script("ep_1", "what_if", "What If Earth Stopped Spinning?", lines, db_path=db)
+
+    # 1. Exact topic duplicate
+    rep1, reason1 = is_repetitive("what if earth stopped spinning", ["Completely new line."], db_path=db)
+    assert rep1 is True and "already used" in reason1
+
+    # 2. Near-duplicate script (>=78% overlap)
+    rep2, reason2 = is_repetitive(
+        "Different Title",
+        [
+            "Earth spins at 1,670 kilometers per hour right now.",
+            "Suddenly, the planet brakes to a dead stop!",
+            "Everything launches sideways at supersonic speed.",
+        ],
+        db_path=db,
+    )
+    assert rep2 is True and ("similar" in reason2 or "Exact script" in reason2)
+
+    # 3. Fresh topic passes
+    chosen = pick_unique_topic(["What If Earth Stopped Spinning?", "What If Clouds Were Solid?"], db_path=db)
+    assert chosen == "What If Clouds Were Solid?"
+
+
+def test_api_script_history_seeded_from_published():
+    c = TestClient(app)
+    r = c.get("/api/blocktoon/script-history")
+    assert r.status_code == 200
+    hist = r.json()["history"]
+    assert len(hist) >= 20

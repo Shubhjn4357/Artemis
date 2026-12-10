@@ -58,11 +58,13 @@ def benchmark_magi2_preview() -> Magi2BenchmarkReport:
 
 
 def select_best_engine_for_task(task: str, magi2_report: Magi2BenchmarkReport | None = None) -> Dict[str, Any]:
-    """Routes each task to the benchmarked preferred engine without blocking on unavailable heavy models."""
+    """Routes each task to the benchmarked preferred engine with Magi-2 as primary audio-video generator."""
     rep = magi2_report or benchmark_magi2_preview()
+    primary_av = "sand-ai/MAGI-2-preview" if rep.feasible_on_current_host else "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
     mapping = {
-        "lightweight_broll": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
-        "complex_visual": "sand-ai/MAGI-2-preview" if rep.feasible_on_current_host else "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+        "lightweight_broll": primary_av,
+        "complex_visual": primary_av,
+        "audio_video": primary_av,
         "scene_understanding": "Qwen/Qwen2.5-VL-3B-Instruct",
         "script_and_hooks": "Qwen/Qwen2.5-1.5B-Instruct",
         "speech_transcription": "Systran/faster-whisper-small",

@@ -105,8 +105,14 @@ def parse_chat_intent(
         cfg.visual_style.template_id = "cinematic_documentary"
         changes.append("Cinematic Documentary style")
 
-    # Video generation model selection
-    if "seedance" in low:
+    # Video generation model selection (Magi-2 primary, RAEA 2D/3D, or alternatives)
+    if "magi" in low:
+        cfg.visual_style.video_model = "magi_2"
+        changes.append("Magi-2 (Primary Audio-Video T2V/I2V)")
+    elif "raea" in low:
+        cfg.visual_style.video_model = "raea_engine"
+        changes.append("RAEA (Deterministic 2D/3D Render Engine)")
+    elif "seedance" in low:
         cfg.visual_style.video_model = "seedance_2_5"
         changes.append("Seedance 2.5 (BytePlus)")
     elif "kling" in low:
@@ -127,6 +133,19 @@ def parse_chat_intent(
     elif "wan" in low or "comfy" in low:
         cfg.visual_style.video_model = "wan22_comfy"
         changes.append("Wan 2.2 ComfyUI GGUF")
+
+    # Lemo-Opuscar 99-style chat matching
+    try:
+        from src.opuscar_engine.registry import list_styles
+        for st in list_styles(include_custom=True):
+            slug = str(st.get("slug", "")).lower()
+            en_name = str(st.get("en", "")).lower()
+            if (slug and slug in low) or (en_name and len(en_name) >= 5 and en_name in low):
+                cfg.visual_style.template_id = f"opuscar:{slug}"
+                changes.append(f"Lemo-Opuscar style '{st.get('en')}' ({slug})")
+                break
+    except Exception:
+        pass
 
     # Music / Subtitles
     if "remove" in low and "music" in low:

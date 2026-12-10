@@ -97,6 +97,10 @@ class ConfigPatchRequest(BaseModel):
     video_model: Optional[str] = None
     character_preset: Optional[str] = None
     negative_prompt: Optional[str] = None
+    opuscar_style: Optional[str] = None
+    render_mode: Optional[str] = None
+    agent_target: Optional[str] = None
+    style_customizations: Optional[Dict[str, Any]] = None
     research_interval_hours: Optional[int] = None
     platforms: Optional[Dict[str, bool]] = None
 
