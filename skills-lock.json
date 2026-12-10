@@ -1,0 +1,299 @@
+{
+  "skills": {
+    "animate": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "c622e29fa956aea703dc4e2b8726d9a017d438beb284a60bc3fdb2540c602102",
+      "skillPath": "skills/animate/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "animate-expo": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "f221c9cfe03d9255ac3e2383bfb8b1481036142fe2fe9567403eb071d21092bb",
+      "skillPath": "skills/animate-expo/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "animation-performance": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "1ff92f577fc2b7781ed622fd4eb5e514c252cf5cb95c3661743cd127ee01290a",
+      "skillPath": "skills/animation-performance/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "animation-vocabulary": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "e1d19134dc63dfb09379f7b42557b63b6123becdd36d15bae991d0b6ca5b2110",
+      "skillPath": "skills/animation-vocabulary/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "apple-design": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "163ba8b42c7d9d5ccb08674266d4727c9ec610b9d876c906b1f29ce5e0d933da",
+      "skillPath": "skills/apple-design/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "ask-emil": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "e7a92fe034a4151a27fbe2fad8813ffd18a9c98d6db8689930a1fdb3a7d536f5",
+      "skillPath": "skills/ask-emil/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "ask-sonner": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "9e82788679f5f71c9e0686b66200565c3f4e47037a06b9d1e94567ed42361bbc",
+      "skillPath": "skills/ask-sonner/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "break-ui": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "f089f3663e197fb4e106249df70e815a96e3236520a2e1c0919d1694816baca8",
+      "skillPath": "skills/break-ui/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "breakdown": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "1e36924ab982f0112fd7a661d0d92b6fad3d9585012b1181f7bd63a61b88d47a",
+      "skillPath": "skills/breakdown/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    },
+    "caption-animation": {
+      "commit": "88e7152fc2710fa16852d013959cfd988a8adc8b",
+      "computedHash": "85e2df35826e3dda204d0dd9f1238d649eebcc1037dd8c6ee924304c19eed6e8",
+      "skillPath": "skills/caption-animation/SKILL.md",
+      "source": "iart-ai/tiktok-video-skills",
+      "sourceType": "github"
+    },
+    "choreograph": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "a33a7cf57eacff502f833778eed62244fb5a890bb25124dacde73bcf8716218c",
+      "skillPath": "skills/choreograph/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "countdown-video": {
+      "commit": "88e7152fc2710fa16852d013959cfd988a8adc8b",
+      "computedHash": "0880e2c2c689a9b19d72946e75d04b1e3e780aa8877cae43ec11738bb9a367b1",
+      "skillPath": "skills/countdown-video/SKILL.md",
+      "source": "iart-ai/tiktok-video-skills",
+      "sourceType": "github"
+    },
+    "dan-koe": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "524cb4933923159ae7515aec7dead485f5e9ff192fad01620ec0bf5400dc2c5b",
+      "skillPath": "skills/dan-koe/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    },
+    "emil-design-eng": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "e1b377ccde1d32743d1d3f7d8626629deb8055c9114d180c184697928cc66cc6",
+      "skillPath": "skills/emil-design-eng/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "find-animation-opportunities": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "9ec1c8c622b2c3caf9bda1712440e25dd4f9bc6da1207db4fa80b784aa319186",
+      "skillPath": "skills/find-animation-opportunities/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "gestures": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "fcf2c3e744a191683ce0d47697e248ad0f7e4a36d35f640d6c1dc5c72dc7eb16",
+      "skillPath": "skills/gestures/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "graph": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "92926d98e6cdd13dbe2094333aac9ac24ccf4623284af98aaa27dd55e0dfdeda",
+      "skillPath": "skills/graph/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    },
+    "improve-animations": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "5c33add82a79754bec0d7ee3376525e24e77b34575d5ae29d0c204f730356eab",
+      "skillPath": "skills/improve-animations/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "kurzgesagt": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "0b1f5c9ba85120778aba5cd3c2b5007d73b595e82b3ef1add9b2098ad1e7a8f8",
+      "skillPath": "skills/kurzgesagt/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    },
+    "learn-taste": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "edaec540d02abdad48727b7d769574d0ee42e79304826c899a7aba90ef0197c1",
+      "skillPath": "skills/learn-taste/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "lower-thirds": {
+      "commit": "88e7152fc2710fa16852d013959cfd988a8adc8b",
+      "computedHash": "dac7be08c227707dcb0b248cb9b720fbbdea207bf1c68efe461f6d842e616ab5",
+      "skillPath": "skills/lower-thirds/SKILL.md",
+      "source": "iart-ai/tiktok-video-skills",
+      "sourceType": "github"
+    },
+    "map-route": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "ecd929932a8b3377d431809d798479924f38086078fdf3e26f0f9549014fbaf6",
+      "skillPath": "skills/map-route/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    },
+    "minecraft": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "f9f0677a6d8466b4296ffba0db7f445a0ebf7295ae197a4cf4ea38d31361afd5",
+      "skillPath": "skills/minecraft/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    },
+    "minimalistic-graphics": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "1e6490a7d51fc0274466f4b4e2469985a2a82732625f8228dee4d2f6e0e3e3f4",
+      "skillPath": "skills/minimalistic-graphics/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    },
+    "mobile-native": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "2f55a258f185314d585cb6a3514a66c15e9cfc8cd45c936284c4fb7374603d7e",
+      "skillPath": "skills/mobile-native/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "pick-ui-library": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "088bfc6aea9057892a308b2a1d28daa91086afafbf59e60c73932c4bc6852d61",
+      "skillPath": "skills/pick-ui-library/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "prototype": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "00fb13a91dbb746e2be91ae4dd67c4cc1f9907351f2d404a0cc6c849be1ebd95",
+      "skillPath": "skills/prototype/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "reanimate": {
+      "commit": "3f7a55a2986a84ca2173e86ee9127eefe31d046d",
+      "computedHash": "5c7f0f2362037d5a45ae799c54ae427631d797c2b8ce0c32cdfde111883b3e1c",
+      "skillPath": "skills/reanimate/SKILL.md",
+      "source": "NiazMorshed2007/reanimate",
+      "sourceType": "github"
+    },
+    "remove-animations": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "22491898575c9eed57fc1add66a072bfb5ed2cc946289c54f41c3d10b6be4204",
+      "skillPath": "skills/remove-animations/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "review-animations": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "50f1de2394b88bb3433eca1e30da6866a4e310963d872a66af20ca77fd77f07d",
+      "skillPath": "skills/review-animations/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "short-form-video": {
+      "commit": "88e7152fc2710fa16852d013959cfd988a8adc8b",
+      "computedHash": "f55f26c6bb88e7391044300c8db24e732a7ba3e4f632b392201526fdf7a87e86",
+      "skillPath": "skills/short-form-video/SKILL.md",
+      "source": "iart-ai/tiktok-video-skills",
+      "sourceType": "github"
+    },
+    "stick-figure": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "f171689399948f42119fa6ab41af301896af1c2ad317ba8ffbf592a61c645fb6",
+      "skillPath": "skills/stick-figure/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    },
+    "tesseract-3d": {
+      "commit": "d3d271d574c017a485521962a457559ec279a85f",
+      "computedHash": "ba045e1f3b93dd0cc2792b717f4ec137fbce06627a80a768394699ae36efe420",
+      "skillPath": "skills/tesseract-3d/SKILL.md",
+      "source": "mirage-hq/Tesseract",
+      "sourceType": "github"
+    },
+    "tesseract-audio": {
+      "commit": "d3d271d574c017a485521962a457559ec279a85f",
+      "computedHash": "68c0c0f09af66aace7826f1caf7e678e3d26730d40a83f9cf70a103e73e1182f",
+      "skillPath": "skills/tesseract-audio/SKILL.md",
+      "source": "mirage-hq/Tesseract",
+      "sourceType": "github"
+    },
+    "tesseract-design": {
+      "commit": "d3d271d574c017a485521962a457559ec279a85f",
+      "computedHash": "dcad9cf5bc7a54da5c9ef7c7d2761bbe051602764a0b222d1ed9596760302efd",
+      "skillPath": "skills/tesseract-design/SKILL.md",
+      "source": "mirage-hq/Tesseract",
+      "sourceType": "github"
+    },
+    "tesseract-editor": {
+      "commit": "d3d271d574c017a485521962a457559ec279a85f",
+      "computedHash": "84fa445e6fc74d39b9c6c5947ef26518df3271047c87e482e31a9f93ec52664e",
+      "skillPath": "skills/tesseract-editor/SKILL.md",
+      "source": "mirage-hq/Tesseract",
+      "sourceType": "github"
+    },
+    "tesseract-motion": {
+      "commit": "d3d271d574c017a485521962a457559ec279a85f",
+      "computedHash": "9219d8af1487d8d5543cd1349f921bd4e79e844c92fed6227082c4f45e3edb70",
+      "skillPath": "skills/tesseract-motion/SKILL.md",
+      "source": "mirage-hq/Tesseract",
+      "sourceType": "github"
+    },
+    "tesseract-video": {
+      "commit": "d3d271d574c017a485521962a457559ec279a85f",
+      "computedHash": "57135322b0f3059bd0b2c22c01e0ca1dbbf80cd0a14142c9f2d5ef70e3771f99",
+      "skillPath": "skills/tesseract-video/SKILL.md",
+      "source": "mirage-hq/Tesseract",
+      "sourceType": "github"
+    },
+    "what-if-animation": {
+      "commit": "8092fb5e825e55456d1d47fec0ebf595cb93cc0d",
+      "computedHash": "6870961811152273b3170dfb5aa7cedd85154a4c000c71e89f9a849c602aa49f",
+      "skillPath": "SKILL.md",
+      "source": "kelano86/what-if-animation",
+      "sourceType": "github"
+    },
+    "write-swift": {
+      "commit": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "computedHash": "8e4baab8638930f60e44545f9cc2ec61b0ee18b1b9b18aafe29ebc0bdd6972b8",
+      "skillPath": "skills/write-swift/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "zach-3d-films": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "3463dc049c4fa1b69678bbbd3f0e31854c7d02ebb6aadd9dcb82c7c7c2a9c35b",
+      "skillPath": "skills/zach-3d-films/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    },
+    "zach-d-films": {
+      "commit": "86f70106c9aeae1334184467da5776c533ada3bc",
+      "computedHash": "182a7d7477320972fb7fe779e57ab3493a336adbc9be632201f0fe56d91394a0",
+      "skillPath": "skills/zach-d-films/SKILL.md",
+      "source": "artemnovitckii/claude-animation-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

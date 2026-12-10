@@ -11,7 +11,11 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List
 
-from src.autopilot.asset_manager import prepare_story_assets, validate_assets_licensed
+from src.autopilot.asset_manager import (
+    ensure_self_authored_licenses,
+    prepare_story_assets,
+    validate_assets_licensed,
+)
 from src.autopilot.qa_and_metadata import build_ffmpeg_seo_metadata_args, generate_platform_metadata
 from src.autopilot.store import AutopilotStore
 from src.autopilot.voice_synthesizer import synthesize_story_voiceover
@@ -418,10 +422,17 @@ def produce_vertical_reel(
     ):
         from src.video_engine.orchestrator import execute_production_timeline
 
+        exec_plan = {**story_plan, "quality": "high"}
         res = execute_production_timeline(
             project_id=str(story_plan.get("opportunity_id") or story_plan.get("id") or job_id),
-            plan=story_plan,
+            plan=exec_plan,
             job_id=job_id,
+        )
+        ensure_self_authored_licenses(
+            store,
+            res.get("asset_ids") or [],
+            res["file_path"],
+            duration_sec=float(res.get("duration_seconds") or 15.0),
         )
         return {
             "artifact_id": f"art-{uuid.uuid4().hex[:8]}",
@@ -529,9 +540,9 @@ def produce_vertical_reel(
     try:
         filter_complex = (
             f"{video_chain}"
-            f"[1:a]atrim=0:{total_dur:.2f},volume=1.0[voice];"
+            f"[1:a]apad=whole_dur={total_dur:.2f},atrim=0:{total_dur:.2f},volume=0.95[voice];"
             f"[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume={sfx_vol}[sfx];"
-            f"[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+            f"[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.89[aout]"
         )
         cmd = [
             ffmpeg_cmd,
@@ -588,7 +599,7 @@ def produce_vertical_reel(
                 "-i",
                 primary_sfx,
                 "-filter_complex",
-                f"[0:v]{universal_vf}[vout];[1:a]atrim=0:{total_dur:.2f},volume=1.0[v];[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume={sfx_vol}[s];[v][s]amix=inputs=2:duration=first[aout]",
+                f"[0:v]{universal_vf}[vout];[1:a]apad=whole_dur={total_dur:.2f},atrim=0:{total_dur:.2f},volume=0.95[v];[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume={sfx_vol}[s];[v][s]amix=inputs=2:duration=first,alimiter=limit=0.89[aout]",
                 "-map",
                 "[vout]",
                 "-map",
