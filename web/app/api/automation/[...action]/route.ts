@@ -35,11 +35,10 @@ async function proxyAutomation(
   }
 
   const backendUrl = await resolveBackendUrl(req);
-  // Only block briefly for explicit enable/run-once; background on polling reads so status loads fast
+  // Sync credentials only when an operator starts work. Status and other read-only
+  // polling requests must not rewrite backend auth state on every dashboard refresh.
   if (subPath === "enable" || subPath === "run-once") {
     await syncFrontendTokensToBackend(backendUrl);
-  } else if (subPath === "status") {
-    void syncFrontendTokensToBackend(backendUrl);
   }
   const target = `${backendUrl}/api/automation/${subPath}${req.nextUrl.search}`;
 
