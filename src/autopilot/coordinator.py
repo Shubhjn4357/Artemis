@@ -26,6 +26,9 @@ from src.autopilot.store import AutopilotStore, get_autopilot_store, utc_now_iso
 from src.autopilot.story_engine import build_story_plan
 from src.autopilot.tournament import run_three_stage_tournament
 from src.autopilot.video_producer import produce_vertical_reel
+from src.universal_studio import classify_and_plan
+from src.universal_studio.schemas import EngineRenderResult, StudioProjectRequest
+from src.universal_studio.qa_gates import run_quality_gates
 
 STAGES = [
     "IDLE",
@@ -327,6 +330,43 @@ def run_autopilot_cycle(
             "research_source_count": len(story_plan.get("research_sources") or []),
         }
 
+        # Reuse the already validated story plan: this adds the shared creative brief,
+        # visual identity and engine-agnostic storyboard without generating a second script.
+        try:
+            configured_languages = cfg.get("languages") if isinstance(cfg.get("languages"), list) else ["English"]
+            language = str(configured_languages[0] if configured_languages else "English")
+            language_code = {"english": "en", "hinglish": "hinglish", "hindi": "hi", "spanish": "es", "french": "fr", "german": "de", "japanese": "ja"}.get(language.lower(), "en")
+            aspect_ratio = str(story_plan.get("aspect_ratio") or cfg.get("video_format") or "9:16")
+            studio_request = StudioProjectRequest(
+                prompt=f"{story_plan.get('topic') or opp.get('topic')}. Story mode: {story_plan.get('story_mode') or cfg.get('story_mode', 'auto')}.",
+                title=str(story_plan.get("topic") or opp.get("topic") or "Autopilot story"),
+                platform="youtube_shorts" if aspect_ratio == "9:16" else "youtube",
+                aspect_ratio=aspect_ratio,
+                duration_sec=int(story_plan.get("total_duration_sec") or cfg.get("target_duration_seconds", 42)),
+                language=language_code,
+                visual_style_id=str(story_plan.get("visual_style") or cfg.get("visual_style_id") or "auto"),
+                video_model=str(cfg.get("video_model") or "auto"),
+                voice_preference=str(cfg.get("voice_id") or "auto"),
+                caption_style_id=str(cfg.get("caption_style_id") or "kinetic_yellow_pop"),
+                character_guidance=str(cfg.get("character_guidance") or ""),
+                character_preset=str(cfg.get("character_preset") or "paper_billions_hero"),
+                negative_prompt=str(cfg.get("negative_prompt") or ""),
+                animation_mode=str(cfg.get("animation_mode") or "auto_character_first"),
+                project_id=str(story_plan.get("id") or job_id),
+            )
+            creative_brief, visual_identity, universal_storyboard = classify_and_plan(studio_request, prepared_plan=story_plan)
+            checkpoint["creative_plan"]["creative_brief"] = creative_brief.to_dict()
+            checkpoint["creative_plan"]["visual_identity"] = visual_identity.to_dict()
+            checkpoint["creative_plan"]["storyboard_scene_count"] = len(universal_storyboard.scenes)
+            checkpoint["creative_plan"]["planned_engine"] = creative_brief.selected_engine
+            checkpoint["creative_plan"]["engine_rationale"] = creative_brief.engine_rationale
+        except Exception as exc:
+            # A planning failure is visible in telemetry; legacy production can still finish.
+            universal_storyboard = None
+            creative_brief = None
+            visual_identity = None
+            checkpoint["creative_plan"]["planning_error"] = str(exc)[:500]
+
         scene_count = len(story_plan.get("scenes") or [])
         checkpoint["creative_plan"]["render_progress"] = {
             "completed_scenes": 0,
@@ -387,6 +427,32 @@ def run_autopilot_cycle(
             _save_job(st, job_id, idem_key, "QUALITY_CHECK", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
             qa = run_automated_qa(st, produced["file_path"], story_plan, produced["asset_ids"])
             rubric_95 = inspect_video_frame_and_audio_95(produced["file_path"], story_plan, qa)
+        if universal_storyboard and creative_brief and visual_identity:
+            gate_report = run_quality_gates(
+                creative_brief,
+                visual_identity,
+                universal_storyboard,
+                EngineRenderResult(
+                    engine_name=", ".join(checkpoint["creative_plan"].get("actual_engines") or [creative_brief.selected_engine]),
+                    status="rendered",
+                    output_path=str(produced["file_path"]),
+                    duration_sec=float(produced.get("duration_seconds") or 0),
+                    width=int(produced.get("width") or 0),
+                    height=int(produced.get("height") or 0),
+                    fps=creative_brief.fps,
+                ),
+            )
+            serialized_gates = gate_report.to_dict()
+            checkpoint["creative_plan"]["quality_status"] = gate_report.overall_status
+            checkpoint["creative_plan"]["quality_score"] = gate_report.score
+            checkpoint["creative_plan"]["quality_gates"] = serialized_gates["gates"]
+            qa["universal_quality"] = serialized_gates
+            if gate_report.overall_status != "PASS":
+                qa["passed"] = False
+                qa.setdefault("failures", []).append(
+                    f"Universal quality gates: {gate_report.overall_status} ({gate_report.score}/10)"
+                )
+            _persist_live_render_checkpoint(st, job_id, checkpoint)
         qa["rubric_95"] = rubric_95
         metadata = generate_platform_metadata(story_plan)
 

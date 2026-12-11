@@ -194,8 +194,11 @@ def derive_visual_identity(direction: str, engine: str) -> VisualIdentity:
     )
 
 
-def classify_and_plan(request: StudioProjectRequest) -> Tuple[CreativeBrief, VisualIdentity, UniversalStoryboard]:
-    """Run Phases 1-4: classify request, design visual identity, select engine, and build storyboard."""
+def classify_and_plan(
+    request: StudioProjectRequest,
+    prepared_plan: Dict[str, Any] | None = None,
+) -> Tuple[CreativeBrief, VisualIdentity, UniversalStoryboard]:
+    """Classify and art-direct a project, optionally reusing a validated prepared story."""
     plat = (request.platform or "youtube_shorts").lower().replace(" ", "_")
     aspect, w, h, default_fps = PLATFORM_SPECS.get(plat, ("9:16", 1080, 1920, 30))
     if request.aspect_ratio == "16:9":
@@ -233,7 +236,13 @@ def classify_and_plan(request: StudioProjectRequest) -> Tuple[CreativeBrief, Vis
         assumptions=[f"Defaulted resolution to {w}x{h} @ {fps}fps for {plat}"],
     )
     visual_identity = derive_visual_identity(direction, engine)
-    storyboard = build_universal_storyboard(brief, visual_identity, request.prompt, request=request)
+    storyboard = build_universal_storyboard(
+        brief,
+        visual_identity,
+        request.prompt,
+        request=request,
+        prepared_plan=prepared_plan,
+    )
     return brief, visual_identity, storyboard
 
 
@@ -243,6 +252,7 @@ def build_universal_storyboard(
     prompt: str,
     *,
     request: StudioProjectRequest | None = None,
+    prepared_plan: Dict[str, Any] | None = None,
 ) -> UniversalStoryboard:
     """Build an original storyboard from live research and the shared production director."""
     request = request or StudioProjectRequest(prompt=prompt, project_id=brief.project_id)
@@ -263,7 +273,7 @@ def build_universal_storyboard(
             str(VOICE_REGISTRY[0]["voice_id"]) if VOICE_REGISTRY else "en-US-AndrewMultilingualNeural",
         )
 
-    production_plan = prepare_production_blueprint(
+    production_plan = prepared_plan or prepare_production_blueprint(
         project_id=brief.project_id,
         prompt=prompt,
         aspect_ratio=brief.aspect_ratio,

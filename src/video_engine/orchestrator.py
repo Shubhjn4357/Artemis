@@ -70,6 +70,7 @@ def prepare_production_blueprint(
     render_keyframes: bool = True,
     variation_seed: int = 0,
     interactive_chat: bool = False,
+    story_mode: str = "auto",
 ) -> Dict[str, Any]:
     """
     Executes Creative Production Intelligence before rendering:
@@ -111,6 +112,7 @@ def prepare_production_blueprint(
         raw_research=research,
         variation_seed=variation_seed,
         interactive_chat=interactive_chat,
+        story_mode=story_mode,
     )
     d_store.log_agent_event(
         project_id=project_id,

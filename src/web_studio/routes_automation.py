@@ -165,6 +165,7 @@ class ConfigPatchRequest(BaseModel):
     pacing_mode: Optional[str] = None
     camera_override: Optional[str] = None
     research_category: Optional[str] = None
+    story_mode: Optional[str] = None
     custom_niche_prompt: Optional[str] = None
     character_guidance: Optional[str] = None
     animation_mode: Optional[str] = None
@@ -318,10 +319,13 @@ async def patch_automation_config(req: ConfigPatchRequest):
     store = get_autopilot_store()
     prev = store.get_config()
     patch = {k: v for k, v in req.model_dump().items() if v is not None}
+    if "story_mode" in patch and patch["story_mode"] not in {"auto", "real_story", "original_fiction", "fantasy"}:
+        raise HTTPException(status_code=422, detail="story_mode must be auto, real_story, original_fiction, or fantasy")
     cfg = store.update_config(patch)
     if (
         ("research_category" in patch and str(patch["research_category"]).strip() != str(prev.get("research_category", "")).strip())
         or ("custom_niche_prompt" in patch and str(patch["custom_niche_prompt"]).strip() != str(prev.get("custom_niche_prompt", "")).strip())
+        or ("story_mode" in patch and patch["story_mode"] != prev.get("story_mode", "auto"))
     ):
         with store._conn() as conn:
             conn.execute("UPDATE content_opportunities SET status='superseded' WHERE status='queued'")

@@ -38,6 +38,7 @@ export function AutopilotCustomizationCard({
   const [voiceId, setVoiceId] = useState("en-US-GuyNeural");
   const [captionStyleId, setCaptionStyleId] = useState("kinetic_yellow_pop");
   const [researchCategory, setResearchCategory] = useState("");
+  const [storyMode, setStoryMode] = useState<"auto" | "real_story" | "original_fiction" | "fantasy">("auto");
   const [customTopic, setCustomTopic] = useState("");
   const [characterGuidance, setCharacterGuidance] = useState("");
   const [animationMode, setAnimationMode] = useState("auto_character_first");
@@ -67,6 +68,7 @@ export function AutopilotCustomizationCard({
       setVoiceId(config.voice_id ?? "en-US-GuyNeural");
       setCaptionStyleId(config.caption_style_id ?? "kinetic_yellow_pop");
       setResearchCategory(config.research_category ?? "");
+      setStoryMode(config.story_mode ?? "auto");
       setCustomTopic(config.custom_niche_prompt ?? "");
       setCharacterGuidance(config.character_guidance ?? "");
       setAnimationMode(config.animation_mode ?? "auto_character_first");
@@ -103,6 +105,7 @@ export function AutopilotCustomizationCard({
           pacing_mode: pacingMode,
           camera_override: cameraOverride === "default" ? "" : cameraOverride,
           research_category: researchCategory.trim(),
+          story_mode: storyMode,
           custom_niche_prompt: customTopic.trim(),
           character_guidance: characterGuidance.trim(),
           animation_mode: animationMode,
@@ -305,6 +308,19 @@ export function AutopilotCustomizationCard({
       </div>
 
       <div className="grid gap-3 md:grid-cols-3" onChange={() => setIsDirty(true)}>
+        <div className="space-y-1.5">
+          <Label className="text-xs text-muted-foreground">Story Discovery Mode</Label>
+          <Select value={storyMode} onValueChange={(v) => { setIsDirty(true); setStoryMode(v as typeof storyMode); }}>
+            <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Auto: real stories + fiction</SelectItem>
+              <SelectItem value="real_story">Verified real stories</SelectItem>
+              <SelectItem value="original_fiction">Original fiction</SelectItem>
+              <SelectItem value="fantasy">Fantasy &amp; folklore</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-[11px] text-muted-foreground">Research supplies story references; invented details stay clearly fictional.</p>
+        </div>
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Research Category / Niche Focus (Optional)</Label>
           <Input

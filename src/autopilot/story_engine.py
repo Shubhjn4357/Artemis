@@ -70,11 +70,12 @@ def _select_contextual_camera(purpose: str, text: str, idx: int) -> Dict[str, An
             ("pan_left", "spring_pop"),
         ]
         move, anim = cycle[idx % len(cycle)]
+    normalized_move = {"zoom_in": "push_in", "zoom_out": "pull_back", "pan_left": "pan", "pan_right": "pan"}.get(move, move)
     return {
-        "movement": move,
+        "movement": normalized_move,
         "inline_animation": anim,
         "easing": "ease_in_out",
-        "shot_type": "close_up" if move in ("zoom_in", "dolly_in") else ("medium" if "pan" in move else "wide"),
+        "shot_type": "close_up" if move in ("zoom_in", "dolly_in") else ("medium" if "pan" in move else "establishing_wide"),
     }
 
 
@@ -189,6 +190,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     character_preset = str(cfg.get("character_preset") or "paper_billions_hero")
     negative_prompt = str(cfg.get("negative_prompt") or "").strip()
     research_category = str(cfg.get("research_category") or "").strip()
+    story_mode = str(cfg.get("story_mode") or "auto").strip().lower()
     char_guidance = str(cfg.get("character_guidance") or "").strip() or resolve_character_anchor_prompt(character_preset)
 
     plan_id = f"story-{uuid.uuid4().hex[:8]}"
@@ -209,6 +211,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         animation_mode=animation_mode,
         variation_seed=prior_count,
         interactive_chat=False,
+        story_mode=story_mode,
     )
 
     raw_scenes = blueprint.get("scenes") or []
@@ -356,6 +359,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         "character_preset": character_preset,
         "negative_prompt": negative_prompt,
         "research_category": research_category,
+        "story_mode": story_mode,
         **plan.model_dump(),
         "scenes": [
             {**(blueprint["scenes"][i] if i < len(blueprint.get("scenes", [])) else {}), **scenes[i].model_dump()}

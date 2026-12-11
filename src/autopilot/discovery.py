@@ -97,34 +97,50 @@ def _is_relevant_to_category(title: str, category: str) -> bool:
     return False
 
 
-def _build_category_seeds(category: str) -> Dict[str, List[Dict[str, str]]]:
-    """Builds 15 focused research seeds across Batches A/B/C tailored cleanly to any user category."""
-    cat = category.strip()
+def _build_category_seeds(category: str, story_mode: str = "auto") -> Dict[str, List[Dict[str, str]]]:
+    """Build 15 focused prompts spanning people, history, lore, mysteries, and speculative stories."""
+    cat = category.strip() or "interesting stories"
     cat_label = f"Category: {cat}"
-    return {
-        "A": [
-            {"niche": f"{cat}: Origins & Lore", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} origins story", "fallback_topic": f"How {cat} began and changed everything behind the scenes"},
-            {"niche": f"{cat}: Unsolved Mysteries", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} mystery theory", "fallback_topic": f"The biggest unsolved mystery inside {cat}"},
-            {"niche": f"{cat}: Iconic Characters & Rivals", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} main character villain", "fallback_topic": f"Why {cat}'s main rivalry became unforgettable"},
-            {"niche": f"{cat}: Hidden Details & Easter Eggs", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} hidden details secrets", "fallback_topic": f"Hidden details inside {cat} most viewers never catch"},
-            {"niche": f"{cat}: Power Mechanics & Rules", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} powers abilities explained", "fallback_topic": f"How the core mechanics of {cat} actually work"},
-        ],
-        "B": [
-            {"niche": f"{cat}: Biggest Turning Point", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} turning point evolution", "fallback_topic": f"The exact turning point that transformed {cat}"},
-            {"niche": f"{cat}: Creator Secrets", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} creator behind the scenes", "fallback_topic": f"How creators originally designed {cat} before launch"},
-            {"niche": f"{cat}: Fan Theories vs Canon", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} lore canon facts", "fallback_topic": f"Where popular theories about {cat} collide with canon facts"},
-            {"niche": f"{cat}: Strongest Moments", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} iconic moment breakdown", "fallback_topic": f"Breaking down the boldest moment in {cat}"},
-            {"niche": f"{cat}: Forgotten Trivia", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} obscure trivia facts", "fallback_topic": f"Real forgotten facts about {cat} almost nobody remembers"},
-        ],
-        "C": [
-            {"niche": f"{cat}: Deep Animated Recap", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} timeline recap", "fallback_topic": f"The complete timeline of {cat} in one fast breakdown"},
-            {"niche": f"{cat}: Untold Backstory", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} backstory history", "fallback_topic": f"The untold backstory behind {cat}"},
-            {"niche": f"{cat}: Strategy & Stakes", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} best confrontation", "fallback_topic": f"One risky choice that decided the outcome in {cat}"},
-            {"niche": f"{cat}: Worldbuilding Architecture", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} universe worldbuilding", "fallback_topic": f"Inside the worldbuilding and rules that make {cat} work"},
-            {"niche": f"{cat}: What-If Timeline", "category": cat_label, "subreddit": "", "rss": "", "query": f"{cat} alternate timeline impact", "fallback_topic": f"What would happen inside {cat} if the biggest event never occurred?"},
-        ],
-    }
+    mode = (story_mode or "auto").strip().lower()
+    if mode == "real_story":
+        angles = {
+            "A": ["real people extraordinary true stories", "survival story firsthand account", "overlooked biography turning point", "human ingenuity against the odds", "strange documented event investigation"],
+            "B": ["historical people untold true story", "real rivalry and decisive choice", "community rescue or recovery story", "personal account hidden history", "real invention and its human cost"],
+            "C": ["verified mystery with documented evidence", "ordinary person changed by unusual event", "true story ethical dilemma", "historical eyewitness account consequences", "real discovery that changed a life"],
+        }
+    elif mode == "original_fiction":
+        angles = {
+            "A": ["fiction story premise surprising discovery", "fiction character secret and consequence", "science fiction what if premise", "mystery fiction clues and reveal", "original adventure story unusual setting"],
+            "B": ["fictional worlds lore hidden rules", "anime character backstory canon lore", "myth folklore creature origin", "fantasy fiction worldbuilding conflict", "fictional rivalry meaningful turning point"],
+            "C": ["alternate history fictional scenario consequences", "original character impossible choice", "speculative future people and society", "fantasy quest unusual price", "fiction mystery with fair reveal"],
+        }
+    elif mode == "fantasy":
+        angles = {
+            "A": ["fantasy folklore unusual creatures and origins", "mythology forgotten legend human stakes", "fantasy world hidden rule consequence", "magical bargain surprising cost story", "original fantasy setting wonder and danger"],
+            "B": ["fantasy character secret identity lore", "mythological rivalry decisive choice", "enchanted place origin legend", "fantasy survival impossible environment", "folklore mystery contradictory clues"],
+            "C": ["original fantasy what if magical rule failed", "alternate mythology worldbuilding idea", "fantasy moral dilemma human choice", "legend hidden detail unexpected meaning", "speculative fantasy transformation story"],
+        }
+    else:
+        angles = {
+            "A": ["real person extraordinary true story", "survival or rescue story human choices", "forgotten biography unusual turning point", "strange historical event evidence", "human invention against the odds"],
+            "B": ["fictional worlds lore and hidden rules", "myth folklore fantasy legend human stakes", "anime story character backstory lore", "historical rivalry untold turning point", "real community story resilience"],
+            "C": ["what if speculative story consequences", "mystery with documented evidence or fair reveal", "alternate history and plausible consequences", "original fantasy worldbuilding premise", "human dilemma surprising decision"],
+        }
 
+    batches: Dict[str, List[Dict[str, str]]] = {"A": [], "B": [], "C": []}
+    for batch_key, queries in angles.items():
+        for idx, angle in enumerate(queries, start=1):
+            batches[batch_key].append({
+                "niche": f"{cat}: {angle.replace(cat, '').strip().title()}",
+                "category": cat_label,
+                "subreddit": "",
+                "rss": "",
+                "query": f"{cat} {angle}",
+                "fallback_topic": f"{angle.title()} connected to {cat}",
+                "story_angle": angle,
+                "category_key": batch_key,
+            })
+    return batches
 
 def _evidence_topic(item: Dict[str, Any]) -> str:
     """Prefer a clean entity/topic title; keep source snippets in evidence only."""
@@ -172,8 +188,9 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
     now = utc_now_iso()
     cfg = store.get_config()
     research_category = str(cfg.get("research_category") or "").strip()
-    seed_batches = _build_category_seeds(research_category) if research_category else dict(RESEARCH_SEEDS)
-    if not research_category:
+    story_mode = str(cfg.get("story_mode") or "auto")
+    seed_batches = _build_category_seeds(research_category, story_mode)
+    if not research_category and story_mode == "auto":
         approved = load_approved_feeds()
         if approved:
             seed_batches["A"] = approved[:2] + seed_batches["A"][len(approved[:2]):]
@@ -280,6 +297,8 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                 "independent_publisher_count": corrob["independent_publisher_count"],
                 "best_direct_source_trust": corrob["best_direct_source_trust"],
                 "top_topic": top_title,
+                "story_mode": story_mode,
+                "story_angle": seed.get("story_angle") or "research-led story with a clear human hook",
                 "storytelling_potential": 0.85 if batch_key in ("A", "C") else 0.8,
                 "rights_cleared": True,
                 "production_complexity": "medium" if batch_key == "C" else "low",

@@ -40,6 +40,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "pacing_mode": "snappy_1_5s",
     "camera_override": "",
     "research_category": "",
+    "story_mode": "auto",
     "custom_niche_prompt": "",
     "character_guidance": "",
     "animation_mode": "auto_character_first",

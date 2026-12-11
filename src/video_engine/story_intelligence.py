@@ -283,11 +283,31 @@ def _try_llm_story(
     character_block: str,
     variation_seed: int,
     interactive_chat: bool,
+    story_mode: str = "auto",
 ) -> Tuple[Optional[Dict[str, Any]], str]:
     from src.web_studio.llm_script_writer import _call_gemini, _call_ollama, _call_openai_compat
 
     target_scenes = max(4, min(10, round(intent.target_duration_sec / 6.5)))
     target_words = max(45, int(intent.target_duration_sec * 2.35))
+    normalized_mode = (story_mode or "auto").strip().lower()
+    mode_rules = {
+        "real_story": (
+            "Treat this as a real-world story. Keep people, dates, causes, and outcomes grounded in the supplied research. "
+            "If a detail is not verified, omit it or clearly qualify it; never invent quotes or events."
+        ),
+        "original_fiction": (
+            "Create an original fictional story inspired by the topic, with new characters and events. "
+            "Research is inspiration only; never imply invented events happened in real life."
+        ),
+        "fantasy": (
+            "Create an original fantasy story inspired by the topic, with an internally consistent magical world, "
+            "new characters, escalating stakes, and a satisfying reveal. Clearly treat it as fiction, not factual news."
+        ),
+        "auto": (
+            "Choose the strongest treatment for this topic: a researched real-world human story, an intriguing explainer, "
+            "or clearly fictional/speculative storytelling. Do not force a news-summary format. Never present invented events as fact."
+        ),
+    }.get(normalized_mode, "Choose an original, topic-appropriate story treatment and never present invented events as fact.")
     sys_msg = (
         "You are a senior film director and screenwriter creating a character-driven animated movie.\n"
         "Return ONLY valid JSON with keys:\n"
@@ -302,6 +322,7 @@ def _try_llm_story(
         "- Keep ONE protagonist identity across ALL scenes with specific physical actions (mirror, sidewalk, cafe, rain, etc.), no abstract galaxy particles.\n"
         "- Build a topic-specific causal story, not a generic explainer: open on a concrete mystery or what-if, reveal clues in sequence, raise a consequence, and save the explanation for the final scene.\n"
         "- Make every scene add a new fact, action, or consequence tied to this premise. Avoid reusable hooks and claims unsupported by the cleaned facts.\n"
+        f"- Story mode: {mode_rules}\n"
         f"- Write strictly in {intent.language} (~{target_words} spoken words across {target_scenes} scenes) sounding like natural human storytelling."
     )
     user_msg = (
@@ -309,6 +330,7 @@ def _try_llm_story(
         f"Protagonist: {character_block}\n"
         f"Production mode: {intent.production_mode} | Style: {intent.visual_style}\n"
         f"Cleaned Facts: {facts or ['Ground story in real human physics and sensory detail.']}\n"
+        f"Story mode: {normalized_mode}\n"
         f"Variation seed: {variation_seed}"
     )
 
@@ -345,12 +367,21 @@ def generate_validated_story(
     raw_research: Dict[str, Any],
     variation_seed: int = 0,
     interactive_chat: bool = False,
+    story_mode: str = "auto",
 ) -> Dict[str, Any]:
     """Generates and validates a concept-faithful, non-repetitive story for all downstream stages."""
     truth = validate_concept_truth(intent)
     clean_facts = sanitize_research_facts(raw_research.get("facts") or [], intent, truth)
 
-    llm_data, backend = _try_llm_story(intent, truth, clean_facts, character_block, variation_seed, interactive_chat)
+    llm_data, backend = _try_llm_story(
+        intent,
+        truth,
+        clean_facts,
+        character_block,
+        variation_seed,
+        interactive_chat,
+        story_mode=story_mode,
+    )
     chosen_scenes: List[Dict[str, Any]] = []
     hook = ""
 

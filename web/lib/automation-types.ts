@@ -21,6 +21,7 @@ export interface AutomationConfig {
   pacing_mode?: string;
   camera_override?: string;
   research_category?: string;
+  story_mode?: "auto" | "real_story" | "original_fiction" | "fantasy";
   custom_niche_prompt?: string;
   character_guidance?: string;
   animation_mode?: string;
@@ -96,6 +97,12 @@ export interface AutomationStatusResponse {
       production_mode?: string;
       story_backend?: string;
       generation_status?: string;
+      quality_status?: string;
+      quality_score?: number;
+      quality_gates?: Array<{ gate: string; name: string; status: string; details?: string[] }>;
+      creative_brief?: { genre?: string; narrative_structure?: string; selected_engine?: string; engine_rationale?: string };
+      planned_engine?: string;
+      planning_error?: string;
       requested_video_model?: string;
       scene_models?: string[];
       actual_engines?: string[];

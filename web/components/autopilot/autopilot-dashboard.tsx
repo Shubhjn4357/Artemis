@@ -277,6 +277,18 @@ export function AutopilotDashboard() {
                         {st.live_pipeline.creative_plan.render_progress.current_scene_id ? ` · Current: ${st.live_pipeline.creative_plan.render_progress.current_scene_id}` : ""}
                       </p>
                     ) : null}
+                    {st.live_pipeline.creative_plan.creative_brief ? (
+                      <p>Creative plan: {st.live_pipeline.creative_plan.creative_brief.genre || "story"} · {st.live_pipeline.creative_plan.creative_brief.narrative_structure || "structure pending"} · Planned engine: {st.live_pipeline.creative_plan.planned_engine || st.live_pipeline.creative_plan.creative_brief.selected_engine || "auto"}</p>
+                    ) : null}
+                    {st.live_pipeline.creative_plan.planning_error ? (
+                      <p className="text-amber-600">Universal planner: {st.live_pipeline.creative_plan.planning_error}</p>
+                    ) : null}
+                    {st.live_pipeline.creative_plan.quality_status ? (
+                      <div className="space-y-1">
+                        <p>Quality gates: {st.live_pipeline.creative_plan.quality_status} · {st.live_pipeline.creative_plan.quality_score}/10</p>
+                        <p className="text-muted-foreground">{st.live_pipeline.creative_plan.quality_gates?.map((gate) => `Gate ${gate.gate} ${gate.status}`).join(" · ")}</p>
+                      </div>
+                    ) : null}
                   </>
                 ) : (
                   <p>Creative choices will appear once story planning finishes.</p>
