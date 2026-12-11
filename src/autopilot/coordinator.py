@@ -100,6 +100,10 @@ def disable_autopilot(store: Optional[AutopilotStore] = None) -> Dict[str, Any]:
     cfg = st.update_config({"enabled": False})
     with st._conn() as conn:
         conn.execute("UPDATE video_jobs SET status='paused' WHERE status IN ('queued', 'running')")
+        conn.execute(
+            "UPDATE research_cycles SET status='paused', completed_at=? WHERE status='running'",
+            (utc_now_iso(),),
+        )
     st.log_event("CONTROL", "Master Switch turned OFF; active work checkpointed and queued publishing halted.")
     return cfg
 
@@ -210,11 +214,36 @@ def run_autopilot_cycle(
         # Check kill switch before heavy video generation
         if not force_run and not st.get_config().get("enabled", False):
             _save_job(st, job_id, idem_key, "SELECT", "paused", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
+            with st._conn() as conn:
+                conn.execute(
+                    "UPDATE research_cycles SET status='paused', completed_at=? WHERE id=? AND status='running'",
+                    (utc_now_iso(), cycle_id),
+                )
             return {"status": "paused_at_checkpoint", "stage": "SELECT", "cycle_id": cycle_id}
 
         # 3. PLAN + SOURCE + RENDER
         _save_job(st, job_id, idem_key, "PLAN", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
-        story_plan = build_story_plan(st, opp, target_duration=int(cfg.get("target_duration_seconds", 42)))
+        try:
+            story_plan = build_story_plan(st, opp, target_duration=int(cfg.get("target_duration_seconds", 42)))
+        except RuntimeError as exc:
+            if "Duplicate protection blocked this story" not in str(exc):
+                raise
+            reason = str(exc)
+            with st._conn() as conn:
+                conn.execute(
+                    "UPDATE content_opportunities SET status='superseded' WHERE id=?",
+                    (opp["id"],),
+                )
+                conn.execute(
+                    "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=?",
+                    (winner_niche, json.dumps({"result": "duplicate_skipped", "reason": reason}), utc_now_iso(), cycle_id),
+                )
+            _save_job(
+                st, job_id, idem_key, "PLAN", "skipped", checkpoint,
+                cycle_id=cycle_id, opportunity_id=opp["id"], error_detail=reason, completed=True,
+            )
+            st.log_event("DUPLICATE_SKIPPED", f"Skipped repeated topic; it will not render: {reason}", job_id=job_id)
+            return {"status": "duplicate_skipped", "cycle_id": cycle_id, "job_id": job_id, "reason": reason}
         checkpoint["story_plan_id"] = story_plan["id"]
         model_plan = story_plan.get("model_plan") if isinstance(story_plan.get("model_plan"), list) else []
         scene_models = sorted({
@@ -272,12 +301,22 @@ def run_autopilot_cycle(
 
         if not qa["passed"]:
             _save_job(st, job_id, idem_key, "QUALITY_CHECK", "failed", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"], error_detail="; ".join(qa["failures"]))
+            with st._conn() as conn:
+                conn.execute(
+                    "UPDATE research_cycles SET status='failed', summary_json=?, completed_at=? WHERE id=? AND status='running'",
+                    (json.dumps({"result": "qa_failed", "failures": qa["failures"]}), utc_now_iso(), cycle_id),
+                )
             return {"status": "qa_failed", "qa": qa, "job_id": job_id}
 
         # The master switch may be turned off while a long render is in progress.
         # Keep its finished artifact, but never publish it after the operator pauses Autopilot.
         if not force_run and not st.get_config().get("enabled", False):
             _save_job(st, job_id, idem_key, "PUBLISH", "paused", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
+            with st._conn() as conn:
+                conn.execute(
+                    "UPDATE research_cycles SET status='paused', completed_at=? WHERE id=? AND status='running'",
+                    (utc_now_iso(), cycle_id),
+                )
             return {"status": "paused_at_checkpoint", "stage": "PUBLISH", "cycle_id": cycle_id, "job_id": job_id}
 
         # 5. PUBLISH (only if enabled & auto_publish & not skipped)
@@ -314,6 +353,11 @@ def run_autopilot_cycle(
             output_ref=produced["file_path"],
             completed=True,
         )
+        with st._conn() as conn:
+            conn.execute(
+                "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=? AND status='running'",
+                (winner_niche, json.dumps({"result": "completed", "job_id": job_id}), utc_now_iso(), cycle_id),
+            )
         st.log_event("NEXT_CYCLE", f"Cycle completed for {winner_niche}", job_id=job_id)
         return {
             "status": "completed",
@@ -328,5 +372,10 @@ def run_autopilot_cycle(
         }
     except Exception as exc:
         _save_job(st, job_id, idem_key, "FAILED", "failed", checkpoint, cycle_id=cycle_id, error_detail=str(exc))
+        with st._conn() as conn:
+            conn.execute(
+                "UPDATE research_cycles SET status='failed', summary_json=?, completed_at=? WHERE id=? AND status='running'",
+                (json.dumps({"result": "failed", "error": str(exc)}), utc_now_iso(), cycle_id),
+            )
         st.log_event("ERROR", str(exc), level="error", job_id=job_id)
         raise

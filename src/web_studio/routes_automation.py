@@ -69,7 +69,7 @@ def _run_cycle_bg(
                     _cycle_wait_reason = ""
                     _next_cycle_at = None
                     continue
-                if res.get("status") != "completed":
+                if res.get("status") not in ("completed", "duplicate_skipped"):
                     break
             except Exception as exc:
                 store.log_event("LOOP_ERROR", f"Cycle stopped after failure; restart it when ready: {exc}", level="error")
@@ -204,6 +204,13 @@ def _derive_ui_status(enabled: bool, latest_job: Optional[Dict[str, Any]]) -> st
 async def get_automation_status():
     store = get_autopilot_store()
     cfg = store.get_config()
+    if not cfg.get("enabled", False) and not _cycle_running:
+        # Recover status left mid-cycle by a worker restart while the master switch is off.
+        with store._conn() as conn:
+            conn.execute(
+                "UPDATE research_cycles SET status='paused', completed_at=? WHERE status='running'",
+                (datetime.now(timezone.utc).isoformat(),),
+            )
     with store._conn() as conn:
         job_row = conn.execute("SELECT * FROM video_jobs ORDER BY updated_at DESC LIMIT 1").fetchone()
         cycle_row = conn.execute("SELECT * FROM research_cycles ORDER BY started_at DESC LIMIT 1").fetchone()
