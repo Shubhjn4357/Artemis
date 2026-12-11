@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import os
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
@@ -25,6 +25,8 @@ automation_router = APIRouter(prefix="/api/automation", tags=["automation"])
 _cycle_lock = threading.Lock()
 _cycle_running = False
 _cycle_wake = threading.Event()
+_next_cycle_at: Optional[str] = None
+_cycle_wait_reason = ""
 
 
 def _run_cycle_bg(
@@ -33,7 +35,7 @@ def _run_cycle_bg(
     continuous: bool = True,
     initial_delay_seconds: float = 0,
 ) -> None:
-    global _cycle_running
+    global _cycle_running, _next_cycle_at, _cycle_wait_reason
     with _cycle_lock:
         if _cycle_running:
             return
@@ -55,6 +57,18 @@ def _run_cycle_bg(
                 break
             try:
                 res = run_autopilot_cycle(store, offline_research=offline_research, skip_publish=skip_publish, force_run=(not continuous))
+                if res.get("status") == "quota_wait" and continuous:
+                    now = datetime.now(timezone.utc)
+                    next_reset = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+                    wait_seconds = max(1.0, (next_reset - now).total_seconds())
+                    _cycle_wait_reason = "quota"
+                    _next_cycle_at = next_reset.isoformat()
+                    store.log_event("SCHEDULE", f"Daily publishing cap reached; next Autopilot cycle at {next_reset.isoformat()}.")
+                    if _cycle_wake.wait(timeout=wait_seconds):
+                        break
+                    _cycle_wait_reason = ""
+                    _next_cycle_at = None
+                    continue
                 if res.get("status") != "completed":
                     break
             except Exception as exc:
@@ -68,11 +82,17 @@ def _run_cycle_bg(
                 interval_hours = 6
             interval_hours = max(1, min(168, interval_hours))
             store.log_event("SCHEDULE", f"Next automatic research cycle in {interval_hours} hour(s).")
+            _cycle_wait_reason = "research_interval"
+            _next_cycle_at = (datetime.now(timezone.utc) + timedelta(hours=interval_hours)).isoformat()
             if _cycle_wake.wait(timeout=interval_hours * 3600):
                 break
+            _cycle_wait_reason = ""
+            _next_cycle_at = None
     finally:
         with _cycle_lock:
             _cycle_running = False
+            _cycle_wait_reason = ""
+            _next_cycle_at = None
 
 
 def resume_autopilot_if_enabled() -> bool:
@@ -231,13 +251,14 @@ async def get_automation_status():
                 latest_artifact.get("asset_deleted_reason")
                 or "Automatically deleted after 48 hours for storage cleanup."
             )
-    ui_status = _derive_ui_status(bool(cfg.get("enabled")), latest_job)
+    ui_status = "Waiting for quota reset" if _cycle_wait_reason == "quota" else _derive_ui_status(bool(cfg.get("enabled")), latest_job)
     from src.web_studio.service import get_system_telemetry
     return api_success(
         {
             "config": cfg,
             "ui_status": ui_status,
             "cycle_running": _cycle_running,
+            "schedule": {"next_run_at": _next_cycle_at, "reason": _cycle_wait_reason or None},
             "latest_job": latest_job,
             "live_pipeline": live_pipeline,
             "latest_cycle": latest_cycle,

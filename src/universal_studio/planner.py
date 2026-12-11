@@ -233,7 +233,7 @@ def classify_and_plan(request: StudioProjectRequest) -> Tuple[CreativeBrief, Vis
         assumptions=[f"Defaulted resolution to {w}x{h} @ {fps}fps for {plat}"],
     )
     visual_identity = derive_visual_identity(direction, engine)
-    storyboard = build_universal_storyboard(brief, visual_identity, request.prompt)
+    storyboard = build_universal_storyboard(brief, visual_identity, request.prompt, request=request)
     return brief, visual_identity, storyboard
 
 
@@ -241,54 +241,87 @@ def build_universal_storyboard(
     brief: CreativeBrief,
     visual_identity: VisualIdentity,
     prompt: str,
+    *,
+    request: StudioProjectRequest | None = None,
 ) -> UniversalStoryboard:
-    """Build a structured multi-scene storyboard aligned to the chosen narrative structure."""
-    # 7-beat high-retention structure (/what-if-animation + /viral-video-studio + /reanimate)
-    beats: List[Tuple[str, str, str, str]] = [
-        ("ColdHook", f"Wait — {brief.title}?[shock] Almost everyone gets this completely wrong in the first 3 seconds![excited]", "hero_close", "whip_zoom_in"),
-        ("Stakes", f"Picture losing everything because one tiny hidden rule failed right in front of you.[fear]", "dutch_tilt", "nervous_handheld"),
-        ("Constraint", "You only have seconds before the system locks out — and brute force makes it worse.[cry]", "over_shoulder", "slow_push_in"),
-        ("Challenge", "Stop and look from above: can you spot the exact flaw before the timer hits zero?[confused]", "overhead_90", "tilt_reveal"),
-        ("Mechanism", "Here is the real trick: split the signal in two and let the physics do the work![excited]", "blueprint_2d_matrix", "locked_diagram_reveal"),
-        ("Turn", "Even crazier — this single principle runs at 99.9% accuracy every millisecond![whisper]", "extreme_close", "creep_push_in"),
-        ("Payoff", f"Now you know the real secret behind {brief.title} — save this before you forget![heroic]", "low_angle", "hero_orbit"),
-    ]
-    seg_dur = round(brief.target_duration_sec / len(beats), 2)
+    """Build an original storyboard from live research and the shared production director."""
+    request = request or StudioProjectRequest(prompt=prompt, project_id=brief.project_id)
+    from src.video_engine.orchestrator import prepare_production_blueprint
+    from src.video_studio.intent_and_config import recommend_styles_for_prompt
+    from src.video_studio.registries import VOICE_REGISTRY
+
+    style_id = str(request.visual_style_id or "auto").strip()
+    if style_id in ("", "auto"):
+        styles = recommend_styles_for_prompt(prompt)
+        style_id = str(styles[0]) if styles else brief.selected_engine
+
+    voice_id = str(request.voice_preference or "auto").strip()
+    if voice_id in ("", "auto"):
+        lang = str(request.language or "en").lower()
+        voice_id = next(
+            (str(v["voice_id"]) for v in VOICE_REGISTRY if lang in str(v.get("language", "")).lower()),
+            str(VOICE_REGISTRY[0]["voice_id"]) if VOICE_REGISTRY else "en-US-AndrewMultilingualNeural",
+        )
+
+    production_plan = prepare_production_blueprint(
+        project_id=brief.project_id,
+        prompt=prompt,
+        aspect_ratio=brief.aspect_ratio,
+        style_id=style_id,
+        language=brief.language,
+        duration_sec=float(brief.target_duration_sec),
+        quality="high",
+        voice_id=voice_id,
+        caption_style_id=request.caption_style_id,
+        video_model=request.video_model,
+        character_preset=request.character_preset,
+        character_guidance=request.character_guidance,
+        negative_prompt=request.negative_prompt,
+        animation_mode=request.animation_mode,
+        render_keyframes=False,
+    )
+
     scenes: List[StoryboardScene] = []
-    t = 0.0
-    for idx, (purpose, narration, shot, cam_move) in enumerate(beats, start=1):
-        end_t = round(brief.target_duration_sec if idx == len(beats) else t + seg_dur, 2)
-        scene_engine = "threejs" if (brief.selected_engine == "hybrid" and idx % 2 == 1) else (
-            "canvas" if brief.selected_engine == "hybrid" else brief.selected_engine
-        )
-        scenes.append(
-            StoryboardScene(
-                id=f"scene_{idx:03d}",
-                start=t,
-                end=end_t,
-                purpose=purpose,
-                narration=narration,
-                visual={
-                    "style": visual_identity.animation_category,
-                    "environment": visual_identity.environment_design,
-                    "subject": f"{brief.project_id}_beat_{idx}",
-                    "lighting": visual_identity.lighting_model,
-                    "palette": visual_identity.color_tokens,
-                    "prompt_context": prompt[:160],
-                },
-                camera={"shot": shot, "movement": cam_move},
-                animation={
-                    "type": "procedural",
-                    "events": [{"time": round(t + 1.0, 2), "action": f"reveal_{purpose.lower()}"}],
-                },
-                text=[{"content": purpose.upper(), "style": "headline", "time": t}],
-                audio={"music": brief.genre, "sfx": ["whoosh" if idx > 1 else "low_impact"]},
-                transition="cinematic_cut" if idx < len(beats) else "fade_out",
-                assets=[],
-                engine_hint=scene_engine,
-            )
-        )
-        t = end_t
+    cursor = 0.0
+    for idx, source in enumerate(production_plan.get("scenes") or [], start=1):
+        narration = str(source.get("narration") or "").strip()
+        if not narration:
+            continue
+        duration = max(0.1, float(source.get("duration_sec") or source.get("duration") or 1.0))
+        end = round(cursor + duration, 3)
+        camera = source.get("camera") if isinstance(source.get("camera"), dict) else {}
+        environment = source.get("environment") if isinstance(source.get("environment"), dict) else {}
+        character = source.get("character") if isinstance(source.get("character"), dict) else {}
+        animation = source.get("animation") if isinstance(source.get("animation"), dict) else {}
+        routing = source.get("model_routing") if isinstance(source.get("model_routing"), dict) else {}
+        caption = str(source.get("caption_text") or narration)
+        keyframe = str(source.get("keyframe_path") or "")
+        scenes.append(StoryboardScene(
+            id=str(source.get("scene_id") or f"scene_{idx:03d}"),
+            start=cursor,
+            end=end,
+            purpose=str(source.get("purpose") or f"beat_{idx}"),
+            narration=narration,
+            visual={
+                "style": visual_identity.animation_category,
+                "environment": str(environment.get("location") or source.get("location") or visual_identity.environment_design),
+                "subject": str(character.get("action") or source.get("action") or source.get("visual_direction") or brief.project_id),
+                "lighting": visual_identity.lighting_model,
+                "palette": visual_identity.color_tokens,
+                "prompt_context": str(source.get("visual_direction") or prompt)[:400],
+            },
+            camera=camera,
+            animation=animation,
+            text=[{"content": caption, "style": "caption", "time": cursor}],
+            audio={"music": brief.genre, "sfx": [str(source.get("sfx_cue") or "whoosh")]},
+            transition=str(source.get("transition") or "cinematic_cut"),
+            assets=[keyframe] if keyframe else [],
+            engine_hint=str(routing.get("selected_provider") or brief.selected_engine),
+        ))
+        cursor = end
+
+    if len(scenes) < 3:
+        raise RuntimeError("The researched story planner produced fewer than three usable scenes.")
 
     return UniversalStoryboard(
         project={
@@ -299,6 +332,9 @@ def build_universal_storyboard(
             "fps": brief.fps,
             "resolution": {"width": brief.width, "height": brief.height},
             "engine": brief.selected_engine,
+            "production_engine": "video_engine.model_router",
+            "story_backend": production_plan.get("generation_backend"),
         },
         scenes=scenes,
+        production_plan=production_plan,
     )

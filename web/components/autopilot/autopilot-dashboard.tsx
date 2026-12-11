@@ -225,6 +225,11 @@ export function AutopilotDashboard() {
             <div className="text-[11px] font-mono text-muted-foreground">
               Daily publish quota: {st?.publishing_quota?.published_today ?? 0} / {st?.publishing_quota?.daily_limit ?? st?.config?.daily_publish_limit ?? 1} used · {st?.publishing_quota?.remaining_today ?? st?.config?.daily_publish_limit ?? 1} remaining
             </div>
+            {st?.schedule?.next_run_at && (
+              <div className="text-[11px] font-mono text-muted-foreground">
+                {st.schedule.reason === "quota" ? "Quota reset cycle" : "Next research cycle"}: {new Date(st.schedule.next_run_at).toLocaleString()}
+              </div>
+            )}
             {st?.live_pipeline && (
               <div className="rounded-lg border border-border/60 bg-background/50 p-3 space-y-1 text-[11px] text-muted-foreground">
                 <p className="font-semibold text-foreground">

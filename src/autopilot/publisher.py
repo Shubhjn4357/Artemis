@@ -5,14 +5,81 @@ Prevents duplicate uploads and retries each platform independently.
 
 from __future__ import annotations
 
+import json
 import os
 import uuid
+from pathlib import Path
 from typing import Any, Dict, List
 
 from src.autopilot.store import AutopilotStore, utc_now_iso
 from src.social_hub.publisher import publish_to_platform
 from src.youtube_auth import TOKEN_FILE as YT_TOKEN_FILE, get_authenticated_service
 from src.youtube_quota_manager import can_upload_today, record_successful_upload
+
+
+def published_today_count(store: AutopilotStore) -> int:
+    with store._conn() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM publishing_jobs WHERE status='published' AND date(updated_at)=date('now')"
+        ).fetchone()
+    return int(row[0] or 0)
+
+
+def has_deferred_publications(store: AutopilotStore, platforms: Dict[str, bool]) -> bool:
+    enabled = [p for p in ("youtube", "instagram") if platforms.get(p, False)]
+    if not enabled:
+        return False
+    marks = ",".join("?" for _ in enabled)
+    with store._conn() as conn:
+        row = conn.execute(
+            f"SELECT 1 FROM publishing_jobs WHERE status='deferred_quota' AND platform IN ({marks}) LIMIT 1",
+            enabled,
+        ).fetchone()
+    return row is not None
+
+
+def resume_deferred_publications(store: AutopilotStore, platforms: Dict[str, bool]) -> List[Dict[str, Any]]:
+    """Retry quota-deferred platform posts from their original QA-passed artifacts."""
+    cfg = store.get_config()
+    try:
+        daily_limit = max(1, int(cfg.get("daily_publish_limit", 1)))
+    except (TypeError, ValueError):
+        daily_limit = 1
+    if published_today_count(store) >= daily_limit:
+        return []
+
+    with store._conn() as conn:
+        rows = conn.execute(
+            """SELECT DISTINCT a.id, a.file_path, a.metadata_json
+            FROM publishing_jobs p JOIN video_artifacts a ON a.id=p.artifact_id
+            WHERE p.status='deferred_quota' AND a.qa_passed=1
+            ORDER BY a.created_at ASC"""
+        ).fetchall()
+
+    results: List[Dict[str, Any]] = []
+    for row in rows:
+        if published_today_count(store) >= daily_limit:
+            break
+        artifact_path = Path(str(row["file_path"] or ""))
+        if not artifact_path.is_file():
+            with store._conn() as conn:
+                conn.execute(
+                    "UPDATE publishing_jobs SET status='expired', last_error=?, updated_at=? WHERE artifact_id=? AND status='deferred_quota'",
+                    ("Quota-deferred artifact has expired or was cleaned up before its publish window.", utc_now_iso(), row["id"]),
+                )
+            continue
+        try:
+            metadata = json.loads(str(row["metadata_json"] or "{}"))
+        except (TypeError, ValueError):
+            metadata = {}
+        results.extend(publish_artifact_idempotent(
+            store,
+            artifact_id=str(row["id"]),
+            file_path=str(artifact_path),
+            metadata=metadata if isinstance(metadata, dict) else {},
+            platforms=platforms,
+        ))
+    return results
 
 
 def _get_synced_youtube_service():
@@ -113,10 +180,7 @@ def publish_artifact_idempotent(
         now = utc_now_iso()
 
         try:
-            with store._conn() as conn:
-                published_today = conn.execute(
-                    "SELECT COUNT(*) FROM publishing_jobs WHERE status='published' AND date(updated_at)=date('now')"
-                ).fetchone()[0]
+            published_today = published_today_count(store)
             if int(published_today) >= daily_limit:
                 res = {
                     "status": "deferred_quota",

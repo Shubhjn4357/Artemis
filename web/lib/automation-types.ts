@@ -98,6 +98,7 @@ export interface AutomationStatusResponse {
   } | null;
   latest_cycle: ResearchCycleRecord | null;
   latest_artifact?: LatestArtifactRecord | null;
+  schedule?: { next_run_at: string | null; reason: "quota" | "research_interval" | null };
   telemetry?: {
     ram_used_pct?: number;
     available_ram_mb?: number;

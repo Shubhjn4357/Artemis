@@ -36,6 +36,14 @@ class StudioPlanPayload(BaseModel):
     fps: int = 0
     language: str = "en"
     preferred_engine: str = "auto"
+    voice_preference: str = "auto"
+    visual_style_id: str = "auto"
+    video_model: str = "auto"
+    caption_style_id: str = "kinetic_yellow_pop"
+    character_guidance: str = ""
+    character_preset: str = "paper_billions_hero"
+    negative_prompt: str = ""
+    animation_mode: str = "auto_character_first"
     allow_render: bool = True
 
 

@@ -67,6 +67,7 @@ def prepare_production_blueprint(
     character_guidance: str = "",
     negative_prompt: str = "",
     animation_mode: str = "auto_character_first",
+    render_keyframes: bool = True,
     variation_seed: int = 0,
     interactive_chat: bool = False,
 ) -> Dict[str, Any]:
@@ -128,7 +129,7 @@ def prepare_production_blueprint(
         raw_scenes=story["scenes"],
         width=width,
         height=height,
-        render_keyframes=True,
+        render_keyframes=render_keyframes,
     )
     d_store.log_agent_event(
         project_id=project_id,

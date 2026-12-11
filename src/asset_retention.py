@@ -115,6 +115,9 @@ def _managed_media_dirs() -> List[Tuple[Path, bool]]:
         (WORKSPACE_DIR / "broll_cache", False),
         (WORKSPACE_DIR / "animation" / "episodes", True),
         (WORKSPACE_DIR / "studio_refs", False),
+        (WORKSPACE_DIR / "studio_keyframes", False),
+        (WORKSPACE_DIR / "director_shots", False),
+        (WORKSPACE_DIR / "studio_projects", False),
         (RAW_DIR, False),
         (WORKSPACE_DIR, False),  # only media extensions deleted via _MEDIA_EXTS guard (top-level only)
     ]
@@ -157,6 +160,26 @@ def _collect_protected_paths() -> Set[Path]:
                     protected.add(Path(r["output_ref"]).resolve())
                 except Exception:
                     pass
+    except Exception:
+        pass
+
+    try:
+        from src.video_engine.director_state import get_director_state_store
+
+        director = get_director_state_store()
+        with director._conn() as conn:
+            rows = conn.execute(
+                """SELECT s.clip_path, s.keyframe_path FROM director_shots s
+                JOIN director_runs r ON r.project_id=s.project_id
+                WHERE lower(r.state) NOT IN ('completed', 'revision_required', 'failed', 'cancelled')"""
+            ).fetchall()
+        for row in rows:
+            for key in ("clip_path", "keyframe_path"):
+                if row[key]:
+                    try:
+                        protected.add(Path(row[key]).resolve())
+                    except Exception:
+                        pass
     except Exception:
         pass
     return protected
@@ -317,7 +340,9 @@ def cleanup_expired_assets(max_age_hours: Optional[float] = None, dry_run: bool 
                     continue
 
             # Remove empty temporary subfolders inside nexus_tmp / broll_cache / exports
-            if not dry_run and base_dir.name in ("nexus_tmp", "broll_cache", "exports", "studio_refs"):
+            if not dry_run and base_dir.name in (
+                "nexus_tmp", "broll_cache", "exports", "studio_refs", "studio_keyframes", "director_shots",
+            ):
                 for sub in sorted(base_dir.rglob("*"), reverse=True):
                     if sub.is_dir():
                         try:

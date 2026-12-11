@@ -11,7 +11,12 @@ from typing import Any, Dict, Optional
 
 from src.autopilot.discovery import discover_15_candidates
 from src.autopilot.learning import get_niche_learning_weights, record_performance_snapshot
-from src.autopilot.publisher import publish_artifact_idempotent
+from src.autopilot.publisher import (
+    has_deferred_publications,
+    publish_artifact_idempotent,
+    published_today_count,
+    resume_deferred_publications,
+)
 from src.autopilot.qa_and_metadata import (
     generate_platform_metadata,
     inspect_video_frame_and_audio_95,
@@ -110,6 +115,25 @@ def run_autopilot_cycle(
     cfg = st.get_config()
     if not force_run and not cfg.get("enabled", False):
         return {"status": "paused", "message": "Autopilot Master Switch is OFF."}
+
+    if not skip_publish and cfg.get("auto_publish", True):
+        try:
+            daily_limit = max(1, int(cfg.get("daily_publish_limit", 1)))
+        except (TypeError, ValueError):
+            daily_limit = 1
+        if published_today_count(st) >= daily_limit:
+            st.log_event("QUOTA_WAIT", f"Daily publishing limit reached ({daily_limit}); waiting until the UTC quota reset.")
+            return {"status": "quota_wait", "daily_limit": daily_limit, "published_today": published_today_count(st)}
+        deferred_results = resume_deferred_publications(st, cfg.get("platforms", {}))
+        if any(result.get("status") == "deferred_quota" for result in deferred_results):
+            st.log_event("QUOTA_WAIT", "A previously rendered post is still deferred by platform quota; pausing new renders until the next reset.")
+            return {"status": "quota_wait", "daily_limit": daily_limit, "published_today": published_today_count(st)}
+        if has_deferred_publications(st, cfg.get("platforms", {})):
+            st.log_event("QUOTA_WAIT", "Existing QA-passed posts are still waiting for a destination quota; pausing new renders.")
+            return {"status": "quota_wait", "daily_limit": daily_limit, "published_today": published_today_count(st)}
+        if published_today_count(st) >= daily_limit:
+            st.log_event("QUOTA_WAIT", f"Deferred publishing used today's quota ({daily_limit}); waiting until the UTC quota reset.")
+            return {"status": "quota_wait", "daily_limit": daily_limit, "published_today": published_today_count(st)}
 
     storage_check = verify_storage_capacity(min_free_mb=50)
     if not storage_check["sufficient"]:
