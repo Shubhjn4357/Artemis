@@ -125,7 +125,8 @@ def generate_scene_clips_with_continuity(
     negative_prompt_override: str = "",
     video_model: str = "auto",
     aspect_ratio: str = "16:9",
-) -> List[str]:
+    render_telemetry: List[Dict[str, Any]] | None = None,
+) -> List[Optional[str]]:
     """
     Generates character-consistent animated scene clips via:
     1) Selected ZeroGPU Space model (MiniMax H3, pi-H3 2-4 steps, LTX-2.5, LTX-Video Distilled)
@@ -163,7 +164,8 @@ def generate_scene_clips_with_continuity(
             caption=str(scenes[0].get("narration", "") if scenes else ""),
         )
 
-    clips: List[str] = []
+    # Preserve source-scene positions even when a provider fails for an earlier scene.
+    clips: List[Optional[str]] = [None] * min(len(scenes), 3)
     style_id = str((recipe or {}).get("template_id") or "paper_billions_comedy")
     neg_prompt = (negative_prompt_override or "").strip() or build_wan22_negative_prompt(style_id)
 
@@ -195,7 +197,9 @@ def generate_scene_clips_with_continuity(
                 out_path=out_clip,
             )
             if r_res.get("ok") and out_clip.exists():
-                clips.append(str(out_clip))
+                clips[idx] = str(out_clip)
+                if render_telemetry is not None:
+                    render_telemetry.append({"scene_id": str(scene.get("scene_id") or scene.get("scene_index") or idx + 1), "actual_engine": str(r_res.get("engine_id") or target_engine), "model_id": str(r_res.get("engine_id") or target_engine), "status": "rendered"})
                 continue
 
         if comfy_url and anchor_png and anchor_png.exists():
@@ -213,7 +217,9 @@ def generate_scene_clips_with_continuity(
                 out_path=out_clip.with_suffix(".webp"),
             )
             if res_p and res_p.exists():
-                clips.append(str(res_p))
+                clips[idx] = str(res_p)
+                if render_telemetry is not None:
+                    render_telemetry.append({"scene_id": str(scene.get("scene_id") or scene.get("scene_index") or idx + 1), "actual_engine": "wan22_i2v_comfyui", "model_id": "Wan 2.2 I2V via ComfyUI", "status": "rendered"})
                 continue
 
         if hf_wan22 or hf_wan21:
@@ -229,7 +235,9 @@ def generate_scene_clips_with_continuity(
                 negative_prompt=str(scene.get("negative_prompt") or neg_prompt),
             )
             if res.get("used_gpu_pipeline") and res.get("output_path") and Path(res["output_path"]).exists():
-                clips.append(str(res["output_path"]))
+                clips[idx] = str(res["output_path"])
+                if render_telemetry is not None:
+                    render_telemetry.append({"scene_id": str(scene.get("scene_id") or scene.get("scene_index") or idx + 1), "actual_engine": "hf_gpu_pipeline", "model_id": str(res.get("model") or model_id), "status": "rendered"})
     return clips
 
 
@@ -247,6 +255,7 @@ def _build_multiscene_visual_track(
     character_preset: str = "paper_billions_hero",
     negative_prompt_override: str = "",
     video_model: str = "auto",
+    render_telemetry: List[Dict[str, Any]] | None = None,
 ) -> Path | None:
     """Renders per-scene animated/B-roll segments driven by Wan 2.2, MiniMax H3/pi-H3/LTX, Comedy/Map Canvas, or FFmpeg template fx."""
     if not scenes:
@@ -286,6 +295,7 @@ def _build_multiscene_visual_track(
         negative_prompt_override=negative_prompt_override,
         video_model=video_model,
         aspect_ratio=aspect_str,
+        render_telemetry=render_telemetry,
     )
 
     # Prioritize moving animated characters over static stock B-roll photos unless user picked hybrid_broll_cutaway
@@ -293,7 +303,7 @@ def _build_multiscene_visual_track(
         animation_mode != "hybrid_broll_cutaway"
         and bool(animation_mode in ("auto_character_first", "canvas_2d_character", "wan22_i2v_comfy") or fx.get("canvas_mode") or template_id not in ("cinematic_documentary", "history_chapter_doc"))
     )
-    if not wan_clips and should_animate_canvas and voice_wav is not None:
+    if not any(wan_clips) and should_animate_canvas and voice_wav is not None:
         preset_modes = {
             "geoglobe_mascot": "geoglobe_map",
             "cel_anime_hero": "paper_billions",
@@ -318,6 +328,8 @@ def _build_multiscene_visual_track(
             fps=24,
         )
         if canvas_mp4 and canvas_mp4.exists():
+            if render_telemetry is not None:
+                render_telemetry.extend({"scene_id": str(sc.get("scene_id") or sc.get("scene_index") or idx + 1), "actual_engine": "canvas_2d_story_track", "model_id": template_id, "status": "rendered"} for idx, sc in enumerate(scenes))
             return canvas_mp4
     scene_paths: List[Path] = []
     for idx, sc in enumerate(scenes):
@@ -391,6 +403,15 @@ def _build_multiscene_visual_track(
             if p2.returncode == 0 and out_seg.exists():
                 rendered_ok = True
 
+        if render_telemetry is not None and not any(str(row.get("scene_id")) == str(sc.get("scene_id") or sc.get("scene_index") or idx + 1) for row in render_telemetry):
+            if wan_clip and Path(wan_clip).exists():
+                actual_engine = "video_model_clip"
+            elif broll and Path(str(broll.get("local_path") or "")).exists():
+                actual_engine = "licensed_broll_motion"
+            else:
+                actual_engine = "ffmpeg_procedural_card"
+            render_telemetry.append({"scene_id": str(sc.get("scene_id") or sc.get("scene_index") or idx + 1), "actual_engine": actual_engine, "model_id": template_id, "status": "rendered" if rendered_ok else "failed"})
+
         if rendered_ok:
             scene_paths.append(out_seg)
 
@@ -441,6 +462,7 @@ def produce_vertical_reel(
             "height": res["height"],
             "duration_seconds": res["duration_seconds"],
             "asset_ids": res["asset_ids"],
+            "model_history": res.get("model_history") or [],
         }
 
     assets = prepare_story_assets(store, story_plan)
@@ -504,6 +526,7 @@ def produce_vertical_reel(
     ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
 
     # Build multi-scene animated visual track driven by the chosen template recipe
+    render_telemetry: List[Dict[str, Any]] = []
     stitched_visual = _build_multiscene_visual_track(
         scenes,
         broll_list,
@@ -518,6 +541,7 @@ def produce_vertical_reel(
         character_preset=str(story_plan.get("character_preset") or "paper_billions_hero"),
         negative_prompt_override=str(story_plan.get("negative_prompt") or ""),
         video_model=str(story_plan.get("video_model") or "auto"),
+        render_telemetry=render_telemetry,
     )
     if stitched_visual and stitched_visual.exists():
         bg_input = ["-stream_loop", "-1", "-i", str(stitched_visual)]
@@ -667,4 +691,5 @@ def produce_vertical_reel(
         "height": target_h,
         "duration_seconds": total_dur,
         "asset_ids": asset_ids,
+        "model_history": render_telemetry,
     }

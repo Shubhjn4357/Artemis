@@ -91,6 +91,15 @@ export interface AutomationStatusResponse {
       story_backend?: string;
       requested_video_model?: string;
       scene_models?: string[];
+      actual_engines?: string[];
+      actual_scene_engines?: Array<{
+        scene_id: string;
+        engine: string;
+        model_id?: string;
+        requested_provider?: string;
+        status?: string;
+        fallback_history?: Array<{ provider?: string; error?: string; reason?: string }>;
+      }>;
       voice_id?: string;
       scene_count?: number;
       research_source_count?: number;

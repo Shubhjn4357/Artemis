@@ -88,6 +88,25 @@ def _save_job(
         )
 
 
+def _record_render_telemetry(creative_plan: Dict[str, Any], produced: Dict[str, Any]) -> None:
+    """Persist the engines that actually rendered scenes, including provider fallbacks."""
+    rows = produced.get("model_history") if isinstance(produced.get("model_history"), list) else []
+    clean_rows = [
+        {
+            "scene_id": str(row.get("scene_id") or ""),
+            "engine": str(row.get("actual_engine") or row.get("engine_used") or "unknown"),
+            "model_id": str(row.get("model_id") or ""),
+            "requested_provider": str(row.get("requested_provider") or ""),
+            "status": str(row.get("status") or "rendered"),
+            "fallback_history": row.get("fallback_history") if isinstance(row.get("fallback_history"), list) else [],
+        }
+        for row in rows
+        if isinstance(row, dict)
+    ]
+    creative_plan["actual_scene_engines"] = clean_rows
+    creative_plan["actual_engines"] = sorted({row["engine"] for row in clean_rows if row["status"] == "rendered"})
+
+
 def enable_autopilot(store: Optional[AutopilotStore] = None) -> Dict[str, Any]:
     st = store or get_autopilot_store()
     cfg = st.update_config({"enabled": True})
@@ -288,6 +307,7 @@ def run_autopilot_cycle(
         _save_job(st, job_id, idem_key, "RENDER", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
         produced = produce_vertical_reel(st, story_plan, job_id=job_id)
         checkpoint["artifact_id"] = produced["artifact_id"]
+        _record_render_telemetry(checkpoint["creative_plan"], produced)
 
         # 4. QUALITY_CHECK + 9.5/10 Iterative Self-Healing Loop
         _save_job(st, job_id, idem_key, "QUALITY_CHECK", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
@@ -297,6 +317,9 @@ def run_autopilot_cycle(
             st.log_event("QA_REFINE", f"Score {rubric_95['overall_10']}/10 < 9.5; applying fixes {rubric_95['fixes_needed']}", job_id=job_id)
             story_plan["max_words_per_beat"] = 2
             produced = produce_vertical_reel(st, story_plan, job_id=job_id)
+            checkpoint["artifact_id"] = produced["artifact_id"]
+            _record_render_telemetry(checkpoint["creative_plan"], produced)
+            _save_job(st, job_id, idem_key, "QUALITY_CHECK", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
             qa = run_automated_qa(st, produced["file_path"], story_plan, produced["asset_ids"])
             rubric_95 = inspect_video_frame_and_audio_95(produced["file_path"], story_plan, qa)
         qa["rubric_95"] = rubric_95

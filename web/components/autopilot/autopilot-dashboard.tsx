@@ -242,8 +242,21 @@ export function AutopilotDashboard() {
                       Style: {st.live_pipeline.creative_plan.style || "not selected"} · Story backend: {st.live_pipeline.creative_plan.story_backend || "not reported"}
                     </p>
                     <p>
-                      Scene models: {st.live_pipeline.creative_plan.scene_models?.join(", ") || st.live_pipeline.creative_plan.requested_video_model || "not reported"} · Voice: {st.live_pipeline.creative_plan.voice_id || "not selected"}
+                      Planned providers: {st.live_pipeline.creative_plan.scene_models?.join(", ") || st.live_pipeline.creative_plan.requested_video_model || "not reported"} · Voice: {st.live_pipeline.creative_plan.voice_id || "not selected"}
                     </p>
+                    {st.live_pipeline.creative_plan.actual_engines?.length ? (
+                      <p>Rendered with: {st.live_pipeline.creative_plan.actual_engines.join(", ")}</p>
+                    ) : null}
+                    {st.live_pipeline.creative_plan.actual_scene_engines?.length ? (
+                      <p className="break-words">
+                        Scene route: {st.live_pipeline.creative_plan.actual_scene_engines.map((route) => `${route.scene_id}: ${route.engine}${route.status === "failed" ? " (failed)" : ""}`).join(" · ")}
+                      </p>
+                    ) : null}
+                    {st.live_pipeline.creative_plan.actual_scene_engines?.some((route) => route.fallback_history?.length) ? (
+                      <p className="break-words">
+                        Provider fallbacks: {st.live_pipeline.creative_plan.actual_scene_engines.filter((route) => route.fallback_history?.length).map((route) => `${route.scene_id}: ${route.fallback_history?.map((item) => item.provider || item.reason || "provider failed").join(" → ")}`).join(" · ")}
+                      </p>
+                    ) : null}
                     <p>
                       {st.live_pipeline.creative_plan.scene_count ?? 0} scenes · {st.live_pipeline.creative_plan.research_source_count ?? 0} research sources
                     </p>
