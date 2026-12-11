@@ -29,6 +29,7 @@ _cycle_running = False
 _cycle_wake = threading.Event()
 _next_cycle_at: Optional[str] = None
 _cycle_wait_reason = ""
+_MAX_DUPLICATE_TOPIC_RETRIES = 5
 _runtime_instance_id = uuid.uuid4().hex[:12]
 _runtime_started_at = datetime.now(timezone.utc)
 _runtime_started_monotonic = time.monotonic()
@@ -41,6 +42,7 @@ def _run_cycle_bg(
     initial_delay_seconds: float = 0,
 ) -> None:
     global _cycle_running, _next_cycle_at, _cycle_wait_reason
+    duplicate_topic_retries = 0
     with _cycle_lock:
         if _cycle_running:
             return
@@ -62,6 +64,21 @@ def _run_cycle_bg(
                 break
             try:
                 res = run_autopilot_cycle(store, offline_research=offline_research, skip_publish=skip_publish, force_run=(not continuous))
+                if res.get("status") == "duplicate_skipped" and continuous:
+                    duplicate_topic_retries += 1
+                    if duplicate_topic_retries <= _MAX_DUPLICATE_TOPIC_RETRIES:
+                        store.log_event(
+                            "DUPLICATE_RETRY",
+                            f"A repeated topic was skipped; trying another queued opportunity ({duplicate_topic_retries}/{_MAX_DUPLICATE_TOPIC_RETRIES}).",
+                        )
+                        continue
+                    store.log_event(
+                        "DUPLICATE_RETRY_LIMIT",
+                        "Repeated topics exhausted the bounded retry batch; the next normal research interval will refresh candidates.",
+                        level="warning",
+                    )
+                elif res.get("status") == "completed":
+                    duplicate_topic_retries = 0
                 if res.get("status") == "quota_wait" and continuous:
                     now = datetime.now(timezone.utc)
                     next_reset = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)

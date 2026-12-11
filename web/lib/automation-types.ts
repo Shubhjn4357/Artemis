@@ -95,6 +95,7 @@ export interface AutomationStatusResponse {
       style?: string;
       production_mode?: string;
       story_backend?: string;
+      generation_status?: string;
       requested_video_model?: string;
       scene_models?: string[];
       actual_engines?: string[];

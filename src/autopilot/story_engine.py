@@ -138,21 +138,25 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     with store._conn() as conn:
         prior_count = conn.execute("SELECT COUNT(*) FROM story_plans").fetchone()[0]
 
-    from src.animation_studio.script_tracker import filter_duplicate_script, is_repetitive
+    from src.animation_studio.script_tracker import (
+        filter_duplicate_script,
+        is_repetitive,
+        seed_from_published_records,
+    )
     from src.video_studio.intent_and_config import recommend_styles_for_prompt
     from src.video_studio.registries import VOICE_REGISTRY
     from src.web_studio.llm_script_writer import generate_real_video_script
 
-    # Guard against repeating an already-published Autopilot topic if custom override isn't forced
+    # Seed published titles before the first check. Seeding only after model generation
+    # wastes an LLM call on topics already present in the channel's publishing history.
     if not str(cfg.get("custom_niche_prompt") or "").strip():
-        rep_topic, _ = is_repetitive(topic, [])
-        if rep_topic and isinstance(opportunity.get("alternatives"), list):
-            for alt in opportunity["alternatives"]:
-                angle_title = str(alt.get("topic") or alt.get("title") or "").strip()
-                alternate_topic = f"{topic}: {angle_title}" if angle_title else ""
-                if alternate_topic and not is_repetitive(alternate_topic, [])[0]:
-                    topic = alternate_topic
-                    break
+        seed_from_published_records()
+        rep_topic, repeat_reason = is_repetitive(topic, [])
+        if rep_topic:
+            raise RuntimeError(
+                "Duplicate protection blocked this story before generation: "
+                + str(repeat_reason or "the topic matches a previously published story")
+            )
 
     configured_style = str(cfg.get("visual_style_id") or "auto")
     if configured_style in ("", "auto"):
@@ -278,8 +282,6 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         raise RuntimeError(f"Story generation returned only {len(scenes)} usable scenes; refusing repeated filler narration.")
 
     # Duplicate Line & Duplicate Script Filter: ensure zero repeated wording or scripts
-    from src.animation_studio.script_tracker import seed_from_published_records
-    seed_from_published_records()
     dedup_res = filter_duplicate_script(topic, [s.narration for s in scenes])
     if not dedup_res["unique"]:
         raise RuntimeError(

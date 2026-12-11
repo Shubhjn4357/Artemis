@@ -7,6 +7,7 @@ real FFmpeg 1080x1920 MP4 rendering + FFprobe QA, learning feedback, and API rou
 from __future__ import annotations
 
 from pathlib import Path
+import pytest
 from fastapi.testclient import TestClient
 
 from src.autopilot.coordinator import disable_autopilot, enable_autopilot, run_autopilot_cycle
@@ -17,7 +18,9 @@ from src.autopilot.publisher import publish_artifact_idempotent
 from src.autopilot.qa_and_metadata import generate_platform_metadata, run_automated_qa
 from src.autopilot.store import AutopilotStore
 from src.autopilot.tournament import run_three_stage_tournament, score_candidate_100
+from src.autopilot.story_engine import build_story_plan
 from src.web_studio.server import app
+from src.web_studio import routes_automation
 
 
 def test_discovery_and_three_stage_tournament(tmp_path: Path):
@@ -38,6 +41,65 @@ def test_discovery_and_three_stage_tournament(tmp_path: Path):
     assert t_res["winner"]["niche_name"]
     assert len(t_res["alternatives"]) == 2
     assert len(t_res["opportunity"]["alternatives"]) == 2
+
+
+def test_published_topic_is_rejected_before_story_generation(tmp_path: Path, monkeypatch):
+    store = AutopilotStore(db_path=tmp_path / "duplicate_story.db")
+    tracker = __import__("src.animation_studio.script_tracker", fromlist=["script_tracker"])
+    seeded = {"value": False}
+
+    def seed_history():
+        seeded["value"] = True
+
+    def repeated_topic(topic, lines):
+        assert seeded["value"], "published history must be seeded before duplicate validation"
+        assert lines == []
+        return True, "Topic already published"
+
+    monkeypatch.setattr(tracker, "seed_from_published_records", seed_history)
+    monkeypatch.setattr(tracker, "is_repetitive", repeated_topic)
+
+    with pytest.raises(RuntimeError, match="before generation: Topic already published"):
+        build_story_plan(
+            store,
+            {
+                "id": "duplicate-opportunity",
+                "topic": "A previously published story",
+                "niche_name": "Test",
+                "selected_format": "educational_short",
+                "alternatives": [{"title": "An angle label is not a new topic"}],
+            },
+        )
+
+
+def test_continuous_loop_retries_after_duplicate_topic(monkeypatch):
+    class FakeStore:
+        def __init__(self):
+            self.events = []
+
+        def get_config(self):
+            return {"enabled": True, "research_interval_hours": 6}
+
+        def log_event(self, stage, message, **kwargs):
+            self.events.append((stage, message))
+
+    store = FakeStore()
+    outcomes = iter(({"status": "duplicate_skipped"}, {"status": "completed"}))
+    calls = []
+
+    def fake_cycle(*args, **kwargs):
+        calls.append(kwargs)
+        result = next(outcomes)
+        if result["status"] == "completed":
+            routes_automation._cycle_wake.set()
+        return result
+
+    monkeypatch.setattr(routes_automation, "get_autopilot_store", lambda: store)
+    monkeypatch.setattr(routes_automation, "run_autopilot_cycle", fake_cycle)
+    routes_automation._run_cycle_bg(continuous=True)
+
+    assert len(calls) == 2
+    assert any(stage == "DUPLICATE_RETRY" for stage, _ in store.events)
 
 
 def test_full_cycle_ffmpeg_render_ffprobe_qa_and_kill_switch(tmp_path: Path):

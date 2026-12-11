@@ -265,7 +265,15 @@ def run_autopilot_cycle(
             return {"status": "paused_at_checkpoint", "stage": "SELECT", "cycle_id": cycle_id}
 
         # 3. PLAN + SOURCE + RENDER
-        _save_job(st, job_id, idem_key, "PLAN", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
+        checkpoint["creative_plan"] = {
+            "topic": opp.get("topic"),
+            "style": opp.get("selected_format"),
+            "production_mode": "story_generation",
+            "story_backend": "Selecting an available language model",
+            "generation_status": "generating",
+        }
+        _save_job(st, job_id, idem_key, "GENERATE", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
+        st.log_event("GENERATE", "Writing an original story from the selected research topic.", job_id=job_id)
         try:
             story_plan = build_story_plan(st, opp, target_duration=int(cfg.get("target_duration_seconds", 42)))
         except RuntimeError as exc:
@@ -277,7 +285,7 @@ def run_autopilot_cycle(
                         (winner_niche, json.dumps({"result": "story_generation_unavailable", "reason": reason}), utc_now_iso(), cycle_id),
                     )
                 _save_job(
-                    st, job_id, idem_key, "PLAN", "skipped", checkpoint,
+                    st, job_id, idem_key, "GENERATE", "skipped", checkpoint,
                     cycle_id=cycle_id, opportunity_id=opp["id"], error_detail=reason, completed=True,
                 )
                 st.log_event("STORY_MODEL_UNAVAILABLE", reason, level="error", job_id=job_id)
@@ -295,7 +303,7 @@ def run_autopilot_cycle(
                     (winner_niche, json.dumps({"result": "duplicate_skipped", "reason": reason}), utc_now_iso(), cycle_id),
                 )
             _save_job(
-                st, job_id, idem_key, "PLAN", "skipped", checkpoint,
+                st, job_id, idem_key, "GENERATE", "skipped", checkpoint,
                 cycle_id=cycle_id, opportunity_id=opp["id"], error_detail=reason, completed=True,
             )
             st.log_event("DUPLICATE_SKIPPED", f"Skipped repeated topic; it will not render: {reason}", job_id=job_id)

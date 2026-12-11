@@ -249,6 +249,9 @@ export function AutopilotDashboard() {
                     <p>
                       Style: {st.live_pipeline.creative_plan.style || "not selected"} · Story backend: {st.live_pipeline.creative_plan.story_backend || "not reported"}
                     </p>
+                    {st.live_pipeline.creative_plan.generation_status && (
+                      <p>Story generation: {st.live_pipeline.creative_plan.generation_status}</p>
+                    )}
                     <p>
                       Planned providers: {st.live_pipeline.creative_plan.scene_models?.join(", ") || st.live_pipeline.creative_plan.requested_video_model || "not reported"} · Voice: {st.live_pipeline.creative_plan.voice_id || "not selected"}
                     </p>
