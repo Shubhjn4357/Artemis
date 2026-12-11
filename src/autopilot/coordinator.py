@@ -192,6 +192,23 @@ def run_autopilot_cycle(
         _save_job(st, job_id, idem_key, "PLAN", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
         story_plan = build_story_plan(st, opp, target_duration=int(cfg.get("target_duration_seconds", 42)))
         checkpoint["story_plan_id"] = story_plan["id"]
+        model_plan = story_plan.get("model_plan") if isinstance(story_plan.get("model_plan"), list) else []
+        scene_models = sorted({
+            str(route.get("selected_provider"))
+            for route in model_plan
+            if isinstance(route, dict) and route.get("selected_provider")
+        })
+        checkpoint["creative_plan"] = {
+            "topic": story_plan.get("topic"),
+            "style": story_plan.get("visual_style") or story_plan.get("format_type"),
+            "production_mode": story_plan.get("production_mode"),
+            "story_backend": story_plan.get("generation_backend"),
+            "requested_video_model": story_plan.get("video_model"),
+            "scene_models": scene_models,
+            "voice_id": story_plan.get("voice_id"),
+            "scene_count": len(story_plan.get("scenes") or []),
+            "research_source_count": len(story_plan.get("research_sources") or []),
+        }
 
         _save_job(st, job_id, idem_key, "RENDER", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
         produced = produce_vertical_reel(st, story_plan, job_id=job_id)

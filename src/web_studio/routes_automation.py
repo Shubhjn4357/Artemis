@@ -194,6 +194,27 @@ async def get_automation_status():
     latest_job = dict(job_row) if job_row else None
     latest_cycle = dict(cycle_row) if cycle_row else None
     latest_artifact = dict(art_row) if art_row else None
+    live_pipeline = None
+    if latest_job:
+        try:
+            checkpoint = json.loads(str(latest_job.get("checkpoint_json") or "{}"))
+            live_pipeline = {
+                "job_id": latest_job.get("id"),
+                "stage": latest_job.get("stage"),
+                "status": latest_job.get("status"),
+                "updated_at": latest_job.get("updated_at"),
+                "error_detail": latest_job.get("error_detail"),
+                "creative_plan": checkpoint.get("creative_plan") if isinstance(checkpoint, dict) else None,
+            }
+        except (TypeError, ValueError):
+            live_pipeline = {
+                "job_id": latest_job.get("id"),
+                "stage": latest_job.get("stage"),
+                "status": latest_job.get("status"),
+                "updated_at": latest_job.get("updated_at"),
+                "error_detail": latest_job.get("error_detail"),
+                "creative_plan": None,
+            }
     if latest_artifact and latest_artifact.get("file_path"):
         from pathlib import Path as _Path
         from src.asset_retention import compute_expiry_iso
@@ -218,6 +239,7 @@ async def get_automation_status():
             "ui_status": ui_status,
             "cycle_running": _cycle_running,
             "latest_job": latest_job,
+            "live_pipeline": live_pipeline,
             "latest_cycle": latest_cycle,
             "latest_artifact": latest_artifact,
             "telemetry": get_system_telemetry(),

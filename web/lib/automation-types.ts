@@ -78,6 +78,24 @@ export interface AutomationStatusResponse {
   ui_status: string;
   cycle_running: boolean;
   latest_job: VideoJobRecord | null;
+  live_pipeline?: {
+    job_id: string;
+    stage: string;
+    status: string;
+    updated_at: string;
+    error_detail?: string | null;
+    creative_plan?: {
+      topic?: string;
+      style?: string;
+      production_mode?: string;
+      story_backend?: string;
+      requested_video_model?: string;
+      scene_models?: string[];
+      voice_id?: string;
+      scene_count?: number;
+      research_source_count?: number;
+    } | null;
+  } | null;
   latest_cycle: ResearchCycleRecord | null;
   latest_artifact?: LatestArtifactRecord | null;
   telemetry?: {

@@ -225,6 +225,30 @@ export function AutopilotDashboard() {
             <div className="text-[11px] font-mono text-muted-foreground">
               Daily publish quota: {st?.publishing_quota?.published_today ?? 0} / {st?.publishing_quota?.daily_limit ?? st?.config?.daily_publish_limit ?? 1} used · {st?.publishing_quota?.remaining_today ?? st?.config?.daily_publish_limit ?? 1} remaining
             </div>
+            {st?.live_pipeline && (
+              <div className="rounded-lg border border-border/60 bg-background/50 p-3 space-y-1 text-[11px] text-muted-foreground">
+                <p className="font-semibold text-foreground">
+                  Run {st.live_pipeline.status} · {st.live_pipeline.stage}
+                </p>
+                {st.live_pipeline.creative_plan ? (
+                  <>
+                    <p>Story: {st.live_pipeline.creative_plan.topic || "Planning"}</p>
+                    <p>
+                      Style: {st.live_pipeline.creative_plan.style || "not selected"} · Story backend: {st.live_pipeline.creative_plan.story_backend || "not reported"}
+                    </p>
+                    <p>
+                      Scene models: {st.live_pipeline.creative_plan.scene_models?.join(", ") || st.live_pipeline.creative_plan.requested_video_model || "not reported"} · Voice: {st.live_pipeline.creative_plan.voice_id || "not selected"}
+                    </p>
+                    <p>
+                      {st.live_pipeline.creative_plan.scene_count ?? 0} scenes · {st.live_pipeline.creative_plan.research_source_count ?? 0} research sources
+                    </p>
+                  </>
+                ) : (
+                  <p>Creative choices will appear once story planning finishes.</p>
+                )}
+                {st.live_pipeline.error_detail && <p className="text-destructive">{st.live_pipeline.error_detail}</p>}
+              </div>
+            )}
 
             {st?.latest_artifact && (
               <div className="pt-2 border-t border-border/50 space-y-2">
