@@ -56,6 +56,15 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "runtime_supported": True,
     },
     {
+        "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+        "name": "Qwen 2.5 Coder 1.5B Instruct (Local Render Debugger)",
+        "role": "code_repair_llm",
+        "category": "Code repair & debugging",
+        "size_gb": 3.1,
+        "description": "Optional cache-only local model for diagnosing generated scene and render failures. It returns a proposed minimal patch; it never edits application source files.",
+        "runtime_supported": True,
+    },
+    {
         "id": "Qwen/Qwen2.5-VL-3B-Instruct",
         "name": "Qwen 2.5 VL 3B (Vision)",
         "role": "vision_llm",
@@ -371,6 +380,7 @@ def download_model_runtime(model_id: str) -> Dict[str, Any]:
 
 
 _QWEN_CACHE: Dict[str, Any] = {}
+_CODE_MODEL_CACHE: Dict[str, Any] = {}
 _QWEN_VL_CACHE: Dict[str, Any] = {}
 _WAN_PIPE_CACHE: Dict[str, Any] = {}
 
@@ -474,6 +484,46 @@ def run_gpu_edit_plan(
 
     peak_memory_mb = round(torch.cuda.max_memory_allocated() / (1024 * 1024), 1) if device == "cuda" else 0.0
     return {"ok": True, "device": device, "model_id": model_id, "plan": parsed, "load_sec": load_sec, "inference_sec": inference_sec, "peak_memory_mb": peak_memory_mb, "warm_model": cached is not None, "integrity": integrity}
+
+
+@spaces.GPU(duration=60)
+def diagnose_render_failure(error: str, context: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    """Use a fully cached local code model to explain a render failure; never fetch weights."""
+    model_id = get_configured_local_model("code_repair_llm") or "Qwen/Qwen2.5-Coder-1.5B-Instruct"
+    integrity = inspect_cached_model(model_id)
+    if not integrity.get("complete"):
+        return {"ok": False, "model_id": model_id, "error": "Local code model is not completely cached.", "integrity": integrity}
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    cached = _CODE_MODEL_CACHE.get(model_id)
+    if cached:
+        tok, model = cached
+    else:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        tok = AutoTokenizer.from_pretrained(integrity["path"], local_files_only=True)
+        model = AutoModelForCausalLM.from_pretrained(
+            integrity["path"],
+            torch_dtype=torch.bfloat16 if device == "cuda" else torch.float32,
+            device_map="auto" if device == "cuda" else None,
+            local_files_only=True,
+        )
+        _CODE_MODEL_CACHE[model_id] = (tok, model)
+    messages = [
+        {"role": "system", "content": "You are a local video-render pipeline debugger. Diagnose only the supplied failure. Return concise JSON with keys diagnosis, likely_cause, safe_next_action. Do not propose editing application source code or downloading dependencies."},
+        {"role": "user", "content": json.dumps({"error": str(error)[:3000], "context": context or {}}, ensure_ascii=False)[:6000]},
+    ]
+    prompt = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    inputs = tok([prompt], return_tensors="pt").to(model.device)
+    with torch.no_grad():
+        output = model.generate(**inputs, max_new_tokens=220, do_sample=False)
+    text = tok.decode(output[0][inputs.input_ids.shape[1]:], skip_special_tokens=True).strip()
+    try:
+        start, end = text.find("{"), text.rfind("}")
+        parsed = json.loads(text[start:end + 1]) if start >= 0 and end > start else {"diagnosis": text}
+    except (ValueError, TypeError):
+        parsed = {"diagnosis": text}
+    return {"ok": True, "model_id": model_id, "diagnostic": parsed, "integrity": integrity}
 
 
 @spaces.GPU(duration=90)

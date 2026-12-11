@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -42,6 +43,48 @@ def _probe_video(mp4_path: Path) -> Dict[str, Any]:
         return json.loads(res.stdout)
     except Exception:
         return {}
+
+
+def _inspect_video_frames(mp4_path: Path) -> Dict[str, Any]:
+    """Decode beginning, midpoint, and ending frames and reject black/static exports."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return {"ok": False, "error": "ffmpeg is not available for frame inspection"}
+    probe = _probe_video(mp4_path)
+    try:
+        duration = float(probe.get("format", {}).get("duration", 0))
+    except (TypeError, ValueError):
+        duration = 0.0
+    if duration <= 0:
+        return {"ok": False, "error": "video duration is unavailable"}
+    try:
+        from PIL import Image, ImageStat
+
+        signatures = []
+        brightness = []
+        with tempfile.TemporaryDirectory(prefix="uavs-frame-qc-") as tmp:
+            for index, timestamp in enumerate((0.15, duration * 0.5, max(0.15, duration - 0.15))):
+                frame = Path(tmp) / f"frame-{index}.png"
+                result = subprocess.run(
+                    [ffmpeg, "-v", "error", "-ss", f"{timestamp:.3f}", "-i", str(mp4_path), "-frames:v", "1", str(frame)],
+                    capture_output=True,
+                    timeout=20,
+                    check=False,
+                )
+                if result.returncode != 0 or not frame.is_file():
+                    return {"ok": False, "error": f"could not decode sample frame {index + 1}"}
+                with Image.open(frame) as im:
+                    rgb = im.convert("RGB").resize((64, 64))
+                    stat = ImageStat.Stat(rgb)
+                    mean = sum(stat.mean) / 3.0
+                    if mean < 2.0:
+                        return {"ok": False, "error": f"sample frame {index + 1} is nearly black", "mean_luma": round(mean, 2)}
+                    brightness.append(round(mean, 2))
+                    signatures.append(rgb.tobytes())
+        distinct = len(set(signatures))
+        return {"ok": distinct > 1, "sampled_frames": 3, "distinct_frames": distinct, "mean_rgb_luma": brightness, "error": "sampled frames are identical" if distinct <= 1 else ""}
+    except Exception as exc:
+        return {"ok": False, "error": f"frame inspection failed: {type(exc).__name__}: {exc}"}
 
 
 def run_quality_gates(
@@ -130,10 +173,13 @@ def run_quality_gates(
             r_fr = v_streams[0].get("r_frame_rate")
             cfr_ok = bool(avg_fr and r_fr and avg_fr == r_fr)
         ok_render = bool(v_streams and a_streams and cfr_ok)
+        frame_report = _inspect_video_frames(Path(render_result.output_path)) if ok_render else {"ok": False, "error": "video/audio/CFR checks did not pass"}
+        ok_render = ok_render and bool(frame_report.get("ok"))
         e_status = "PASS" if ok_render else "FAIL"
         e_details = [
             f"Output: {render_result.output_path}",
             f"Video streams: {len(v_streams)}, Audio streams: {len(a_streams)}, CFR uniform: {cfr_ok}",
+            f"Frame inspection: {frame_report}",
         ]
     elif render_result.status == "prepared":
         e_status = "NEEDS_REVIEW"

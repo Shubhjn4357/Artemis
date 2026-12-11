@@ -16,6 +16,7 @@ from src.animation_studio.script_tracker import (
     seed_from_published_records,
 )
 from src.config import WORKSPACE_DIR
+from src.universal_studio.engines import create_engine
 from src.universal_studio.planner import classify_and_plan
 from src.universal_studio.qa_gates import render_quality_markdown, run_quality_gates
 from src.universal_studio.schemas import (
@@ -97,50 +98,30 @@ class UniversalVideoStudio:
         if not isinstance(production_plan, dict):
             raise RuntimeError("Creative planning did not provide a production plan for the shared renderer.")
 
+        engine = create_engine(brief.selected_engine)
         if request.allow_render:
-            from src.video_engine.orchestrator import execute_production_timeline
-
             try:
-                produced = execute_production_timeline(
-                    project_id=brief.project_id,
-                    plan=production_plan,
-                    job_id=f"uavs-{brief.project_id}",
-                    script_db_path=self.script_db_path,
-                )
+                render_result = engine.render(proj_dir, brief, visual_identity, storyboard)
             except Exception as exc:
-                produced = {"ok": False, "error": str(exc)}
-            internal_qc = produced.get("quality_control") if isinstance(produced.get("quality_control"), dict) else {}
-            rendered_ok = bool(produced.get("ok")) and bool(produced.get("file_path"))
-            render_result = EngineRenderResult(
-                engine_name="video_engine.model_router + Playwright/FFmpeg",
-                status="rendered" if rendered_ok else "error",
-                output_path=str(produced.get("file_path") or "") if rendered_ok else "",
-                width=int(produced.get("width") or brief.width),
-                height=int(produced.get("height") or brief.height),
-                fps=brief.fps,
-                duration_sec=float(produced.get("duration_seconds") or 0),
-                metadata={
-                    "selected_creative_engine": brief.selected_engine,
-                    "generation_backend": production_plan.get("generation_backend"),
-                    "model_plan": production_plan.get("model_plan", []),
-                    "internal_quality_control": internal_qc,
-                    "agent_events": produced.get("agent_events", []),
-                    "draft_output_path": str(produced.get("file_path") or "") if not rendered_ok else "",
-                },
-                error=(
-                    "; ".join(internal_qc.get("failures") or [])
-                    or str(produced.get("error") or "Production renderer did not pass its internal quality checks.")
-                ) if not rendered_ok else "",
-            )
+                render_result = EngineRenderResult(
+                    engine_name=engine.name,
+                    status="error",
+                    width=brief.width,
+                    height=brief.height,
+                    fps=brief.fps,
+                    metadata={"auto_debug": {"stage": "engine_render", "exception": type(exc).__name__}},
+                    error=f"{engine.display_name} failed: {exc}",
+                )
         else:
+            prep = engine.prepare_project(proj_dir, brief, visual_identity, storyboard)
             render_result = EngineRenderResult(
-                engine_name="video_engine.model_router (prepared only)",
+                engine_name=engine.name,
                 status="prepared",
                 width=brief.width,
                 height=brief.height,
                 fps=brief.fps,
                 duration_sec=float(brief.target_duration_sec),
-                metadata={"model_plan": production_plan.get("model_plan", [])},
+                metadata={"model_plan": production_plan.get("model_plan", []), "engine_artifacts": prep},
             )
 
         qa_report = run_quality_gates(brief, visual_identity, storyboard, render_result)

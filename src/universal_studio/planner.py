@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -136,22 +135,15 @@ def select_production_engine(prompt: str, direction: str, preferred_engine: str 
         return pref, f"Explicitly requested '{pref}' engine by user."
 
     p = prompt.lower()
-    has_blender = shutil.which("blender") is not None
-    has_remotion = (Path(__file__).resolve().parents[2] / "remotion-studio" / "node_modules").exists()
-
-    if any(k in p for k in ("photorealistic 3d", "blender", "cycles", "simulation")) and has_blender:
-        return "blender", "Photorealistic 3D / simulation requested and local Blender binary is available."
-    if any(k in p for k in ("kinetic typography", "infographic", "ui/ux", "react", "remotion")) and has_remotion:
-        return "remotion", "Typography/UI motion graphics fit Remotion React composition."
     if any(k in p for k in ("2d", "whiteboard", "diagram", "vector", "minimal", "math", "quantum")):
         return "canvas", "Clean procedural 2D illustration & scientific diagram animation suits CanvasEngine."
     if any(k in p for k in ("3d", "black hole", "space", "smartwatch", "product", "isometric", "world")):
         if any(k in p for k in ("diagram", "hud", "caption", "mixed", "2d", "hinglish")):
             return "hybrid", "Combines 3D world staging with 2D Canvas diagrams/HUD overlays."
-        return "threejs", "Real-time 3D scene & camera choreography suits ThreeJsEngine."
+        return "hybrid", "Offline hybrid route selected; 3D assets can be authored with Forma and the rendered timeline uses the local Canvas compositor."
     if any(k in p for k in ("anime", "ai video", "text-to-video", "image-to-video")):
         return "ai_video", "Generative character/environment style suits AIVideoEngine."
-    return "hybrid", "Defaulting to HybridEngine (3D + Canvas 2D) for versatile storytelling."
+    return "canvas", "Defaulting to the runnable local Canvas renderer for versatile, API-free storytelling."
 
 
 def derive_visual_identity(direction: str, engine: str) -> VisualIdentity:

@@ -77,7 +77,13 @@ class HybridEngine(BaseVideoEngine):
         visual_identity: VisualIdentity,
         storyboard: UniversalStoryboard,
     ) -> EngineRenderResult:
-        """Render real Mixed 3D + Canvas 2D MP4 via `render_handdrawn_hinglish_episode`."""
+        """Render the dynamic storyboard via the offline Canvas/FFmpeg production path.
+
+        The prior renderer substituted a fixed set of scenes and character settings,
+        so it discarded the requested storyboard. Keep the 3D/2D routing manifest,
+        while using the scene-driven local renderer until an actual WebGL frame
+        compositor is available for this engine.
+        """
         prep = self.prepare_project(project_dir, brief, visual_identity, storyboard)
         if not self.is_available():
             return EngineRenderResult(
@@ -87,67 +93,12 @@ class HybridEngine(BaseVideoEngine):
                 metadata=prep,
             )
 
-        import hashlib
-        from src.animation_studio.handdrawn_renderer import render_handdrawn_hinglish_episode
-        from src.animation_studio.what_if_pipeline import apply_lufs_mastering
-        from src.universal_studio.emotion_voice_library import (
-            compute_voice_prosody,
-            parse_emotion_script,
-            pick_random_voice,
-        )
-
-        voice = pick_random_voice(brief.language)
-        canvas_scenes = ["deep_space_earth", "rfid_chip_xray", "npci_server_flow", "rooftop_solar_house", "dusk_study"]
-        actors_pool = ["pip", "maya", "leena", "mira"]
-        seed_idx = int(hashlib.sha1(brief.project_id.encode("utf-8")).hexdigest()[:6], 16)
-        ep_scenes = []
-        for idx, sc in enumerate(storyboard.scenes):
-            dur = max(2.8, round(sc.end - sc.start, 2))
-            clean_text, emo_key, emo_spec = parse_emotion_script(sc.narration)
-            voice_prosody = compute_voice_prosody(voice, emo_spec)
-            is_3d = (sc.engine_hint == "threejs") or (idx % 2 == 0)
-            sc_type = "dusk_study" if is_3d else canvas_scenes[(seed_idx + idx) % len(canvas_scenes)]
-            actor_id = actors_pool[(seed_idx + idx) % len(actors_pool)]
-            ep_scenes.append({
-                "id": sc.id,
-                "dur": dur,
-                "use_3d": is_3d,
-                "scene_type": sc_type,
-                "env": "dusk_study" if is_3d else "studio",
-                "mood": "blocktoon_dusk" if is_3d else "tech_dark",
-                "hide_env": not is_3d,
-                "emotion_tag": emo_key,
-                "camera_preset": emo_spec.get("camera_preset", sc.camera.get("shot", "medium")),
-                "camera_motion": emo_spec.get("camera_motion", sc.camera.get("movement", "smooth_pan")),
-                "punch_in": emo_spec.get("fx") in ("punch_in", "flash_shake", "shake_impact") or idx in (0, 2, 4, 6),
-                "pose": emo_spec.get("pose", "explain"),
-                "show_char": False,
-                "sub_config": {"style": "tech_lime", "yRatio": 0.21, "maxWordsPerLine": 3, "sizeRatio": 0.027},
-                "actors": [{
-                    "char": actor_id,
-                    "pos": [0.0, 0.0, 0.0],
-                    "rot_y": 0.18 if idx % 2 == 0 else -0.18,
-                    "clip": emo_spec.get("clip", "explain"),
-                    "emotion": emo_spec.get("actor_emotion", "curious"),
-                }] if is_3d else [],
-                "vehicles": [],
-                "glb_assets": [],
-                "story_props": [],
-                "voice": voice_prosody,
-                "dialogue": [{"char": actor_id, "at": 0.08, "text": clean_text}],
-                "sfx": sc.audio.get("sfx", []),
-            })
-
-        ep = {"episode_id": brief.project_id, "title": brief.title, "voice_used": voice, "scenes": ep_scenes}
-        out_mp4 = render_handdrawn_hinglish_episode(ep, width=brief.width, height=brief.height, fps=brief.fps)
-        apply_lufs_mastering(out_mp4)
-        return EngineRenderResult(
-            engine_name=self.name,
-            status="rendered",
-            output_path=str(out_mp4),
-            width=brief.width,
-            height=brief.height,
-            fps=brief.fps,
-            duration_sec=float(sum(s["dur"] for s in ep_scenes)),
-            metadata={**prep, "voice_used": voice},
-        )
+        result = self._canvas.render(project_dir, brief, visual_identity, storyboard)
+        result.engine_name = self.name
+        result.metadata = {
+            **prep,
+            **result.metadata,
+            "engine_route": "hybrid_storyboard_to_local_canvas",
+            "threejs_status": "scene plan emitted; 3D frame compositor not yet wired",
+        }
+        return result
