@@ -30,6 +30,7 @@ export function AutopilotCustomizationCard({
   onRefresh,
 }: AutopilotCustomizationCardProps) {
   const { voices, styles, captionStyles } = useStudioRegistries();
+  const durationLimit = Math.max(15, config?.maximum_duration_seconds ?? 180);
   const [language, setLanguage] = useState("English");
   const [videoFormat, setVideoFormat] = useState("16:9");
   const [durationSec, setDurationSec] = useState(45);
@@ -61,7 +62,7 @@ export function AutopilotCustomizationCard({
       if (!active) return;
       setLanguage(config.languages?.[0] ?? "English");
       setVideoFormat(config.video_format ?? "16:9");
-      setDurationSec(config.target_duration_seconds ?? 45);
+      setDurationSec(Math.min(config.target_duration_seconds ?? 45, durationLimit));
       setVisualStyleId(config.visual_style_id ?? "auto");
       setVoiceId(config.voice_id ?? "en-US-GuyNeural");
       setCaptionStyleId(config.caption_style_id ?? "kinetic_yellow_pop");
@@ -94,7 +95,7 @@ export function AutopilotCustomizationCard({
         body: JSON.stringify({
           languages: [language],
           video_format: videoFormat,
-          target_duration_seconds: Math.max(15, Math.min(600, Number(durationSec) || 45)),
+          target_duration_seconds: Math.max(15, Math.min(durationLimit, Number(durationSec) || 45)),
           visual_style_id: visualStyleId,
           voice_id: voiceId,
           caption_style_id: captionStyleId,
@@ -202,12 +203,21 @@ export function AutopilotCustomizationCard({
           <Select value={String(durationSec)} onValueChange={(v) => { setIsDirty(true); setDurationSec(Number(v)); }}>
             <SelectTrigger className="bg-background border-border text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="15">15s Fast Reel</SelectItem>
-              <SelectItem value="30">30s Short</SelectItem>
-              <SelectItem value="45">45s Standard</SelectItem>
-              <SelectItem value="60">60s Deep Short</SelectItem>
-              <SelectItem value="120">120s (2m Explainer)</SelectItem>
-              <SelectItem value="300">300s (5m Documentary)</SelectItem>
+              {[
+                { seconds: 15, label: "Fast Reel" },
+                { seconds: 30, label: "Short" },
+                { seconds: 45, label: "Standard" },
+                { seconds: 60, label: "Deep Short" },
+                { seconds: 90, label: "90s Story" },
+                { seconds: 120, label: "2m Explainer" },
+                { seconds: 180, label: "Maximum Short" },
+                { seconds: 300, label: "5m Documentary" },
+                { seconds: 600, label: "10m Video" },
+              ].filter((option) => option.seconds <= durationLimit).map((option) => (
+                <SelectItem key={option.seconds} value={String(option.seconds)}>
+                  {option.seconds}s {option.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

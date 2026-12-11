@@ -128,7 +128,12 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     topic = str(cfg.get("custom_niche_prompt") or "").strip() or opportunity["topic"]
     niche = opportunity["niche_name"]
     aspect_ratio = str(cfg.get("video_format") or "9:16")
-    dur_sec = int(cfg.get("target_duration_seconds") or target_duration or 45)
+    try:
+        max_duration = max(15, int(cfg.get("maximum_duration_seconds") or 180))
+        requested_duration = int(cfg.get("target_duration_seconds") or target_duration or 45)
+    except (TypeError, ValueError):
+        max_duration, requested_duration = 180, int(target_duration or 45)
+    dur_sec = max(15, min(requested_duration, max_duration))
 
     with store._conn() as conn:
         prior_count = conn.execute("SELECT COUNT(*) FROM story_plans").fetchone()[0]
