@@ -131,8 +131,8 @@ def parse_chat_intent(
         cfg.visual_style.video_model = "ltx_distilled"
         changes.append("LTX-Video Distilled (<60s)")
     elif "wan" in low or "comfy" in low:
-        cfg.visual_style.video_model = "wan22_comfy"
-        changes.append("Wan 2.2 ComfyUI GGUF")
+        cfg.visual_style.video_model = "wan22_local"
+        changes.append("Wan 2.2 Diffusers (internal local runtime)")
 
     # Lemo-Opuscar 99-style chat matching
     try:

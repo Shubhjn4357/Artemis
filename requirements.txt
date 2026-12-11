@@ -50,5 +50,6 @@ huggingface_hub>=0.26.0
 transformers>=4.46.0
 accelerate>=1.0.0
 diffusers>=0.32.0
+accelerate>=0.26.0
 safetensors>=0.4.5
 torch>=2.4.0; sys_platform == 'linux'

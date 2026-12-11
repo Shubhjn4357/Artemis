@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -10,27 +9,22 @@ from src.video_engine.scene_composer import render_character_shot_mp4
 from src.video_engine.schemas import CharacterBible, StructuredShotPlan
 from src.video_studio.wan_animator import (
     build_wan22_negative_prompt,
-    enforce_4n_plus_1_frames,
-    is_comfyui_available,
-    queue_comfyui_wan22_i2v,
 )
 
 
 def audit_wan_capabilities() -> Dict[str, Any]:
-    """Honest runtime audit of Wan 2.2 / Wan 2.1 / ComfyUI / ZeroGPU Space capabilities."""
+    """Honest runtime audit of internal Wan Diffusers checkpoints and available GPU."""
     from utils.hw_accel import fast_cuda_probe
 
-    from src.web_studio.hf_gpu_service import get_configured_local_model, inspect_cached_model
-    comfy_url = is_comfyui_available()
+    from src.web_studio.hf_gpu_service import HAS_ZEROGPU, inspect_cached_model
     cuda_ok, vram_gb = fast_cuda_probe()
 
     def _cached(repo: str) -> bool:
         return bool(inspect_cached_model(repo)["complete"])
 
     return {
-        "checkpoint_wan22_gguf_comfy": {"available": bool(comfy_url), "image_to_video": True, "max_frames": 81, "quantization": "GGUF Q4/Q8"},
-        "checkpoint_wan22_ti2v_5b": {"cached": _cached("Wan-AI/Wan2.2-TI2V-5B-Diffusers"), "available": cuda_ok and _cached("Wan-AI/Wan2.2-TI2V-5B-Diffusers"), "image_to_video": True, "max_frames": 81},
-        "checkpoint_wan21_t2v_1_3b": {"cached": _cached("Wan-AI/Wan2.1-T2V-1.3B-Diffusers"), "available": cuda_ok and _cached("Wan-AI/Wan2.1-T2V-1.3B-Diffusers"), "image_to_video": False, "max_frames": 49},
+        "checkpoint_wan22_ti2v_5b_local": {"cached": _cached("Wan-AI/Wan2.2-TI2V-5B-Diffusers"), "available": (cuda_ok or HAS_ZEROGPU) and _cached("Wan-AI/Wan2.2-TI2V-5B-Diffusers"), "image_to_video": False, "max_frames": 81, "runtime": "internal_diffusers"},
+        "checkpoint_wan21_t2v_1_3b_local": {"cached": _cached("Wan-AI/Wan2.1-T2V-1.3B-Diffusers"), "available": (cuda_ok or HAS_ZEROGPU) and _cached("Wan-AI/Wan2.1-T2V-1.3B-Diffusers"), "image_to_video": False, "max_frames": 49, "runtime": "internal_diffusers"},
         "cuda_available": cuda_ok,
         "vram_gb": vram_gb,
         "supported_resolutions": ["832x480", "480x832", "1280x720", "1080x1920", "1920x1080"],
@@ -57,10 +51,9 @@ def generate_shot_clip(
     """
     Executes reference-conditioned generation for one cinematic shot.
     Order:
-    1) Explicit remote ZeroGPU Space (`minimax_h3`, `pi_h3`, `ltx_25`, `ltx_distilled`) with I2V reference
-    2) ComfyUI Wan 2.2 I2V-A14B GGUF anchored to bespoke `scene_XX_keyframe.png` (4n+1 <= 81 frames)
-    3) Local HF ZeroGPU CUDA Wan 2.2 / Wan 2.1 when cached
-    4) Character-anchored animated scene composer (never replaces Mode A stories with abstract stock footage!)
+    1) Explicitly selected remote ZeroGPU Space (`minimax_h3`, `pi_h3`, `ltx_25`, `ltx_distilled`)
+    2) Local HF ZeroGPU/CUDA Wan 2.2 / Wan 2.1 when fully cached
+    3) Character-anchored animated scene composer (never replaces Mode A stories with abstract stock footage!)
     """
     neg = (negative_prompt_override or "").strip() or build_wan22_negative_prompt(style_id)
     shot_prompt = (
@@ -101,37 +94,10 @@ def generate_shot_clip(
             }
         fallback_reason = str(r_res.get("error") or "Remote Space failed or quota exhausted")
 
-    comfy_url = is_comfyui_available()
-    if comfy_url and engine_choice in ("auto", "wan22_comfy") and keyframe_png.exists():
-        # Clamp per 4n+1 rule (cap 81 frames)
-        chunk_frames = enforce_4n_plus_1_frames(dur_sec, fps=16, cap=81)
-        res_p = queue_comfyui_wan22_i2v(
-            comfy_url=comfy_url,
-            anchor_image=keyframe_png,
-            prompt=shot_prompt,
-            negative_prompt=neg,
-            width=target_w,
-            height=target_h,
-            duration_sec=chunk_frames / 16.0,
-            seed=bible.seed,
-            out_path=out_mp4.with_suffix(".webp"),
-        )
-        if res_p and res_p.exists():
-            return {
-                "ok": True,
-                "scene_id": shot.scene_id,
-                "clip_path": str(res_p),
-                "engine_used": "wan22_i2v_comfyui",
-                "mode": "image_to_video_4n1",
-                "seed": bible.seed,
-                "visibility_state": shot.character.visibility_state,
-                "fallback_reason": fallback_reason,
-            }
-
     from src.web_studio.hf_gpu_service import inspect_cached_model
     hf_wan22 = inspect_cached_model("Wan-AI/Wan2.2-TI2V-5B-Diffusers")["complete"]
     hf_wan21 = inspect_cached_model("Wan-AI/Wan2.1-T2V-1.3B-Diffusers")["complete"]
-    if engine_choice in ("auto", "wan22_comfy") and (hf_wan22 or hf_wan21):
+    if engine_choice in ("auto", "wan22_local", "wan22_comfy") and (hf_wan22 or hf_wan21):
         from src.web_studio.hf_gpu_service import run_gpu_video_generation
 
         preferred = get_configured_local_model("video_gen")
@@ -144,9 +110,10 @@ def generate_shot_clip(
         res = run_gpu_video_generation(
             prompt=shot_prompt,
             model_id=model_id,
-            image_path=str(keyframe_png),
             character_seed=bible.seed,
             duration_seconds=min(5.0, dur_sec),
+            width=480 if target_h > target_w else 832,
+            height=832 if target_h > target_w else 480,
             output_path=str(out_mp4),
             auto_download=False,
             negative_prompt=neg,
@@ -157,12 +124,12 @@ def generate_shot_clip(
                 "scene_id": shot.scene_id,
                 "clip_path": str(res["output_path"]),
                 "engine_used": model_id,
-                "mode": res.get("mode", "image-to-video"),
+                "mode": "local_text_to_video",
                 "seed": bible.seed,
                 "visibility_state": shot.character.visibility_state,
                 "fallback_reason": fallback_reason,
             }
-        fallback_reason = str(res.get("wan_error") or "Local Wan GPU inactive")
+        fallback_reason = str(res.get("error") or res.get("wan_error") or "Local Wan GPU inactive")
 
     # Truthful animated character shot composer anchored to bespoke keyframe & protagonist bible
     rendered = render_character_shot_mp4(

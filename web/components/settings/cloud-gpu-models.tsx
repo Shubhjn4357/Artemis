@@ -463,11 +463,11 @@ export function CloudGpuModelsSettings() {
               <Sparkles className="size-3.5 text-primary" /> Hosted Story Model Registry · {hostedTextModels.length} models
             </p>
             <Badge variant={hostedTextConfig?.configured ? "default" : "secondary"}>
-              {hostedTextConfig?.configured ? "Hosted API key configured" : "Optional hosted API · key not set"}
+              {hostedTextConfig?.configured ? "API key present · hosted calls off" : "Local-only · no paid API"}
             </Badge>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Optional hosted story models. They run remotely and are pay-per-use; adding OPENUNCENSORED_API_KEY enables them. Without a key, story generation can use your configured local Ollama/Qwen model or other configured providers. Set OPENUNCENSORED_MODEL on the backend to pin a hosted model.
+            Hosted story models are pay-per-use and disabled by default. Story creation uses the verified local Qwen model, then local Ollama; paid hosted models are called only if the backend explicitly sets ARTEMIS_ALLOW_PAID_STORY_APIS=true.
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {hostedTextModels.slice(0, 4).map((model) => (

@@ -122,11 +122,11 @@ export const VIDEO_MODEL_CHOICES: VideoModelChoice[] = [
     hint: "Distilled ZeroGPU LTX pipeline tuned to finish under 60 seconds.",
   },
   {
-    id: "wan22_comfy",
-    label: "ComfyUI Wan 2.2 GGUF / Local Wan",
-    space: "QuantStack/Wan2.2-I2V-A14B-GGUF",
-    badge: "4n+1 / I2V",
-    hint: "Local ComfyUI GGUF Q4_K_M / HF /data Wan 2.2/2.1 character-locked diffusion.",
+    id: "wan22_local",
+    label: "Wan 2.2 Diffusers (Internal / Local)",
+    space: "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+    badge: "No API key",
+    hint: "Runs a verified local Wan checkpoint inside this backend. Text-to-video; no ComfyUI or paid video API.",
   },
   {
     id: "kling_4_0",
@@ -270,7 +270,7 @@ export function AnimationRefSelector({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="auto_character_first">Prioritize Moving Character Animation (Default)</SelectItem>
-            <SelectItem value="wan22_i2v_comfy">ComfyUI Wan 2.2 GGUF I2V (4n+1 / RIFE 32fps)</SelectItem>
+            <SelectItem value="wan22_local">Wan 2.2 Diffusers (Internal / Local)</SelectItem>
             <SelectItem value="canvas_2d_character">Audio-Synced 2D Character Canvas (Fast)</SelectItem>
             <SelectItem value="hybrid_broll_cutaway">Hybrid Documentary B-Roll Cutaway</SelectItem>
           </SelectContent>

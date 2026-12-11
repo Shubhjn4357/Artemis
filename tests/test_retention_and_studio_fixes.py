@@ -136,7 +136,7 @@ def test_video_model_registry_intent_and_remote_space_payloads():
     m_res = client.get("/api/video-models")
     assert m_res.status_code == 200
     ids = {m["id"] for m in m_res.json()["models"]}
-    assert {"minimax_h3", "pi_h3", "ltx_25", "ltx_distilled", "wan22_comfy", "canvas_2d"} <= ids
+    assert {"minimax_h3", "pi_h3", "ltx_25", "ltx_distilled", "wan22_local", "canvas_2d"} <= ids
 
     base = VideoProductionConfig()
     cfg_h3, _, _, _ = parse_chat_intent("Generate with MiniMax H3 in 16:9", base)

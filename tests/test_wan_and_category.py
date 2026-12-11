@@ -84,7 +84,7 @@ def test_visual_style_config_defaults():
     cfg = VisualStyleConfig()
     assert cfg.animation_mode == "auto_character_first"
     custom = VisualStyleConfig(
-        animation_mode="wan22_i2v_comfy",
+        animation_mode="wan22_local",
         character_preset="cel_anime_hero",
         negative_prompt="morphing face, frozen frame",
     )

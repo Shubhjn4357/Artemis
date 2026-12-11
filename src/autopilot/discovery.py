@@ -47,8 +47,8 @@ ANIMREF_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         "subject_motion": "expressive_2d_character_cutouts_with_pop_in",
         "cut_sync": "beat_synced_hard_cuts_every_2.2s",
         "rea_video_layers": ["2d_character_rig", "3d_map_camera", "kinetic_captions", "sfx_whoosh_pop"],
-        "primary_engine": "sand-ai/MAGI-2-preview",
-        "generation_mode": "t2v_and_i2v_with_native_audio",
+        "primary_engine": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+        "generation_mode": "internal_diffusers_text_to_video",
     },
     "B": {
         "ref_video": "animref/reanimate_ref_01.mp4",
@@ -58,8 +58,8 @@ ANIMREF_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         "subject_motion": "fluid_pose_to_pose_keyframe_arc",
         "cut_sync": "narrative_beat_match_cut",
         "rea_video_layers": ["3d_env_camera", "subject_occlusion_text", "ambient_bgm_ducking"],
-        "primary_engine": "sand-ai/MAGI-2-preview",
-        "generation_mode": "i2v_first_frame_with_native_audio",
+        "primary_engine": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+        "generation_mode": "internal_diffusers_text_to_video",
     },
     "C": {
         "ref_video": "animref/handdrawn_comedy_ref.mp4",
@@ -69,8 +69,8 @@ ANIMREF_STYLE_PROFILES: Dict[str, Dict[str, Any]] = {
         "subject_motion": "snappy_2d_line_boil_and_squash_stretch",
         "cut_sync": "punchline_timing_cut",
         "rea_video_layers": ["handdrawn_2d_lines", "bold_outline_captions", "comic_sfx_stings"],
-        "primary_engine": "sand-ai/MAGI-2-preview",
-        "generation_mode": "t2v_with_native_audio",
+        "primary_engine": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+        "generation_mode": "internal_diffusers_text_to_video",
     },
 }
 
@@ -305,7 +305,7 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                 "style_reference": style_profile,
                 "opuscar_style": seed.get("opuscar_style") or cat_defaults["opuscar_style"],
                 "render_mode": seed.get("render_mode") or cat_defaults["render_mode"],
-                "primary_engine": "sand-ai/MAGI-2-preview",
+                "primary_engine": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
                 "code_engine": "shinyobjectz/raea",
                 "evidence": evidence,
             }

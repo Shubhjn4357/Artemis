@@ -29,7 +29,7 @@ class StoryScene(BaseModel):
     sfx_cue: str = "whoosh"
     sfx_volume: float = 0.5
     zoom_mode: str = "punch_in"
-    render_engine: str = "sand-ai/MAGI-2-preview"
+    render_engine: str = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
     camera: Dict[str, Any] = Field(default_factory=dict)
     delivery: Dict[str, Any] = Field(default_factory=dict)
     audio_direction: Dict[str, Any] = Field(default_factory=dict)
@@ -247,7 +247,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
             "cut_sync": "beat_synced_hard_cut_2_3s",
         }
         is_2d_3d = any(k in str(sc.get("purpose") or "").lower() for k in ("diagram", "map", "chart", "explainer", "beat"))
-        render_eng = "shinyobjectz/raea" if is_2d_3d else "sand-ai/MAGI-2-preview"
+        render_eng = "shinyobjectz/raea" if is_2d_3d else "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
         merged_cam = {
             **(cam_spec.model_dump() if cam_spec else {}),
             **ctx_cam,
@@ -269,7 +269,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
                 render_engine=render_eng,
                 camera=merged_cam,
                 delivery=sc.get("delivery") if isinstance(sc.get("delivery"), dict) else {"emotion": "curious" if idx == 0 else "conversational", "pace": "brisk", "energy": "high"},
-                audio_direction={"sfx_cue": sfx, "sfx_timing_sec": round(cursor, 2), "bgm_mood": "energetic_synth", "native_audio": render_eng == "sand-ai/MAGI-2-preview"},
+                audio_direction={"sfx_cue": sfx, "sfx_timing_sec": round(cursor, 2), "bgm_mood": "energetic_synth", "native_audio": False},
                 style_reference=style_ref,
             )
         )

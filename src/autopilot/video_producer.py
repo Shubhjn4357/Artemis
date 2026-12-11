@@ -138,41 +138,23 @@ def generate_scene_clips_with_continuity(
     render_telemetry: List[Dict[str, Any]] | None = None,
 ) -> List[Optional[str]]:
     """
-    Generates character-consistent animated scene clips via:
-    1) Selected ZeroGPU Space model (MiniMax H3, pi-H3 2-4 steps, LTX-2.5, LTX-Video Distilled)
-    2) ComfyUI Wan 2.2 I2V-A14B GGUF (anchored to generated Character Sheet PNG, 4n+1 <=81 frames)
-    3) HF /data GPU Wan 2.2 / Wan 2.1 (with 4n+1 frame limit + negative prompt)
+    Generates scene clips with explicitly selected engines, or local Wan Diffusers
+    from verified /data weights when no hosted engine is selected.
     """
     if animation_mode == "canvas_2d_character" or video_model == "canvas_2d":
         return []
-    import os
     from src.video_studio.wan_animator import (
         build_wan22_negative_prompt,
-        is_comfyui_available,
-        queue_comfyui_wan22_i2v,
-        split_scene_into_chunks,
     )
 
-    comfy_url = is_comfyui_available()
     from src.web_studio.hf_gpu_service import inspect_cached_model
     hf_wan22 = inspect_cached_model("Wan-AI/Wan2.2-TI2V-5B-Diffusers")["complete"]
     hf_wan21 = inspect_cached_model("Wan-AI/Wan2.1-T2V-1.3B-Diffusers")["complete"]
     remote_engines = {"minimax_h3", "pi_h3", "ltx_25", "ltx_distilled"}
     use_remote_space = video_model in remote_engines
 
-    if not use_remote_space and not comfy_url and not hf_wan22 and not hf_wan21:
+    if not use_remote_space and not hf_wan22 and not hf_wan21:
         return []
-
-    anchor_png: Path | None = None
-    if comfy_url and recipe:
-        from src.video_studio.comedy_canvas_renderer import render_character_anchor_png
-        anchor_png = render_character_anchor_png(
-            work_tmp / f"{job_id}_char_anchor.png",
-            target_w,
-            target_h,
-            recipe,
-            caption=str(scenes[0].get("narration", "") if scenes else ""),
-        )
 
     # Preserve source-scene positions even when a provider fails for an earlier scene.
     clips: List[Optional[str]] = [None] * min(len(scenes), 3)
@@ -212,26 +194,6 @@ def generate_scene_clips_with_continuity(
                     render_telemetry.append({"scene_id": str(scene.get("scene_id") or scene.get("scene_index") or idx + 1), "actual_engine": str(r_res.get("engine_id") or target_engine), "model_id": str(r_res.get("engine_id") or target_engine), "status": "rendered"})
                 continue
 
-        if comfy_url and anchor_png and anchor_png.exists():
-            # Split >5s scenes cleanly into 4n+1 chunks
-            chunk_durs = split_scene_into_chunks(dur_sec, max_chunk_sec=5.0)
-            res_p = queue_comfyui_wan22_i2v(
-                comfy_url=comfy_url,
-                anchor_image=anchor_png,
-                prompt=prompt,
-                negative_prompt=str(scene.get("negative_prompt") or neg_prompt),
-                width=target_w,
-                height=target_h,
-                duration_sec=chunk_durs[0],
-                seed=character_seed + idx,
-                out_path=out_clip.with_suffix(".webp"),
-            )
-            if res_p and res_p.exists():
-                clips[idx] = str(res_p)
-                if render_telemetry is not None:
-                    render_telemetry.append({"scene_id": str(scene.get("scene_id") or scene.get("scene_index") or idx + 1), "actual_engine": "wan22_i2v_comfyui", "model_id": "Wan 2.2 I2V via ComfyUI", "status": "rendered"})
-                continue
-
         if hf_wan22 or hf_wan21:
             from src.web_studio.hf_gpu_service import get_configured_local_model, run_gpu_video_generation
             preferred = get_configured_local_model("video_gen")
@@ -246,6 +208,8 @@ def generate_scene_clips_with_continuity(
                 model_id=model_id,
                 character_seed=character_seed,
                 duration_seconds=min(5.0, dur_sec),
+                width=480 if target_h > target_w else 832,
+                height=832 if target_h > target_w else 480,
                 output_path=str(out_clip),
                 auto_download=False,
                 negative_prompt=str(scene.get("negative_prompt") or neg_prompt),
@@ -318,7 +282,7 @@ def _build_multiscene_visual_track(
     # Prioritize moving animated characters over static stock B-roll photos unless user picked hybrid_broll_cutaway
     should_animate_canvas = (
         animation_mode != "hybrid_broll_cutaway"
-        and bool(animation_mode in ("auto_character_first", "canvas_2d_character", "wan22_i2v_comfy") or fx.get("canvas_mode") or template_id not in ("cinematic_documentary", "history_chapter_doc"))
+        and bool(animation_mode in ("auto_character_first", "canvas_2d_character", "wan22_local", "wan22_i2v_comfy") or fx.get("canvas_mode") or template_id not in ("cinematic_documentary", "history_chapter_doc"))
     )
     if not any(wan_clips) and should_animate_canvas and voice_wav is not None:
         preset_modes = {

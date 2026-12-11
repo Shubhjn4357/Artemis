@@ -65,24 +65,12 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "runtime_supported": True,
     },
     {
-        "id": "QuantStack/Wan2.2-I2V-A14B-GGUF",
-        "name": "Wan 2.2 I2V A14B (GGUF Q4/Q8)",
-        "role": "video_gen",
-        "category": "Video generation",
-        "size_gb": 7.8,
-        "description": "ComfyUI-GGUF quantized Wan 2.2 Image-to-Video model for character-consistent 4n+1 animation.",
-        "runtime_supported": False,
-        "download_supported": False,
-        "execution_mode": "external",
-        "unsupported_reason": "Wan 2.2 GGUF generation is integrated through ComfyUI, but this backend does not download/manage GGUF weights. Configure COMFYUI_URL and install the WanVideoWrapper, ComfyUI-GGUF, and required workflow nodes on that ComfyUI server.",
-    },
-    {
         "id": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
         "name": "Wan 2.2 TI2V 5B",
         "role": "video_gen",
         "category": "Video generation",
-        "size_gb": 10.2,
-        "description": "Fast hybrid text+image-to-video diffusion model supporting 81-frame 4n+1 chunks.",
+        "size_gb": 34.2,
+        "description": "Internal Wan 2.2 Diffusers text-to-video checkpoint. Uses CPU offload on supported CUDA/ZeroGPU workers; no ComfyUI or paid API key. About 34.2 GB on disk.",
         "runtime_supported": True,
     },
     {
@@ -586,6 +574,8 @@ def _run_wan_diffusion_worker(
     prompt: str,
     negative_prompt: str,
     num_frames: int,
+    width: int,
+    height: int,
     character_seed: int,
     out_mp4: str,
 ) -> str:
@@ -603,12 +593,21 @@ def _run_wan_diffusion_worker(
     pipe = _WAN_PIPE_CACHE.get(cache_key)
     if pipe is None:
         pipe = _PipelineCls.from_pretrained(load_src, cache_dir=cache_dir, torch_dtype=dtype, local_files_only=local_only)
-        pipe = pipe.to("cuda")
+        if hasattr(pipe, "enable_model_cpu_offload"):
+            # Keeps the Diffusers path usable on shared ZeroGPU cards by moving
+            # inactive components back to CPU instead of pinning all weights in VRAM.
+            pipe.enable_model_cpu_offload()
+        else:
+            pipe = pipe.to("cuda")
+        if hasattr(pipe, "enable_vae_tiling"):
+            pipe.enable_vae_tiling()
         _WAN_PIPE_CACHE[cache_key] = pipe
     generator = torch.Generator(device="cuda").manual_seed(character_seed)
     kwargs: Dict[str, Any] = {
         "prompt": prompt,
         "num_frames": num_frames,
+        "width": width,
+        "height": height,
         "num_inference_steps": 16,
         "guidance_scale": 5.0,
         "generator": generator,
@@ -628,11 +627,13 @@ def run_gpu_video_generation(
     dialogue_audio_path: str | None = None,
     caption_ass_path: str | None = None,
     duration_seconds: float = 5.0,
+    width: int = 832,
+    height: int = 480,
     output_path: str | None = None,
     auto_download: bool = False,
     negative_prompt: str = "",
 ) -> Dict[str, Any]:
-    """Generate T2V/I2V video using Wan 2.2/2.1 or Magi-2 with 4n+1 frames (cap 81), character seed, and negative prompt."""
+    """Generate a local text-conditioned Wan video from a verified Diffusers checkpoint."""
     model_id = model_id or get_configured_local_model("video_gen") or "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
     allowed_video_models = {
         "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
@@ -672,6 +673,8 @@ def run_gpu_video_generation(
             prompt=prompt,
             negative_prompt=negative_prompt,
             num_frames=num_frames,
+            width=max(256, min(832, int(width))),
+            height=max(256, min(832, int(height))),
             character_seed=character_seed,
             out_mp4=raw_mp4,
         )
@@ -695,16 +698,18 @@ def run_gpu_video_generation(
             rendered_path = muxed_mp4
 
     return {
-        "ok": True,
+        "ok": bool(used_gpu_pipeline and rendered_path and Path(rendered_path).is_file()),
         "model": model_id,
-        "mode": "image-to-video" if image_path else "text-to-video",
+        "mode": "text-to-video",
         "prompt": prompt,
         "character_seed": character_seed,
-        "has_reference_image": bool(image_path),
+        "has_reference_image": False,
+        "warning": "The selected local Wan Diffusers pipeline is text-to-video; the supplied reference image was not consumed." if image_path else None,
         "has_dialogue_audio": bool(dialogue_audio_path),
         "has_captions": bool(caption_ass_path),
         "used_gpu_pipeline": used_gpu_pipeline,
         "wan_error": wan_error,
+        "error": None if used_gpu_pipeline else (wan_error or "Local Wan Diffusers generation did not produce a video."),
         "duration_seconds": duration_seconds,
         "model_dir": str(hub_dir if hub_dir.exists() else direct_dir),
         "integrity": integrity,

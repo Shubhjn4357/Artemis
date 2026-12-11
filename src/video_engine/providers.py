@@ -15,12 +15,6 @@ from pydantic import BaseModel, Field
 from src.config import get_ffmpeg_paths
 from src.video_engine.scene_composer import render_character_shot_mp4
 from src.video_engine.schemas import CharacterBible, StructuredShotPlan
-from src.video_studio.wan_animator import (
-    build_wan22_negative_prompt,
-    enforce_4n_plus_1_frames,
-    is_comfyui_available,
-    queue_comfyui_wan22_i2v,
-)
 
 logger = logging.getLogger("artemis.providers")
 
@@ -374,51 +368,84 @@ class Wan22Provider(BaseVideoProvider):
         from src.web_studio.hf_gpu_service import HAS_ZEROGPU, inspect_cached_model
         from utils.hw_accel import fast_cuda_probe
 
-        comfy_url = is_comfyui_available()
         cached22 = inspect_cached_model("Wan-AI/Wan2.2-TI2V-5B-Diffusers")["complete"]
         cached21 = inspect_cached_model("Wan-AI/Wan2.1-T2V-1.3B-Diffusers")["complete"]
         cuda_ok, _ = fast_cuda_probe()
-        avail = bool(comfy_url) or ((cuda_ok or HAS_ZEROGPU) and (cached22 or cached21))
+        avail = (cuda_ok or HAS_ZEROGPU) and (cached22 or cached21)
         return ModelCapabilities(
             model_id="Wan-AI/Wan2.2-TI2V-5B-Diffusers" if cached22 or not cached21 else "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
-            provider="local_wan_or_comfyui",
-            display_name="Wan 2.2 I2V / ComfyUI GGUF",
+            provider="local_diffusers",
+            display_name="Wan 2.2 Diffusers (Internal)",
             text_to_video=True,
-            image_to_video=bool(comfy_url or cached22),
-            first_frame_conditioning=bool(comfy_url or cached22),
+            image_to_video=False,
+            first_frame_conditioning=False,
             resolution_options=["832x480", "480x832", "1280x720"],
             max_duration_sec=5.0,
             seed_support=True,
             api_available=avail,
-            availability_reason="" if avail else "Requires ComfyUI Wan 2.2 GGUF or CUDA GPU with cached HF /data checkpoint",
+            availability_reason="" if avail else "Requires a cached Wan Diffusers checkpoint and an active CUDA/ZeroGPU allocation. This provider runs internally and does not use ComfyUI or paid video APIs.",
             cost_per_5s_usd=0.0,
-            known_limitations=["Max 81 frames (4n+1) per chunk (~5s at 16fps)", "Identity requires I2V anchor conditioning"],
+            known_limitations=["Local Diffusers mode is text-to-video and does not condition on the source image", "Max 81 frames (4n+1) per chunk (~5s at 16fps)"],
         )
 
     def generate(self, request: VideoGenerationRequest) -> GenerationJob:
-        comfy_url = is_comfyui_available()
-        if comfy_url and request.first_frame_path and Path(request.first_frame_path).exists():
-            w, h = [int(x) for x in request.resolution.split("x")] if "x" in request.resolution else (832, 480)
-            frames = enforce_4n_plus_1_frames(request.duration_sec, fps=16, cap=81)
-            res_p = queue_comfyui_wan22_i2v(
-                comfy_url=comfy_url,
-                anchor_image=Path(request.first_frame_path),
+        # The in-app Diffusers path is the default local renderer. It needs no
+        # ComfyUI service and only loads a fully verified checkpoint from /data.
+        from src.web_studio.hf_gpu_service import get_configured_local_model, inspect_cached_model, run_gpu_video_generation
+        local_models = (
+            "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+            "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+        )
+        configured = get_configured_local_model("video_gen")
+        selected = configured if configured in local_models else None
+        cached_model = next(
+            (model_id for model_id in ((selected,) if selected else local_models)
+             if inspect_cached_model(model_id)["complete"]),
+            None,
+        )
+        if cached_model:
+            try:
+                requested_w, requested_h = (int(part) for part in request.resolution.lower().split("x", 1))
+            except (TypeError, ValueError):
+                requested_w, requested_h = (480, 832) if request.aspect_ratio == "9:16" else (832, 480)
+            # Generate at Wan's 480p working size; the final reel renderer scales
+            # the clip to the selected canvas dimensions.
+            width, height = ((480, 832) if requested_h > requested_w else (832, 480))
+            result = run_gpu_video_generation(
                 prompt=request.prompt,
-                negative_prompt=request.negative_prompt or build_wan22_negative_prompt("realistic_3d_animation"),
-                width=w,
-                height=h,
-                duration_sec=frames / 16.0,
-                seed=request.seed,
-                out_path=Path(request.out_path).with_suffix(".webp"),
+                model_id=cached_model,
+                character_seed=request.seed,
+                duration_seconds=min(5.0, max(1.0, request.duration_sec)),
+                width=width,
+                height=height,
+                output_path=request.out_path,
+                negative_prompt=request.negative_prompt or "",
             )
-            if res_p and res_p.exists():
-                return GenerationJob(job_id=f"wan-{uuid.uuid4().hex[:8]}", provider_id=self.id, model_id="QuantStack/Wan2.2-I2V-A14B-GGUF", status="completed", output_path=str(res_p))
+            output_path = result.get("output_path")
+            if result.get("ok") and result.get("used_gpu_pipeline") and output_path and Path(output_path).is_file():
+                return GenerationJob(
+                    job_id=f"wan-{uuid.uuid4().hex[:8]}",
+                    provider_id=self.id,
+                    model_id=cached_model,
+                    status="completed",
+                    output_path=str(output_path),
+                    metadata={"runtime": "local_diffusers", "image_conditioning": False, "paid_api_used": False},
+                )
+            error = result.get("error") or result.get("wan_error") or "Local Wan Diffusers generation failed."
+            return GenerationJob(
+                job_id=f"wan-{uuid.uuid4().hex[:8]}",
+                provider_id=self.id,
+                model_id=cached_model,
+                status="failed",
+                error=str(error),
+                failure_category="infrastructure",
+            )
         return GenerationJob(
             job_id=f"wan-{uuid.uuid4().hex[:8]}",
             provider_id=self.id,
             model_id="wan_2_2",
             status="failed",
-            error="Wan 2.2 ComfyUI / CUDA GPU endpoint unavailable on current host",
+            error="No local Wan Diffusers checkpoint is complete in /data. Download Wan 2.2 TI2V 5B or Wan 2.1 T2V 1.3B in Settings; local generation does not require ComfyUI or a paid API key.",
             failure_category="unsupported",
         )
 

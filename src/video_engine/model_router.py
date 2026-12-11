@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -60,12 +61,10 @@ def route_shot_provider(
     provs = list_all_providers()
     caps = {pid: p.get_capabilities() for pid, p in provs.items()}
     role = _classify_shot_role(shot)
+    paid_video_apis_enabled = os.getenv("ARTEMIS_ALLOW_PAID_VIDEO_APIS", "false").strip().lower() in {"1", "true", "yes"}
 
     # User explicit provider preference if available and affordable
     pref_map = {
-        "magi_2": "magi_2",
-        "magi2": "magi_2",
-        "sand-ai/MAGI-2-preview": "magi_2",
         "raea": "raea_engine",
         "raea_engine": "raea_engine",
         "shinyobjectz/raea": "raea_engine",
@@ -74,6 +73,7 @@ def route_shot_provider(
         "pi_h3": "pi_h3",
         "kling_4_0": "kling_4_0",
         "wan22_comfy": "wan_2_2",
+        "wan22_local": "wan_2_2",
         "wan_2_2": "wan_2_2",
         "ltx_25": "ltx_25",
         "ltx_distilled": "ltx_distilled",
@@ -84,15 +84,15 @@ def route_shot_provider(
     if preferred_model in pref_map and pref_map[preferred_model] in provs:
         ordered_candidates.append(pref_map[preferred_model])
 
-    # Shot-role priority ranking (Magi-2 primary for T2V/I2V + native audio)
+    # Prefer configured, runnable engines; local Wan is the no-cost diffusion route.
     if role == "character_closeup":
-        rank = ["magi_2", "seedance_2_5", "kling_4_0", "minimax_h3", "wan_2_2", "ltx_25", "character_keyframe_animator"]
+        rank = ["seedance_2_5", "kling_4_0", "minimax_h3", "wan_2_2", "ltx_25", "character_keyframe_animator"]
     elif role == "complex_transformation":
-        rank = ["magi_2", "seedance_2_5", "kling_4_0", "ltx_25", "minimax_h3", "pi_h3", "ltx_distilled", "wan_2_2", "character_keyframe_animator"]
+        rank = ["seedance_2_5", "kling_4_0", "ltx_25", "minimax_h3", "pi_h3", "ltx_distilled", "wan_2_2", "character_keyframe_animator"]
     elif role == "continuity_extension":
-        rank = ["magi_2", "seedance_2_5", "kling_4_0", "wan_2_2", "minimax_h3", "ltx_25", "character_keyframe_animator"]
+        rank = ["seedance_2_5", "kling_4_0", "wan_2_2", "minimax_h3", "ltx_25", "character_keyframe_animator"]
     else:
-        rank = ["magi_2", "seedance_2_5", "ltx_25", "pi_h3", "ltx_distilled", "wan_2_2", "minimax_h3", "character_keyframe_animator"]
+        rank = ["seedance_2_5", "ltx_25", "pi_h3", "ltx_distilled", "wan_2_2", "minimax_h3", "character_keyframe_animator"]
 
     for cid in rank:
         if cid not in ordered_candidates:
@@ -107,6 +107,8 @@ def route_shot_provider(
     for cid in ordered_candidates:
         c = caps[cid]
         if not c.api_available:
+            continue
+        if c.cost_per_5s_usd > 0 and not paid_video_apis_enabled:
             continue
         est = provs[cid].estimate_cost(VideoGenerationRequest(shot_id=shot.scene_id, prompt=shot.visual_direction, duration_sec=shot.duration_target, out_path="tmp.mp4"))
         if est.estimated_cost_usd > max_budget_remaining_usd:

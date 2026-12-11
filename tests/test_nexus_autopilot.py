@@ -198,8 +198,9 @@ def test_magi2_preview_registered_and_engine_router():
     assert engine_map["ok"] is True
     assert "editing_and_encoding" in engine_map["stages"]
     assert "ai_video_generation" in engine_map["stages"]
-    assert engine_map["stages"]["ai_video_generation"]["primary"].startswith("Wan 2.2 ComfyUI GGUF")
-    assert "Magi-2 is not currently runnable" in engine_map["stages"]["ai_video_generation"]["notes"]
+    assert engine_map["stages"]["ai_video_generation"]["primary"] == "Wan 2.2 Diffusers (internal local runtime)"
+    assert "No ComfyUI" in engine_map["stages"]["ai_video_generation"]["notes"]
+    assert "paid video API is used" in engine_map["stages"]["ai_video_generation"]["notes"]
 
     meta_args = build_ffmpeg_seo_metadata_args({
         "title": "Test Viral Short",

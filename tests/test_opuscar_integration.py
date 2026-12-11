@@ -160,7 +160,7 @@ def test_trend_finder_bridge_and_autopilot_discovery(tmp_path: Path):
     store = AutopilotStore(db_path=tmp_path / "ap_test.db")
     cands = discover_15_candidates(store, "cyc-test", offline_mode=True)
     assert len(cands) == 15
-    assert all(c["primary_engine"] == "sand-ai/MAGI-2-preview" for c in cands)
+    assert all(c["primary_engine"] == "Wan-AI/Wan2.2-TI2V-5B-Diffusers" for c in cands)
     assert all(c["code_engine"] == "shinyobjectz/raea" for c in cands)
     assert all("opuscar_style" in c and "render_mode" in c for c in cands)
 
@@ -188,5 +188,4 @@ def test_duplicate_line_and_script_filter_and_2_3s_director_beats(tmp_path: Path
     )
     assert res["topic"] == "Neutron Stars"
     assert res["unique"] is True
-
 

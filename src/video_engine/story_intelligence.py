@@ -201,7 +201,21 @@ def _spoken_beats_for_concept(
             for i, (p, narr, act, loc, props) in enumerate(sec_beats)
         ]
 
-    return None
+    # With no verified research, keep the output explicitly hypothetical instead
+    # of making up facts or requiring a paid model just to create a usable draft.
+    seed_word = ("one clue", "a small detail", "one unexpected trace", "a quiet signal", "one odd result")[abs(variation_seed) % 5]
+    hook = f"The notes on {topic} are blank, so we start with a question instead of pretending we know the answer."
+    fallback_beats = [
+        ("hook", hook, f"opens a field notebook labelled {topic} and circles the empty evidence column", "quiet research desk", ["field notebook", "pencil", "desk lamp"]),
+        ("investigation", f"This is a clearly fictional thought experiment: imagine following {topic} through a carefully built simulation.", f"walks into a small simulation lab and powers on a model labelled {topic}", "compact simulation lab", ["simulation model", "control panel"]),
+        ("clue", f"The investigator looks for {seed_word}, then checks whether the same pattern appears a second time.", "leans toward a monitor and compares two changing traces side by side", "dim analysis room", ["monitor", "two comparison charts"]),
+        ("turn", "A surprising result is only a question until someone can repeat it and verify what caused it.", "repeats the test and records the result in the notebook without filling the conclusion box", "test bench", ["repeat-test switch", "open notebook"]),
+        ("payoff", f"So the honest ending for {topic} is a mystery with a testable next step, not an invented real-world claim.", "closes the notebook beside the still-running model as the monitor holds on the unanswered trace", "blue-lit lab desk", ["closed notebook", "glowing monitor"]),
+    ]
+    return hook, [
+        {"purpose": purpose, "narration": narration, "action": action, "location": location, "props": props, "emotion": "curious" if index < 3 else "reflective"}
+        for index, (purpose, narration, action, location, props) in enumerate(fallback_beats)
+    ]
 
 
 def _count_language_violations(lines: List[str], language: str) -> int:
@@ -286,6 +300,7 @@ def _try_llm_story(
     story_mode: str = "auto",
 ) -> Tuple[Optional[Dict[str, Any]], str]:
     from src.web_studio.llm_script_writer import _call_gemini, _call_ollama, _call_openai_compat, _call_openuncensored
+    import os
 
     target_scenes = max(4, min(10, round(intent.target_duration_sec / 6.5)))
     target_words = max(45, int(intent.target_duration_sec * 2.35))
@@ -345,21 +360,24 @@ def _try_llm_story(
     except Exception:
         pass
 
-    ou_res, ou_model = _call_openuncensored(sys_msg, user_msg, story_mode=normalized_mode)
-    if ou_res and ou_res.get("scenes"):
-        return ou_res, ou_model
-
-    res = _call_gemini(sys_msg, user_msg)
-    if res and res.get("scenes"):
-        return res, "gemini"
-
-    c_res, c_name = _call_openai_compat(sys_msg, user_msg)
-    if c_res and c_res.get("scenes"):
-        return c_res, c_name
-
     o_res = _call_ollama(sys_msg, user_msg)
     if o_res and o_res.get("scenes"):
         return o_res, "ollama"
+
+    # Story generation is free/local by default. Hosted providers may incur
+    # charges, so they are never called just because their API key is present.
+    if os.getenv("ARTEMIS_ALLOW_PAID_STORY_APIS", "false").strip().lower() in {"1", "true", "yes"}:
+        ou_res, ou_model = _call_openuncensored(sys_msg, user_msg, story_mode=normalized_mode)
+        if ou_res and ou_res.get("scenes"):
+            return ou_res, ou_model
+
+        res = _call_gemini(sys_msg, user_msg)
+        if res and res.get("scenes"):
+            return res, "gemini"
+
+        c_res, c_name = _call_openai_compat(sys_msg, user_msg)
+        if c_res and c_res.get("scenes"):
+            return c_res, c_name
 
     return None, ""
 
@@ -410,7 +428,7 @@ def generate_validated_story(
         "intent": intent.model_dump(),
         "concept_truth": truth.model_dump(),
         "hook": hook,
-        "facts": clean_facts or lines[:3],
+        "facts": clean_facts or ["No verified research facts were supplied; the script is a clearly labeled thought experiment."],
         "scenes": chosen_scenes,
         "generation_backend": backend or "story_intelligence",
         "quality_validation": qc_final,
