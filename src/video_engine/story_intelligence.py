@@ -159,22 +159,6 @@ def _spoken_beats_for_concept(
             for i, (p, narr, act, loc, props) in enumerate(beats)
         ]
 
-    if intent.core_concept == "product_ad":
-        beats = [
-            ("hero_reveal", "Real quiet doesn't need gimmicks — just acoustic precision shaped cleanly around every note.",
-             "places sleek matte metallic wireless headphones onto backlit slate plinth as camera glides across earcup contour", "minimalist dark studio plinth", ["matte wireless headphones", "soft warm key strip"]),
-            ("craftsmanship", "Soft memory-foam cushions seal out street noise while balanced internal drivers keep vocals crisp and uncolored.",
-             "rotates headphone gimbal smoothly showing brushed metal hinge and stitched cushion seam under studio light", "macro acoustic studio bench", ["brushed hinge closeup", "soundwave ripple"]),
-            ("everyday_use", "Step from a crowded train platform into open city streets without fighting heavy cables or muffled calls.",
-             "protagonist puts on headphones stepping calmly out of busy station platform as ambient crowd fades", "sunlit commuter transit plaza", ["wireless headphones worn", "blurred train background"]),
-            ("payoff", "Designed to fade into the background so only the sound stays front and center.",
-             "sets headphones gently beside glowing acoustic waveform display on clean minimalist desk", "clean architectural oak desk", ["wireless headphones", "warm lamp"]),
-        ]
-        return beats[0][1], [
-            {"purpose": p, "narration": narr, "action": act, "location": loc, "props": props, "emotion": "confident" if i in (0, 3) else "calm"}
-            for i, (p, narr, act, loc, props) in enumerate(beats)
-        ]
-
     # General clean topic narrative (never copies prompt wrapper or BBC/Britannica suffixes)
     clean_facts = facts[:]
     topic = intent.clean_topic
@@ -382,60 +366,12 @@ def generate_validated_story(
             hook, chosen_scenes = synth
             backend = "premise_story_architect"
         else:
-            # Keep the offline path specific to this topic and its researched evidence.
-            backend = "clean_narrative_synthesizer"
-            topic = intent.clean_topic
-            anchor_fact = clean_facts[variation_seed % len(clean_facts)] if clean_facts else ""
-            second_fact = clean_facts[(variation_seed + 1) % len(clean_facts)] if len(clean_facts) > 1 else anchor_fact
-            hook = (
-                f"What if the answer to {topic} is hiding in one overlooked detail: {anchor_fact}"
-                if anchor_fact
-                else f"What is the one detail that changes how {topic} works?"
+            raise RuntimeError(
+                "No configured language model produced a validated topic-specific story. "
+                "Refusing to substitute a generic script; connect an enabled text model and retry."
             )
-            chosen_scenes = [
-                {
-                    "purpose": "discovery",
-                    "narration": hook,
-                    "action": f"examines a concrete clue connected to {topic}",
-                    "location": "an everyday setting connected to the topic",
-                    "props": [topic[:48], "a marked research note"],
-                    "emotion": "curious",
-                },
-                {
-                    "purpose": "investigation",
-                    "narration": f"The next clue narrows it down: {second_fact}" if second_fact else f"Follow one real example of {topic}, and the obvious explanation starts to wobble.",
-                    "action": f"tests the first clue against a real example of {topic}",
-                    "location": "a close-up evidence table",
-                    "props": ["first clue", "comparison note"],
-                    "emotion": "focused",
-                },
-                {
-                    "purpose": "consequence",
-                    "narration": f"If those clues are right, {topic} leads to a consequence most people would miss on the first pass.",
-                    "action": f"follows the clue to its unexpected consequence for {topic}",
-                    "location": "the consequence unfolding in context",
-                    "props": ["the original clue", "visible result"],
-                    "emotion": "surprised",
-                },
-                {
-                    "purpose": "payoff",
-                    "narration": f"Understanding {topic} changes more than facts — it changes how you notice the world working around you.",
-                    "action": f"connects the clues and reveals the cause behind {topic}",
-                    "location": "the original setting, now understood",
-                    "props": ["connected clues", "revealed cause"],
-                    "emotion": "thoughtful",
-                },
-            ]
 
     qc_final = validate_and_score_story(chosen_scenes, intent, truth)
-    lines = [str(s.get("narration") or "").strip() for s in chosen_scenes if s.get("narration")]
-    try:
-        from src.animation_studio.script_tracker import record_script
-        if lines:
-            record_script(f"ve-{variation_seed}-{len(lines)}", backend or "story_intelligence", intent.clean_topic, lines)
-    except Exception:
-        pass
-
     return {
         "intent": intent.model_dump(),
         "concept_truth": truth.model_dump(),

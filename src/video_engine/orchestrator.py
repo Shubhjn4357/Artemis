@@ -302,6 +302,7 @@ def execute_production_timeline(
     regenerate_scene_num: Optional[int] = None,
     scope: str = "full_video",
     draft_mode: bool = False,
+    script_db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """
     Production Intelligence & Revision State Machine:
@@ -309,6 +310,25 @@ def execute_production_timeline(
     """
     d_store = get_director_state_store()
     policy = RetryPolicy()
+    if scope == "full_video" and not draft_mode:
+        from src.animation_studio.script_tracker import (
+            SCRIPT_DB_PATH,
+            is_repetitive,
+            seed_from_published_records,
+        )
+
+        tracker_path = script_db_path or SCRIPT_DB_PATH
+        seed_from_published_records(tracker_path)
+        lines = [
+            str(scene.get("narration") or "").strip()
+            for scene in (plan.get("scenes") or [])
+            if isinstance(scene, dict) and str(scene.get("narration") or "").strip()
+        ]
+        topic = str(plan.get("raw_prompt") or plan.get("topic") or "").strip()
+        repeated, reason = is_repetitive(topic, lines, db_path=tracker_path)
+        if repeated:
+            raise RuntimeError(f"Duplicate protection blocked this story before rendering: {reason}")
+
     aspect_ratio = str(plan.get("aspect_ratio") or "16:9")
     quality = "low" if draft_mode else str(plan.get("quality") or "standard")
     width, height = (854, 480) if (draft_mode and aspect_ratio == "16:9") else ((480, 854) if draft_mode else _resolve_dims(aspect_ratio, quality))
@@ -509,6 +529,17 @@ def execute_production_timeline(
     else:
         d_store.upsert_run(job_id=job_id, project_id=project_id, state="COMPLETED", active_agent="Executive Producer")
         d_store.log_agent_event(project_id=project_id, job_id=job_id, agent="Quality Director", state="EXPORT_QA", summary=f"Passed all QC gates (AV delta={qc.duration_delta_sec}s, continuity={qc.character_continuity_score}).")
+        if scope == "full_video" and not draft_mode:
+            from src.animation_studio.script_tracker import SCRIPT_DB_PATH, record_script
+
+            tracker_path = script_db_path or SCRIPT_DB_PATH
+            record_script(
+                project_id,
+                ",".join(sorted({str(row.get("actual_engine") or "model_router") for row in model_history})),
+                str(plan.get("topic") or intent.clean_topic),
+                [shot.narration for shot in shots],
+                db_path=tracker_path,
+            )
 
     platform = "youtube_shorts" if aspect_ratio == "9:16" else "youtube"
     audience = analyze_audience_appeal(

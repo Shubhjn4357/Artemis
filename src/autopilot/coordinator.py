@@ -196,6 +196,19 @@ def run_autopilot_cycle(
             _save_job(st, job_id, idem_key, "DISCOVER", "running", checkpoint, cycle_id=cycle_id)
             st.log_event("DISCOVER", "Discovering candidates across Batches A, B, and C", job_id=job_id)
             candidates = discover_15_candidates(st, cycle_id, offline_mode=offline_research)
+            if len(candidates) < 3:
+                summary = {"result": "no_fresh_topics", "candidate_count": len(candidates)}
+                with st._conn() as conn:
+                    conn.execute(
+                        "UPDATE research_cycles SET status='completed', summary_json=?, completed_at=? WHERE id=?",
+                        (json.dumps(summary), utc_now_iso(), cycle_id),
+                    )
+                _save_job(
+                    st, job_id, idem_key, "DISCOVER", "completed", checkpoint,
+                    cycle_id=cycle_id, error_detail="Not enough unseen web topics were found; retrying at the next research interval.", completed=True,
+                )
+                st.log_event("DISCOVER_EMPTY", "Too few fresh, unseen topics; no story was rendered. The next scheduled cycle will research again.", job_id=job_id)
+                return {"status": "no_fresh_topics", "cycle_id": cycle_id, "candidate_count": len(candidates)}
 
             _save_job(st, job_id, idem_key, "RANK", "running", checkpoint, cycle_id=cycle_id)
             weights = get_niche_learning_weights(st)
@@ -205,11 +218,7 @@ def run_autopilot_cycle(
             winner_niche = winner_obj["niche_name"]
             checkpoint["winner_niche"] = winner_niche
             checkpoint["opportunity_id"] = opp["id"]
-            with st._conn() as conn:
-                conn.execute(
-                    "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=?",
-                    (winner_niche, json.dumps({"stage2_report": tournament["stage2_report"]}), utc_now_iso(), cycle_id),
-                )
+            checkpoint["ranking_summary"] = tournament["stage2_report"]
 
         # Check kill switch before heavy video generation
         if not force_run and not st.get_config().get("enabled", False):
@@ -226,6 +235,19 @@ def run_autopilot_cycle(
         try:
             story_plan = build_story_plan(st, opp, target_duration=int(cfg.get("target_duration_seconds", 42)))
         except RuntimeError as exc:
+            if "No configured language model produced a validated topic-specific story" in str(exc):
+                reason = str(exc)
+                with st._conn() as conn:
+                    conn.execute(
+                        "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=?",
+                        (winner_niche, json.dumps({"result": "story_generation_unavailable", "reason": reason}), utc_now_iso(), cycle_id),
+                    )
+                _save_job(
+                    st, job_id, idem_key, "PLAN", "skipped", checkpoint,
+                    cycle_id=cycle_id, opportunity_id=opp["id"], error_detail=reason, completed=True,
+                )
+                st.log_event("STORY_MODEL_UNAVAILABLE", reason, level="error", job_id=job_id)
+                return {"status": "story_generation_unavailable", "cycle_id": cycle_id, "job_id": job_id, "reason": reason}
             if "Duplicate protection blocked this story" not in str(exc):
                 raise
             reason = str(exc)

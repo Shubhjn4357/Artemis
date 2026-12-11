@@ -7,6 +7,9 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from html import unescape
 from typing import Any, Dict, List
 
 from src.autopilot.research_connectors import (
@@ -123,6 +126,46 @@ def _build_category_seeds(category: str) -> Dict[str, List[Dict[str, str]]]:
     }
 
 
+def _evidence_topic(item: Dict[str, Any]) -> str:
+    """Prefer a clean entity/topic title; keep source snippets in evidence only."""
+    title = str(item.get("topic_title") or item.get("title") or "")
+    title = unescape(re.sub(r"<[^>]+>", " ", title))
+    title = re.sub(r"\s+", " ", title).strip(" \t\r\n:—-|")
+    return title[:180]
+
+
+def _evidence_order(item: Dict[str, Any]) -> tuple[int, float, int]:
+    """Prefer recent first-hand and editorial web signals over encyclopedia snippets."""
+    source = str(item.get("source_platform") or "").lower()
+    priority = {
+        "google_news": 0,
+        "reddit": 1,
+        "reddit_rss": 1,
+        "youtube": 2,
+        "youtube_live": 2,
+        "gdelt": 3,
+        "rss": 4,
+        "google_trends": 4,
+        "wikipedia": 8,
+    }.get(source, 5)
+    published = str(item.get("published_at") or "").strip()
+    stamp = 0.0
+    if published:
+        try:
+            parsed = datetime.fromisoformat(published.replace("Z", "+00:00"))
+        except ValueError:
+            try:
+                parsed = parsedate_to_datetime(published)
+            except (TypeError, ValueError, OverflowError):
+                parsed = None
+        if parsed is not None:
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            stamp = parsed.timestamp()
+    age_days = max(0.0, (datetime.now(timezone.utc).timestamp() - stamp) / 86400.0) if stamp else 3.0
+    return (1 if source == "wikipedia" else 0), age_days, priority
+
+
 def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: bool = False) -> List[Dict[str, Any]]:
     """Runs discovery across Batches A, B, and C (15 candidates total) and persists evidence."""
     discovered: List[Dict[str, Any]] = []
@@ -144,6 +187,13 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
             str(r["topic"]).strip().lower()
             for r in conn.execute("SELECT topic FROM content_opportunities ORDER BY created_at DESC LIMIT 60").fetchall()
         }
+    seen_topics_this_cycle = set(past_topics)
+    if not offline_mode:
+        from src.animation_studio.script_tracker import seed_from_published_records
+        seed_from_published_records()
+        from src.animation_studio.script_tracker import is_repetitive
+    else:
+        is_repetitive = lambda topic, lines: (False, "Offline fallback")
 
     wiki_cursor = 0
     for batch_key, seeds in seed_batches.items():
@@ -172,12 +222,36 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
             if research_category:
                 evidence = [e for e in evidence if _is_relevant_to_category(str(e.get("title") or ""), research_category)]
 
-            # Pick first fresh unseen title instead of repeating previous topics
-            fresh_ev = [e for e in evidence if e.get("title") and str(e["title"]).strip().lower() not in past_topics]
-            picked = fresh_ev[0] if fresh_ev else (evidence[0] if evidence else None)
+            # Prefer recently surfaced web topics; Wikipedia remains factual context and supplies a clean
+            # entity title only when no timely news/community/video result is available.
+            evidence.sort(key=_evidence_order)
+            picked = None
+            picked_topic = ""
+            for item in evidence:
+                if str(item.get("source_platform") or "").lower() != "wikipedia" and _evidence_order(item)[1] > 90:
+                    continue
+                topic_title = _evidence_topic(item)
+                raw_title = str(item.get("title") or "").strip()
+                if not topic_title:
+                    continue
+                aliases = {topic_title.lower(), raw_title.lower()}
+                if aliases & seen_topics_this_cycle:
+                    continue
+                topic_repeated, _ = is_repetitive(topic_title, [])
+                raw_repeated, _ = is_repetitive(raw_title, []) if raw_title and raw_title != topic_title else (False, "Unique")
+                if topic_repeated or raw_repeated:
+                    continue
+                picked = item
+                picked_topic = topic_title
+                seen_topics_this_cycle.update(aliases)
+                break
+            if picked is None and offline_mode:
+                picked_topic = seed.get("fallback_topic") or f"Untold story behind {seed['niche']}"
+            if not picked_topic:
+                continue
             primary_url = picked["url"] if picked else (f"https://www.reddit.com/r/{seed['subreddit']}" if seed.get("subreddit") else f"https://en.wikipedia.org/wiki/Special:Search?search={research_category.replace(' ', '+')}")
             source_platform = picked["source_platform"] if picked else ("category_focus" if research_category else "seed_registry")
-            top_title = picked["title"] if picked else seed.get("fallback_topic") or f"Untold story behind {seed['niche']}"
+            top_title = picked_topic
             pub_ts = picked.get("published_at") if picked else now
 
             measured_views = [e["views"] for e in evidence if isinstance(e.get("views"), int)]

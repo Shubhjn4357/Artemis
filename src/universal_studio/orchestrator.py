@@ -13,7 +13,6 @@ from typing import Any, Dict
 from src.animation_studio.script_tracker import (
     SCRIPT_DB_PATH,
     is_repetitive,
-    record_script,
     seed_from_published_records,
 )
 from src.config import WORKSPACE_DIR
@@ -106,6 +105,7 @@ class UniversalVideoStudio:
                     project_id=brief.project_id,
                     plan=production_plan,
                     job_id=f"uavs-{brief.project_id}",
+                    script_db_path=self.script_db_path,
                 )
             except Exception as exc:
                 produced = {"ok": False, "error": str(exc)}
@@ -147,9 +147,6 @@ class UniversalVideoStudio:
         (proj_dir / "reports" / "quality_report.md").write_text(
             render_quality_markdown(qa_report), encoding="utf-8"
         )
-
-        if request.allow_render and render_result.status == "rendered" and qa_report.overall_status == "PASS":
-            record_script(brief.project_id, render_result.engine_name, brief.title, lines, db_path=self.script_db_path)
 
         return {
             "status": "completed" if qa_report.overall_status == "PASS" else "quality_failed" if request.allow_render else "prepared",

@@ -138,7 +138,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     with store._conn() as conn:
         prior_count = conn.execute("SELECT COUNT(*) FROM story_plans").fetchone()[0]
 
-    from src.animation_studio.script_tracker import filter_duplicate_script, is_repetitive, record_script
+    from src.animation_studio.script_tracker import filter_duplicate_script, is_repetitive
     from src.video_studio.intent_and_config import recommend_styles_for_prompt
     from src.video_studio.registries import VOICE_REGISTRY
     from src.web_studio.llm_script_writer import generate_real_video_script
@@ -303,8 +303,6 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
             sc_obj.duration_sec = round(max(2.0, sc_obj.duration_sec * scale), 2)
             new_cursor += sc_obj.duration_sec
         cursor = new_cursor
-
-    record_script(plan_id, template_id, dedup_res["topic"], [s.narration for s in scenes])
 
     plan = StoryPlanSchema(
         opportunity_id=opportunity["id"],
