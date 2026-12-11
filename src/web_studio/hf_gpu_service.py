@@ -238,8 +238,6 @@ def inspect_cached_model(
     incomplete = [p for repo_dir in repo_dirs if repo_dir.is_dir() for p in repo_dir.glob("blobs/*.incomplete")]
     if broken_links:
         missing.append(f"{len(broken_links)} broken cache link(s)")
-    if incomplete:
-        missing.append(f"{len(incomplete)} incomplete download(s)")
     unique_targets: set[str] = set()
     size_bytes = 0
     for p in files:
@@ -259,6 +257,7 @@ def inspect_cached_model(
         "file_count": len(files),
         "size_bytes": size_bytes,
         "missing": missing,
+        "incomplete_download_count": len(incomplete),
     }
 
 

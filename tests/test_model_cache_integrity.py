@@ -75,9 +75,12 @@ def test_download_cache_dir_layout_and_hindi_vocabulary_json_are_verified(tmp_pa
     (snapshot / "config.json").write_text("{}", encoding="utf-8")
     (snapshot / "tokenizer.json").write_text("{}", encoding="utf-8")
     (snapshot / "vocabulary.json").write_text("{}", encoding="utf-8")
+    (repo / "blobs").mkdir()
+    (repo / "blobs" / "stale-optional-file.incomplete").write_bytes(b"")
 
     result = inspect_cached_model("collabora/faster-whisper-small-hindi", tmp_path)
 
     assert result["complete"] is True
     assert result["path"] == str(snapshot)
     assert result["file_count"] == 4
+    assert result["incomplete_download_count"] == 1
