@@ -77,13 +77,7 @@ class HybridEngine(BaseVideoEngine):
         visual_identity: VisualIdentity,
         storyboard: UniversalStoryboard,
     ) -> EngineRenderResult:
-        """Render the dynamic storyboard via the offline Canvas/FFmpeg production path.
-
-        The prior renderer substituted a fixed set of scenes and character settings,
-        so it discarded the requested storyboard. Keep the 3D/2D routing manifest,
-        while using the scene-driven local renderer until an actual WebGL frame
-        compositor is available for this engine.
-        """
+        """Render 3D environments/characters with the Canvas HUD and synced subtitles."""
         prep = self.prepare_project(project_dir, brief, visual_identity, storyboard)
         if not self.is_available():
             return EngineRenderResult(
@@ -93,12 +87,12 @@ class HybridEngine(BaseVideoEngine):
                 metadata=prep,
             )
 
-        result = self._canvas.render(project_dir, brief, visual_identity, storyboard)
+        result = self._threejs.render(project_dir, brief, visual_identity, storyboard)
         result.engine_name = self.name
         result.metadata = {
             **prep,
             **result.metadata,
-            "engine_route": "hybrid_storyboard_to_local_canvas",
-            "threejs_status": "scene plan emitted; 3D frame compositor not yet wired",
+            "engine_route": "threejs_webgl_world_with_canvas_hud",
+            "canvas_overlay": "caption and dialogue HUD composited by the WebGL viewer",
         }
         return result

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -33,8 +34,13 @@ class ThreeJsEngine(BaseVideoEngine):
     display_name = "Three.js WebGL 3D Engine"
 
     def is_available(self) -> bool:
-        """Check Three.js viewer template + FFmpeg availability."""
-        return THREEJS_VIEWER_HTML.exists() and shutil.which("ffmpeg") is not None
+        """Check the in-repo WebGL viewer, FFmpeg, and Playwright runtime."""
+        try:
+            from playwright.sync_api import sync_playwright  # noqa: F401
+            playwright_ok = True
+        except Exception:
+            playwright_ok = False
+        return THREEJS_VIEWER_HTML.exists() and shutil.which("ffmpeg") is not None and playwright_ok
 
     def capabilities(self) -> List[str]:
         """Supported Three.js 3D capabilities."""
@@ -53,6 +59,10 @@ class ThreeJsEngine(BaseVideoEngine):
             missing.append(str(THREEJS_VIEWER_HTML))
         if shutil.which("ffmpeg") is None:
             missing.append("ffmpeg")
+        try:
+            from playwright.sync_api import sync_playwright  # noqa: F401
+        except Exception:
+            missing.append("playwright (Python package and Chromium runtime)")
         return missing
 
     def prepare_project(
@@ -93,7 +103,11 @@ class ThreeJsEngine(BaseVideoEngine):
         visual_identity: VisualIdentity,
         storyboard: UniversalStoryboard,
     ) -> EngineRenderResult:
-        """Prepare Three.js WebGL scene plan and report readiness."""
+        """Render dynamic storyboard scenes with the in-repo Three.js/WebGL stage.
+
+        Forma exports one topic-relevant GLB into this project's asset folder; the
+        Three.js stage animates it with the character, camera, and environment.
+        """
         prep = self.prepare_project(project_dir, brief, visual_identity, storyboard)
         if not self.is_available():
             return EngineRenderResult(
@@ -102,12 +116,121 @@ class ThreeJsEngine(BaseVideoEngine):
                 missing_dependency=", ".join(self.missing_dependencies()),
                 metadata=prep,
             )
-        return EngineRenderResult(
-            engine_name=self.name,
-            status="prepared",
-            width=brief.width,
-            height=brief.height,
-            fps=brief.fps,
-            duration_sec=float(brief.target_duration_sec),
-            metadata={**prep, "viewer_html": str(THREEJS_VIEWER_HTML)},
-        )
+        try:
+            from src.animation_studio.blocktoon_dna import load_character_dna_library
+            from src.animation_studio.blocktoon_story_gen import render_blocktoon_episode
+
+            cast = load_character_dna_library()
+            cast_by_id = {str(char.get("id")): char for char in cast}
+            actor_ids = [key for key in ("leo", "maya", "sam", "chloe") if key in cast_by_id] or list(cast_by_id)
+            context = " ".join([brief.title, brief.genre, *[s.narration for s in storyboard.scenes]])
+            chosen_prop = _choose_forma_prop(context)
+            forma_asset: Dict[str, str] | None = None
+            forma_note = "Native Three.js geometry selected because the Forma runtime is unavailable."
+            try:
+                from src.reusable_studio.forma_characters import PROP_SCRIPTS, run_forma_export
+
+                if shutil.which("node") and chosen_prop in PROP_SCRIPTS:
+                    forma_asset = run_forma_export(chosen_prop, PROP_SCRIPTS[chosen_prop], project_dir / "assets" / "forma")
+                    forma_note = "Forma generated a strict-validated project-local GLB prop."
+            except Exception as forma_exc:
+                forma_note = f"Forma prop export failed; native Three.js geometry will render instead ({type(forma_exc).__name__})."
+
+            episode_scenes = []
+            for index, scene in enumerate(storyboard.scenes):
+                actor_id = actor_ids[index % len(actor_ids)]
+                narration = scene.narration.strip()
+                visual_text = " ".join(str(scene.visual.get(key) or "") for key in ("environment", "subject", "prompt_context"))
+                context_text = f"{scene.purpose} {visual_text}".lower()
+                camera = str(scene.camera.get("shot") or "").lower()
+                valid_cameras = {"extreme_close_up", "close_up", "medium_close_up", "medium", "full_body", "wide", "establishing", "over_shoulder", "two_shot", "low_angle", "high_angle", "side_profile", "pov"}
+                camera_preset = camera if camera in valid_cameras else "medium"
+                clip = "wave" if index == 0 else "point" if any(k in context_text for k in ("reveal", "discover", "show", "explain")) else "think" if any(k in context_text for k in ("mystery", "question", "wonder")) else "gesture"
+                emotion = "surprised" if any(k in context_text for k in ("reveal", "twist", "shock")) else "curious" if any(k in context_text for k in ("mystery", "discover", "question")) else "happy"
+                glb_assets = []
+                if forma_asset:
+                    glb_assets.append({
+                        "url": f"forma://{brief.project_id}/{Path(forma_asset['glb']).name}",
+                        "local_path": forma_asset["glb"],
+                        "pos": [0.82, 0.0, 0.15], "to_pos": [0.68, 0.0, 0.15],
+                        "rot_x": 1.5707963, "rot_y": 0.15, "userScale": 0.2, "clip": "idle",
+                    })
+                episode_scenes.append({
+                    "id": scene.id,
+                    "env": _choose_environment(context_text),
+                    "mood": "blocktoon_dusk" if visual_identity.lighting_model.startswith("dramatic") else "blocktoon_daylight",
+                    "camera_preset": camera_preset,
+                    "dur": max(1.5, round(scene.end - scene.start, 2)),
+                    "actors": [{"char": actor_id, "pos": [0.0, 0.0, 0.0], "clip": clip, "emotion": emotion}],
+                    "dialogue": [{"char": actor_id, "text": narration, "at": 0.2}],
+                    "voice": cast_by_id[actor_id].get("voice", {}),
+                    "glb_assets": glb_assets,
+                    "vehicles": [], "story_props": [],
+                    "sub_config": {"style": "tech_lime", "yRatio": 0.76, "maxWordsPerLine": 3, "sizeRatio": 0.027},
+                })
+
+            episode = {"episode_id": brief.project_id, "title": brief.title, "preset": "BLOCKTOON STORYTIME 3D", "scenes": episode_scenes}
+            out_mp4 = project_dir / "output" / f"{brief.project_id}_3d.mp4"
+            preview_path = project_dir / "output" / "preview_3d.png"
+            with tempfile.TemporaryDirectory(prefix="uavs-3d-", dir=str(project_dir)) as scratch:
+                rendered_path = render_blocktoon_episode(
+                    episode, width=brief.width, height=brief.height, fps=brief.fps,
+                    output_path=out_mp4, work_dir=Path(scratch), preview_path=preview_path,
+                )
+            if not rendered_path.is_file() or rendered_path.stat().st_size < 4096:
+                raise RuntimeError("Three.js returned without a usable MP4.")
+            return EngineRenderResult(
+                engine_name=self.name, status="rendered", output_path=str(rendered_path),
+                cover_path=str(preview_path) if preview_path.is_file() else "",
+                width=brief.width, height=brief.height, fps=brief.fps,
+                duration_sec=float(sum(scene["dur"] for scene in episode_scenes)),
+                metadata={**prep, "viewer_html": str(THREEJS_VIEWER_HTML), "renderer": "threejs_webgl_playwright_ffmpeg", "forma_asset": forma_asset or {}, "forma_status": forma_note, "model_usage": "none", "preview_path": str(preview_path)},
+            )
+        except Exception as exc:
+            debug: Dict[str, Any] = {
+                "attempted": True,
+                "stage": "threejs_render",
+                "exception": type(exc).__name__,
+                "source": "render_exception",
+            }
+            try:
+                from src.web_studio.hf_gpu_service import diagnose_render_failure
+
+                debug["local_model"] = diagnose_render_failure(
+                    str(exc),
+                    {"engine": self.name, "project_id": brief.project_id, "scene_count": len(storyboard.scenes)},
+                )
+            except Exception as debug_exc:
+                debug["local_model"] = {"ok": False, "error": f"Local debugger unavailable: {type(debug_exc).__name__}: {debug_exc}"}
+            return EngineRenderResult(
+                engine_name=self.name, status="error", width=brief.width, height=brief.height, fps=brief.fps,
+                metadata={**prep, "renderer": "threejs_webgl_playwright_ffmpeg", "auto_debug": debug},
+                error=f"Three.js rendering failed: {type(exc).__name__}: {exc}",
+            )
+
+
+def _choose_environment(context: str) -> str:
+    choices = {
+        "classroom": ("class", "school", "teacher", "student", "exam"),
+        "playground": ("playground", "outside", "garden"),
+        "house_interior": ("house", "home", "family", "living room"),
+        "bedroom": ("bedroom", "dream", "sleep"),
+        "kitchen": ("kitchen", "cook", "food", "recipe"),
+        "city_street": ("city", "street", "traffic", "urban"),
+        "restaurant": ("restaurant", "cafe", "dining"),
+        "park": ("forest", "field", "meadow", "nature"),
+        "office": ("office", "lab", "laboratory", "studio", "workshop", "technology", "computer", "server"),
+    }
+    return next((env for env, words in choices.items() if any(word in context for word in words)), "office")
+
+
+def _choose_forma_prop(context: str) -> str:
+    choices = {
+        "clock_3d": ("clock", "watch", "time", "hour", "minute"),
+        "smartphone_3d": ("phone", "mobile", "smartphone", "screen", "app", "qr", "code"),
+        "mic_3d": ("voice", "singer", "speaker", "podcast", "microphone", "audio"),
+        "trophy_3d": ("award", "win", "champion", "prize", "trophy"),
+        "briefcase_3d": ("business", "money", "company", "bank", "briefcase"),
+        "chai_cup_3d": ("chai", "tea", "coffee", "cup", "drink"),
+    }
+    return next((prop for prop, words in choices.items() if any(word in context.lower() for word in words)), "smartphone_3d")

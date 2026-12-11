@@ -17,7 +17,8 @@ window.HybridDirector = (function () {
     const anims = gltf.animations || [];
     const mixer = anims.length > 0 ? new THREE.AnimationMixer(model) : null;
     const rawBox = new THREE.Box3().setFromObject(model);
-    const rawH = Math.max(0.001, rawBox.max.y - rawBox.min.y);
+    const rawSize = rawBox.getSize(new THREE.Vector3());
+    const rawH = Math.max(0.001, rawSize.x, rawSize.y, rawSize.z);
     const normScale = 1.55 / rawH;
     glbCache[key] = { model, mixer, anims, activeName: "", normScale };
   }
@@ -190,7 +191,7 @@ window.HybridDirector = (function () {
       const gs = (entry.normScale || 1.0) * (gSpec.userScale || 1.0);
       entry.model.position.set(C.lerp(gp[0], gto[0], easeP), C.lerp(gp[1], gto[1], easeP), C.lerp(gp[2], gto[2], easeP));
       entry.model.scale.set(gs, gs, gs);
-      entry.model.rotation.y = gSpec.rot_y || 0;
+      entry.model.rotation.set(gSpec.rot_x || 0, gSpec.rot_y || 0, gSpec.rot_z || 0);
       _pickGlbClip(entry, gSpec.clip || "walk");
       if (entry.mixer) entry.mixer.setTime(localTime * (gSpec.speed || 1.0));
       dynamicObjects.push(entry.model);
@@ -242,7 +243,11 @@ window.HybridDirector = (function () {
 
     // Dynamic Moving Camera tracking character's live position across the shot
     const preset = BC.CAMERA_PRESETS[shot.camera_preset || "medium"] || BC.CAMERA_PRESETS.medium;
-    const primaryObj = dynamicObjects[0];
+    // Keep dialogue actor as the camera target when Forma/GLB props are staged
+    // before the character in the scene graph.
+    const primaryObj = (actors.length && blocktoonChars[actors[0].char])
+      ? blocktoonChars[actors[0].char].root
+      : dynamicObjects[0];
     const focus = shot.focus || (
       shot.camera_preset === "two_shot"
         ? [0, 0, 0]

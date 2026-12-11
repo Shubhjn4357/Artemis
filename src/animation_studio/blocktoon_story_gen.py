@@ -133,14 +133,16 @@ def generate_storytime_episode(category: str = "Mystery", custom_topic: str = ""
     }
 
 
-def render_blocktoon_episode(episode: Dict[str, Any], width: int = 1080, height: int = 1920, fps: int = 30) -> Path:
+def render_blocktoon_episode(episode: Dict[str, Any], width: int = 1080, height: int = 1920, fps: int = 30, *, output_path: Path | None = None, work_dir: Path | None = None, preview_path: Path | None = None) -> Path:
     """Renders a complete Vertical 9:16 Blocktoon Storytime episode via Three.js + FFmpeg."""
     from playwright.sync_api import sync_playwright
 
     cast = load_character_dna_library()
     ep_id = episode["episode_id"]
-    out_mp4 = EPISODES_DIR / f"{ep_id}.mp4"
-    wav_path = ANIMATION_WORKSPACE_DIR / f"{ep_id}.wav"
+    out_mp4 = Path(output_path) if output_path else EPISODES_DIR / f"{ep_id}.mp4"
+    scratch_dir = Path(work_dir) if work_dir else ANIMATION_WORKSPACE_DIR
+    scratch_dir.mkdir(parents=True, exist_ok=True)
+    wav_path = scratch_dir / f"{ep_id}.wav"
 
     # Build audio track + lip-sync envelopes
     total_dur = sum(float(s["dur"]) for s in episode["scenes"])
@@ -173,7 +175,7 @@ def render_blocktoon_episode(episode: Dict[str, Any], width: int = 1080, height:
     hw = detect_hw_accel()
     enc = list(QSV_ENCODER_ARGS) if hw.get("qsv_available") else list(CPU_ENCODER_ARGS)
     pix = "nv12" if hw.get("qsv_available") else "yuv420p"
-    log_p = ANIMATION_WORKSPACE_DIR / f"{ep_id}.ffmpeg.log"
+    log_p = scratch_dir / f"{ep_id}.ffmpeg.log"
 
     p = sync_playwright().start()
     b = p.chromium.launch(headless=True, args=["--use-gl=angle", "--use-angle=d3d11", "--enable-webgl", "--ignore-gpu-blocklist"])
@@ -184,10 +186,26 @@ def render_blocktoon_episode(episode: Dict[str, Any], width: int = 1080, height:
     from src.animation_studio.asset_importer import ASSETS_GLB_DIR
     glb_urls = sorted({g["url"] for sc in episode["scenes"] for g in sc.get("glb_assets", []) if g.get("url")})
     for g_url in glb_urls:
-        g_file = ASSETS_GLB_DIR / Path(g_url).name
+        local_path = next(
+            (Path(str(g.get("local_path"))) for sc in episode["scenes"] for g in sc.get("glb_assets", [])
+             if g.get("url") == g_url and g.get("local_path")),
+            None,
+        )
+        g_file = local_path if local_path and local_path.is_file() else ASSETS_GLB_DIR / Path(g_url).name
         if g_file.exists():
             g_b64 = base64.b64encode(g_file.read_bytes()).decode("ascii")
             pg.evaluate("([k, b]) => window.HybridDirector.preloadGlbBase64(k, b)", [g_url, g_b64])
+
+    if preview_path and episode["scenes"]:
+        first = episode["scenes"][0]
+        first_dialogue = first.get("dialogue", [{}])[0]
+        data_url = pg.evaluate(
+            "([s, d]) => window.stepShotFrame(s, 0.55, d, 0.0, 'Neutral')",
+            [first, {"char": first_dialogue.get("char", "leo"), "text": first_dialogue.get("text", "")}],
+        )
+        preview = Path(preview_path)
+        preview.parent.mkdir(parents=True, exist_ok=True)
+        preview.write_bytes(base64.b64decode(data_url.split(",", 1)[1]))
 
     log_fh = open(log_p, "w", encoding="utf-8")
     proc = subprocess.Popen(
