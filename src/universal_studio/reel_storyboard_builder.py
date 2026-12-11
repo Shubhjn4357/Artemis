@@ -316,7 +316,8 @@ def transcribe_jumpcut_captions(video_path: Path) -> List[Dict[str, Any]]:
     with wave.open(str(wav), "rb") as wf:
         pcm = wf.readframes(wf.getnframes())
     audio_np = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
-    model = WhisperModel("base", device="cpu", compute_type="int8")
+    from src.transcribe import resolve_cached_whisper_model
+    model = WhisperModel(resolve_cached_whisper_model("base"), device="cpu", compute_type="int8")
     segments, _ = model.transcribe(
         audio_np,
         language="en",

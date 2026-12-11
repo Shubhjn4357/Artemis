@@ -15,6 +15,11 @@ interface GpuModelInfo {
   role: string;
   size_gb: number;
   description: string;
+  cached?: boolean;
+  complete?: boolean;
+  runtime_supported?: boolean;
+  download_supported?: boolean;
+  integrity?: { file_count?: number; size_bytes?: number; missing?: string[] };
 }
 
 interface VideoModelPipelineItem {
@@ -34,6 +39,15 @@ interface StorageBucketInfo {
   free_gb: number;
   total_gb: number;
   cached_models: string[];
+  incomplete_models?: Array<{ model_id: string; missing: string[] }>;
+  installed_model_inventory?: Array<{
+    model_id: string;
+    cached: boolean;
+    complete: boolean;
+    file_count: number;
+    size_bytes: number;
+    missing: string[];
+  }>;
   zerogpu_available: boolean;
   error?: string;
 }
@@ -42,7 +56,7 @@ export function CloudGpuModelsSettings() {
   const [storage, setStorage] = useState<StorageBucketInfo | null>(null);
   const [models, setModels] = useState<GpuModelInfo[]>([]);
   const [videoModels, setVideoModels] = useState<VideoModelPipelineItem[]>([]);
-  const [localRuntime, setLocalRuntime] = useState<{ ffmpeg?: boolean; whisper?: boolean; ollama_available?: boolean } | null>(null);
+  const [localRuntime, setLocalRuntime] = useState<{ ffmpeg?: boolean; whisper?: boolean; whisper_ready?: boolean; whisper_model?: string; ollama_available?: boolean } | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -108,6 +122,8 @@ export function CloudGpuModelsSettings() {
         setLocalRuntime({
           ffmpeg: Boolean(media.ffmpeg),
           whisper: Boolean(whisper.available),
+          whisper_ready: Boolean(whisper.model_cached_and_complete),
+          whisper_model: String(whisper.selected_model_id || ""),
           ollama_available: Boolean(ollama.available),
         });
       }
@@ -309,7 +325,7 @@ export function CloudGpuModelsSettings() {
           )}
           {localRuntime && (
             <Badge variant="secondary" className="border-0 bg-muted/60">
-              FFmpeg: {localRuntime.ffmpeg ? "OK" : "Missing"} · Whisper: {localRuntime.whisper ? "OK" : "Missing"}
+              FFmpeg: {localRuntime.ffmpeg ? "OK" : "Missing"} · Whisper runtime: {localRuntime.whisper ? "OK" : "Missing"} · {localRuntime.whisper_model || "Whisper model"}: {localRuntime.whisper_ready ? "verified cache" : "not cached"}
             </Badge>
           )}
         </div>
@@ -356,6 +372,18 @@ export function CloudGpuModelsSettings() {
         </div>
       )}
 
+      {storage?.installed_model_inventory?.length ? (
+        <div className="space-y-1 rounded-xl border border-border/50 bg-background/50 p-3 text-xs">
+          <p className="font-semibold text-foreground">Detected local Hugging Face cache</p>
+          {storage.installed_model_inventory.map((m) => (
+            <p key={m.model_id} className={m.complete ? "text-emerald-500" : "text-amber-500"}>
+              {m.complete ? "Verified" : "Incomplete"} · {m.model_id} · {m.file_count} files · {(m.size_bytes / (1024 ** 3)).toFixed(1)} GB
+              {!m.complete && m.missing.length ? ` · Missing: ${m.missing.slice(0, 3).join(", ")}` : ""}
+            </p>
+          ))}
+        </div>
+      ) : null}
+
       {models.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {models.map((m) => {
@@ -367,16 +395,27 @@ export function CloudGpuModelsSettings() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-foreground truncate">{m.name}</span>
                     <Badge variant={isCached ? "default" : "secondary"} className="border-0 shrink-0">
-                      {m.size_gb} GB
+                      {isCached ? "Verified" : m.size_gb + " GB"}
                     </Badge>
                   </div>
                   <p className="mt-1 text-[11px] text-muted-foreground">{m.description}</p>
+                  {isCached && m.integrity && (
+                    <p className="mt-1 text-[10px] text-emerald-500">
+                      {m.integrity.file_count ?? 0} files · {((m.integrity.size_bytes ?? 0) / (1024 ** 3)).toFixed(1)} GB present · snapshot complete
+                    </p>
+                  )}
+                  {m.runtime_supported === false && (
+                    <p className="mt-1 text-[10px] text-amber-500">Cached weights cannot be used by a supported app runtime.</p>
+                  )}
+                  {!isCached && m.integrity?.missing?.length ? (
+                    <p className="mt-1 text-[10px] text-amber-500">Cache incomplete: {m.integrity.missing.join(", ")}</p>
+                  ) : null}
                 </div>
                 <Button
                   type="button"
                   size="sm"
                   variant={isCached ? "secondary" : "default"}
-                  disabled={busy}
+                  disabled={busy || m.download_supported === false}
                   onClick={() => void downloadAction.run(m.id)}
                   className="h-8 w-full text-xs"
                 >
@@ -387,6 +426,10 @@ export function CloudGpuModelsSettings() {
                   ) : isCached ? (
                     <>
                       <CheckCircle2 className="mr-1.5 size-3.5 text-emerald-400" /> Cached in Storage
+                    </>
+                  ) : m.download_supported === false ? (
+                    <>
+                      <AlertCircle className="mr-1.5 size-3.5" /> No supported loader
                     </>
                   ) : (
                     <>

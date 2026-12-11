@@ -34,6 +34,27 @@ MODEL_MAP = {
 }
 
 
+def resolve_cached_whisper_model(model_id: str) -> str:
+    """Resolve a CTranslate2 model to a complete local snapshot; never download on inference."""
+    candidate = Path(model_id).expanduser()
+    if candidate.is_dir():
+        return str(candidate.resolve())
+    aliases = {
+        "tiny": "Systran/faster-whisper-tiny",
+        "base": "Systran/faster-whisper-base",
+        "small": "Systran/faster-whisper-small",
+        "medium": "Systran/faster-whisper-medium",
+        "large-v3": "Systran/faster-whisper-large-v3",
+    }
+    repo_id = aliases.get(model_id, model_id)
+    from src.web_studio.hf_gpu_service import inspect_cached_model
+    integrity = inspect_cached_model(repo_id)
+    if not integrity["complete"]:
+        missing = ", ".join(integrity.get("missing") or ["model snapshot"])
+        raise RuntimeError(f"Whisper model {repo_id} is not fully cached ({missing}); inference did not download files.")
+    return str(integrity["path"])
+
+
 def format_srt_timestamp(seconds: float) -> str:
     """
     Formats seconds into standard SRT timestamp format (HH:MM:SS,mmm).
@@ -75,7 +96,8 @@ def transcribe_video(
     default_model_id, lang_code = MODEL_MAP[lang_key]
     model_id = model_size if model_size else default_model_id
 
-    print(f"[Transcribe] Loading native CTranslate2 int8: '{model_id}' (cpu_threads=4, num_workers=1)...")
+    local_model_path = resolve_cached_whisper_model(model_id)
+    print(f"[Transcribe] Loading verified local CTranslate2 int8: '{model_id}' (cpu_threads=4, num_workers=1)...")
     print(f"[Transcribe] Mode: '{lang_key}' | Inference language: {lang_code}")
 
     hinglish_prompt = (
@@ -84,7 +106,7 @@ def transcribe_video(
     )
 
     model = WhisperModel(
-        model_id,
+        local_model_path,
         device="cpu",
         compute_type="int8",
         cpu_threads=4,
@@ -114,7 +136,8 @@ def transcribe_video(
             lang_key = "hinglish"
             hi_model_id, hi_code = MODEL_MAP["hinglish"]
             print(f"[Transcribe] Prioritizing Hinglish CT2 model '{hi_model_id}' for '{detected_lang}' speech...")
-            model = WhisperModel(hi_model_id, device="cpu", compute_type="int8", cpu_threads=4, num_workers=1)
+            hi_model_path = resolve_cached_whisper_model(hi_model_id)
+            model = WhisperModel(hi_model_path, device="cpu", compute_type="int8", cpu_threads=4, num_workers=1)
             segments_iter, info = model.transcribe(
                 str(video_or_audio_path),
                 language=hi_code,

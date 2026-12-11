@@ -334,21 +334,20 @@ def _try_llm_story(
         f"Variation seed: {variation_seed}"
     )
 
-    for fn, label in ((_call_gemini, "gemini"),):
-        res = fn(sys_msg, user_msg)
-        if res and res.get("scenes"):
-            return res, label
+    try:
+        from src.web_studio.hf_gpu_service import run_gpu_edit_plan, select_cached_story_model
+        local_model = select_cached_story_model()
+        if local_model:
+            q_res = run_gpu_edit_plan(user_msg, model_id=local_model["model_id"], sys_prompt=sys_msg)
+            plan = q_res.get("plan")
+            if q_res.get("ok") and isinstance(plan, dict) and plan.get("scenes"):
+                return plan, f"local_hf:{local_model['model_id']}"
+    except Exception:
+        pass
 
-    if Path("/data").is_dir():
-        try:
-            from src.web_studio.hf_gpu_service import is_qwen_warm, run_gpu_edit_plan
-            if not interactive_chat or is_qwen_warm():
-                q_res = run_gpu_edit_plan(user_msg, sys_prompt=sys_msg)
-                plan = q_res.get("plan")
-                if isinstance(plan, dict) and plan.get("scenes"):
-                    return plan, "qwen_hf_gpu"
-        except Exception:
-            pass
+    res = _call_gemini(sys_msg, user_msg)
+    if res and res.get("scenes"):
+        return res, "gemini"
 
     c_res, c_name = _call_openai_compat(sys_msg, user_msg)
     if c_res and c_res.get("scenes"):

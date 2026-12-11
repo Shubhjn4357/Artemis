@@ -37,12 +37,16 @@ def get_models_health(store: AutopilotStore) -> Dict[str, Any]:
     """Reports storage bucket, cached /data models, ZeroGPU readiness, and latest benchmarks."""
     storage = get_storage_bucket_info()
     cached = set(storage.get("cached_models", []))
+    inventory = {entry["model_id"]: entry for entry in storage.get("model_inventory", [])}
     models_status: List[Dict[str, Any]] = []
     for m in RECOMMENDED_MODELS:
         models_status.append(
             {
                 **m,
                 "cached": m["id"] in cached,
+                "complete": bool(inventory.get(m["id"], {}).get("complete")),
+                "usable": bool(inventory.get(m["id"], {}).get("complete")) and bool(m.get("runtime_supported", True)),
+                "integrity": inventory.get(m["id"], {}),
                 "optional": m["role"] == "video_gen",
             }
         )
@@ -62,34 +66,53 @@ def benchmark_installed_models(store: AutopilotStore, run_live_load: bool = Fals
     """Benchmarks each recommended model for cache presence, load readiness, and schema validity."""
     storage = get_storage_bucket_info()
     cached = set(storage.get("cached_models", []))
-    device = "cuda" if storage.get("zerogpu_available") else "cpu"
+    device = "not_loaded"
     results: List[Dict[str, Any]] = []
 
     for m in RECOMMENDED_MODELS:
         mid = m["id"]
         is_cached = mid in cached
         t0 = time.time()
-        valid = is_cached
-        notes = "Cached in /data/hf_cache" if is_cached else "Not yet downloaded to /data/hf_cache; CPU/programmatic fallback active"
+        runtime_supported = bool(m.get("runtime_supported", True))
+        valid = is_cached and runtime_supported
+        notes = (
+            "Complete snapshot verified; inference not requested"
+            if is_cached and runtime_supported
+            else "Weights may be cached, but this app has no supported loader"
+            if is_cached
+            else "Missing or incomplete snapshot; model will not be loaded"
+        )
+        cold_load_sec = None
+        warm_inference_sec = None
+        memory_mb = 0.0
 
-        if run_live_load and is_cached and m["role"] == "edit_llm":
+        if run_live_load and is_cached and m["role"] in {"edit_llm", "story_llm"}:
             try:
                 from src.web_studio.hf_gpu_service import run_gpu_edit_plan
-                out = run_gpu_edit_plan("Short 30s explainer test", model_id=mid)
+                out = run_gpu_edit_plan(
+                    "Write a concise test story as JSON with hook and three distinct scenes about a lost signal finding its way home.",
+                    model_id=mid,
+                    sys_prompt="Return JSON only with hook and scenes array. Every scene must have unique narration, purpose, action, location, and duration_sec.",
+                )
                 valid = bool(out.get("ok"))
-                notes = f"Live inference completed ({out.get('device', device)})"
+                device = str(out.get("device") or "not_reported")
+                cold_load_sec = float(out["load_sec"]) if out.get("load_sec") is not None else None
+                warm_inference_sec = float(out["inference_sec"]) if out.get("inference_sec") is not None else None
+                memory_mb = float(out.get("peak_memory_mb") or 0.0)
+                notes = f"Live local inference {'passed' if valid else 'failed'} ({out.get('device', device)}); cache integrity verified"
+                if not valid:
+                    notes += f": {out.get('error') or 'invalid model output'}"
             except Exception as exc:
                 valid = False
-                notes = f"Live inference unavailable: {exc}"
+                notes = f"Live local inference failed: {exc}"
 
-        elapsed = round(time.time() - t0, 3)
         rec = {
             "id": f"bm-{uuid.uuid4().hex[:8]}",
             "model_id": mid,
             "device": device,
-            "cold_load_sec": elapsed,
-            "warm_inference_sec": round(elapsed * 0.4, 3),
-            "memory_mb": 0.0,
+            "cold_load_sec": cold_load_sec,
+            "warm_inference_sec": warm_inference_sec,
+            "memory_mb": memory_mb,
             "valid_output": 1 if valid else 0,
             "notes": notes,
             "benchmarked_at": utc_now_iso(),

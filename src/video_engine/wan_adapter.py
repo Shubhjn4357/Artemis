@@ -20,13 +20,12 @@ def audit_wan_capabilities() -> Dict[str, Any]:
     """Honest runtime audit of Wan 2.2 / Wan 2.1 / ComfyUI / ZeroGPU Space capabilities."""
     from utils.hw_accel import fast_cuda_probe
 
-    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
+    from src.web_studio.hf_gpu_service import inspect_cached_model
     comfy_url = is_comfyui_available()
     cuda_ok, vram_gb = fast_cuda_probe()
 
     def _cached(repo: str) -> bool:
-        slug = repo.replace("/", "--")
-        return (cache_dir / slug).exists() or (cache_dir / "hub" / f"models--{slug}").exists()
+        return bool(inspect_cached_model(repo)["complete"])
 
     return {
         "checkpoint_wan22_gguf_comfy": {"available": bool(comfy_url), "image_to_video": True, "max_frames": 81, "quantization": "GGUF Q4/Q8"},
@@ -129,9 +128,9 @@ def generate_shot_clip(
                 "fallback_reason": fallback_reason,
             }
 
-    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
-    hf_wan22 = (cache_dir / "Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists()
-    hf_wan21 = (cache_dir / "Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists()
+    from src.web_studio.hf_gpu_service import inspect_cached_model
+    hf_wan22 = inspect_cached_model("Wan-AI/Wan2.2-TI2V-5B-Diffusers")["complete"]
+    hf_wan21 = inspect_cached_model("Wan-AI/Wan2.1-T2V-1.3B-Diffusers")["complete"]
     if engine_choice in ("auto", "wan22_comfy") and (hf_wan22 or hf_wan21):
         from src.web_studio.hf_gpu_service import run_gpu_video_generation
 

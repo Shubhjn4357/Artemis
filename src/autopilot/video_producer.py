@@ -154,9 +154,9 @@ def generate_scene_clips_with_continuity(
     )
 
     comfy_url = is_comfyui_available()
-    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
-    hf_wan22 = (cache_dir / "Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists()
-    hf_wan21 = (cache_dir / "Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists()
+    from src.web_studio.hf_gpu_service import inspect_cached_model
+    hf_wan22 = inspect_cached_model("Wan-AI/Wan2.2-TI2V-5B-Diffusers")["complete"]
+    hf_wan21 = inspect_cached_model("Wan-AI/Wan2.1-T2V-1.3B-Diffusers")["complete"]
     remote_engines = {"minimax_h3", "pi_h3", "ltx_25", "ltx_distilled"}
     use_remote_space = video_model in remote_engines
 

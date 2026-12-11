@@ -17,9 +17,11 @@ from src.config import OUTPUT_DIR, WORKSPACE_DIR
 
 try:
     import spaces  # type: ignore
-    HAS_ZEROGPU = True
+    _SPACES_INSTALLED = True
 except Exception:
-    HAS_ZEROGPU = False
+    _SPACES_INSTALLED = False
+
+HAS_ZEROGPU = bool(_SPACES_INSTALLED and os.getenv("SPACE_ID"))
 
 if not HAS_ZEROGPU:
     class _NoopSpaces:
@@ -36,11 +38,20 @@ if not HAS_ZEROGPU:
 
 RECOMMENDED_MODELS: List[Dict[str, Any]] = [
     {
+        "id": "Qwen/Qwen2.5-7B-Instruct",
+        "name": "Qwen 2.5 7B Instruct (Story Writer)",
+        "role": "story_llm",
+        "size_gb": 15.2,
+        "description": "Higher quality local story and research-to-script model; optional download, needs GPU memory.",
+        "runtime_supported": True,
+    },
+    {
         "id": "Qwen/Qwen2.5-1.5B-Instruct",
         "name": "Qwen 2.5 1.5B Instruct",
         "role": "edit_llm",
         "size_gb": 3.1,
         "description": "Fast JSON video edit plans, viral hooks, and captions.",
+        "runtime_supported": True,
     },
     {
         "id": "Qwen/Qwen2.5-VL-3B-Instruct",
@@ -48,6 +59,7 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "role": "vision_llm",
         "size_gb": 6.4,
         "description": "Watches video frames and writes scene-aware cut & effect plans.",
+        "runtime_supported": True,
     },
     {
         "id": "QuantStack/Wan2.2-I2V-A14B-GGUF",
@@ -55,6 +67,8 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "role": "video_gen",
         "size_gb": 7.8,
         "description": "ComfyUI-GGUF quantized Wan 2.2 Image-to-Video model for character-consistent 4n+1 animation.",
+        "runtime_supported": False,
+        "download_supported": False,
     },
     {
         "id": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
@@ -62,6 +76,7 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "role": "video_gen",
         "size_gb": 10.2,
         "description": "Fast hybrid text+image-to-video diffusion model supporting 81-frame 4n+1 chunks.",
+        "runtime_supported": True,
     },
     {
         "id": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
@@ -69,13 +84,16 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "role": "video_gen",
         "size_gb": 5.2,
         "description": "Lightweight local text-to-video generator for animated clips & B-roll.",
+        "runtime_supported": True,
     },
     {
         "id": "sand-ai/MAGI-2-preview",
         "name": "Magi-2 Preview (114B/6B MoE)",
         "role": "video_gen",
-        "size_gb": 228.0,
-        "description": "114B total / 6B active MoE audio-video model for text-to-video and image-to-video clips.",
+        "size_gb": 307.0,
+        "description": "Large experimental audio-video checkpoint; this app has no compatible local loader, so do not download it here.",
+        "runtime_supported": False,
+        "download_supported": False,
     },
     {
         "id": "Systran/faster-whisper-small",
@@ -83,14 +101,138 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "role": "speech",
         "size_gb": 0.5,
         "description": "Fast speech transcription and word-level subtitle timing.",
+        "runtime_supported": True,
+    },
+    {
+        "id": "collabora/faster-whisper-small-hindi",
+        "name": "Faster Whisper Small Hindi",
+        "role": "speech",
+        "size_gb": 0.5,
+        "description": "Hindi ASR used by the Hindi transcription route; optional download when that cache is missing.",
+        "runtime_supported": True,
     },
 ]
+
+
+def get_hf_cache_dir() -> Path:
+    """Use the configured HF cache, the mounted Space volume, or the standard local cache."""
+    if os.getenv("HF_HOME"):
+        return Path(os.environ["HF_HOME"])
+    return Path("/data/hf_cache") if Path("/data").is_dir() else Path.home() / ".cache" / "huggingface"
+
+
+def inspect_cached_model(model_id: str, cache_dir: str | Path | None = None) -> Dict[str, Any]:
+    """Verify a cached HF snapshot has usable config, tokenizer, and complete weight shards."""
+    root = Path(cache_dir) if cache_dir is not None else get_hf_cache_dir()
+    slug = model_id.replace("/", "--")
+    hub_repo = root / "hub" / f"models--{slug}"
+    direct_repo = root / slug
+    snapshot: Path | None = None
+    if hub_repo.is_dir():
+        ref = hub_repo / "refs" / "main"
+        if ref.is_file():
+            try:
+                candidate = hub_repo / "snapshots" / ref.read_text(encoding="utf-8").strip()
+                if candidate.is_dir():
+                    snapshot = candidate
+            except OSError:
+                pass
+        if snapshot is None:
+            snapshots = [p for p in (hub_repo / "snapshots").glob("*") if p.is_dir()]
+            if snapshots:
+                snapshot = max(snapshots, key=lambda p: p.stat().st_mtime)
+    if snapshot is None and direct_repo.is_dir():
+        snapshot = direct_repo
+
+    if snapshot is None:
+        return {"model_id": model_id, "cached": False, "complete": False, "path": None, "file_count": 0, "size_bytes": 0, "missing": ["snapshot"]}
+
+    files = [p for p in snapshot.rglob("*") if p.is_file()]
+    names = {p.relative_to(snapshot).as_posix() for p in files}
+    role = next((m.get("role") for m in RECOMMENDED_MODELS if m["id"] == model_id), "")
+    if not role:
+        low_id = model_id.lower()
+        role = "speech" if "whisper" in low_id else "video_gen" if any(token in low_id for token in ("wan", "magi", "gguf")) else "edit_llm"
+    weights = [n for n in names if n.endswith((".safetensors", ".bin", ".pt", ".gguf", "model.bin"))]
+    if role == "video_gen" and model_id.endswith("GGUF"):
+        required = []
+        config_present = True
+        weights = [n for n in names if n.endswith(".gguf")]
+    elif role == "video_gen" and model_id.startswith("sand-ai/"):
+        required = []
+        config_present = any(n.endswith("config.json") for n in names)
+        if not any(n.endswith(".safetensors.index.json") for n in names):
+            required.append("safetensors weight index")
+    elif role == "video_gen":
+        required = []
+        if not any(n.endswith("model_index.json") for n in names):
+            required.append("model_index.json")
+        config_present = any(n.endswith("config.json") for n in names)
+    elif role == "speech":
+        required = ["config.json", "tokenizer.json", "vocabulary.txt"]
+        config_present = True
+        weights = [n for n in names if n.endswith("model.bin")]
+    else:
+        required = ["config.json", "tokenizer_config.json"]
+        if role == "vision_llm":
+            required += ["tokenizer.json"]
+            processor_present = any(n.endswith(("preprocessor_config.json", "processor_config.json")) for n in names)
+            if not processor_present:
+                required.append("preprocessor_config.json or processor_config.json")
+        else:
+            required.append("tokenizer.json")
+        config_present = "config.json" in names
+
+    missing = [name for name in required if name not in names and " or " not in name]
+    if not config_present and "config.json" not in missing:
+        missing.append("config.json")
+    if not weights:
+        missing.append("model weights")
+
+    # Safetensors/PyTorch indexes enumerate every shard. Require each shard before calling a model complete.
+    for index_path in (p for p in files if p.name.endswith((".safetensors.index.json", ".bin.index.json"))):
+        try:
+            index_data = json.loads(index_path.read_text(encoding="utf-8"))
+            shard_names = set((index_data.get("weight_map") or {}).values())
+            for shard in shard_names:
+                rel = (index_path.parent / shard).relative_to(snapshot).as_posix()
+                if rel not in names:
+                    missing.append(f"weight shard {rel}")
+        except (OSError, ValueError, TypeError):
+            missing.append(f"invalid weight index {index_path.name}")
+
+    broken_links = [str(p.relative_to(snapshot)) for p in snapshot.rglob("*") if p.is_symlink() and not p.exists()]
+    incomplete = list(hub_repo.glob("blobs/*.incomplete")) if hub_repo.is_dir() else []
+    if broken_links:
+        missing.append(f"{len(broken_links)} broken cache link(s)")
+    if incomplete:
+        missing.append(f"{len(incomplete)} incomplete download(s)")
+    unique_targets: set[str] = set()
+    size_bytes = 0
+    for p in files:
+        try:
+            resolved = str(p.resolve())
+            if resolved not in unique_targets:
+                unique_targets.add(resolved)
+                size_bytes += p.stat().st_size
+        except OSError:
+            continue
+    missing = list(dict.fromkeys(missing))
+    return {
+        "model_id": model_id,
+        "cached": True,
+        "complete": not missing,
+        "path": str(snapshot),
+        "file_count": len(files),
+        "size_bytes": size_bytes,
+        "missing": missing,
+    }
 
 
 def get_storage_bucket_info() -> Dict[str, Any]:
     data_dir = Path("/data")
     mounted = data_dir.is_dir()
-    hf_cache = Path(os.getenv("HF_HOME", str(data_dir / "hf_cache" if mounted else WORKSPACE_DIR / "hf_cache")))
+    hf_cache = get_hf_cache_dir()
     disk_target = data_dir if mounted else WORKSPACE_DIR
     try:
         usage = shutil.disk_usage(str(disk_target))
@@ -100,7 +242,9 @@ def get_storage_bucket_info() -> Dict[str, Any]:
         free_gb, total_gb = 0.0, 0.0
 
     cached_models: List[str] = []
+    incomplete_models: List[Dict[str, Any]] = []
     seen_cached: set[str] = set()
+    discovered_ids: set[str] = set()
     hub_dir = hf_cache / "hub"
     if hub_dir.is_dir():
         try:
@@ -109,7 +253,7 @@ def get_storage_bucket_info() -> Dict[str, Any]:
                     repo_name = entry.name[len("models--") :].replace("--", "/", 1)
                     if repo_name and repo_name not in seen_cached:
                         seen_cached.add(repo_name)
-                        cached_models.append(repo_name)
+                        discovered_ids.add(repo_name)
         except Exception:
             pass
     if hf_cache.is_dir():
@@ -120,9 +264,18 @@ def get_storage_bucket_info() -> Dict[str, Any]:
                     repo_name = raw.replace("--", "/", 1)
                     if repo_name and repo_name not in seen_cached:
                         seen_cached.add(repo_name)
-                        cached_models.append(repo_name)
+                        discovered_ids.add(repo_name)
         except Exception:
             pass
+
+    inventory_by_id = {model["id"]: inspect_cached_model(model["id"], hf_cache) for model in RECOMMENDED_MODELS}
+    installed_inventory = [
+        inventory_by_id.get(model_id) or inspect_cached_model(model_id, hf_cache)
+        for model_id in sorted(discovered_ids)
+    ]
+    inventory = list(inventory_by_id.values())
+    cached_models = [item["model_id"] for item in installed_inventory if item["complete"]]
+    incomplete_models = [item for item in inventory if item["cached"] and not item["complete"]]
 
     return {
         "bucket_mounted": mounted,
@@ -132,6 +285,9 @@ def get_storage_bucket_info() -> Dict[str, Any]:
         "free_gb": free_gb,
         "total_gb": total_gb,
         "cached_models": cached_models,
+        "incomplete_models": incomplete_models,
+        "model_inventory": inventory,
+        "installed_model_inventory": installed_inventory,
         "zerogpu_available": HAS_ZEROGPU,
     }
 
@@ -142,28 +298,46 @@ def download_model_runtime(model_id: str) -> Dict[str, Any]:
 
     from huggingface_hub import snapshot_download
 
-    allowed = {m["id"] for m in RECOMMENDED_MODELS}
+    allowed = {m["id"] for m in RECOMMENDED_MODELS if m.get("download_supported", True)}
     if model_id not in allowed:
         raise ValueError(f"Unsupported model_id: {model_id}")
 
     t0 = time.time()
-    hf_cache = os.getenv("HF_HOME", "/data/hf_cache")
+    hf_cache = get_hf_cache_dir()
     local_path = snapshot_download(repo_id=model_id, cache_dir=hf_cache)
+    integrity = inspect_cached_model(model_id, hf_cache)
+    if not integrity["complete"]:
+        raise RuntimeError(f"Model download is incomplete for {model_id}: {', '.join(integrity['missing'])}")
     return {
         "ok": True,
         "model_id": model_id,
         "local_path": local_path,
+        "integrity": integrity,
         "elapsed_sec": round(time.time() - t0, 2),
         "storage": get_storage_bucket_info(),
     }
 
 
 _QWEN_CACHE: Dict[str, Any] = {}
+_QWEN_VL_CACHE: Dict[str, Any] = {}
 _WAN_PIPE_CACHE: Dict[str, Any] = {}
 
 
 def is_qwen_warm(model_id: str = "Qwen/Qwen2.5-1.5B-Instruct") -> bool:
     return model_id in _QWEN_CACHE
+
+
+def select_cached_story_model() -> Dict[str, Any] | None:
+    """Select the strongest story model that is fully present in the mounted HF cache."""
+    storage = get_storage_bucket_info()
+    complete = set(storage.get("cached_models", []))
+    from utils.hw_accel import fast_cuda_probe
+    cuda_available, vram_gb = fast_cuda_probe()
+    if "Qwen/Qwen2.5-7B-Instruct" in complete and (HAS_ZEROGPU or (cuda_available and vram_gb >= 18.0)):
+        return {"model_id": "Qwen/Qwen2.5-7B-Instruct", "reason": "verified_cache_and_gpu_memory", "device": "zerogpu" if HAS_ZEROGPU else "cuda"}
+    if "Qwen/Qwen2.5-1.5B-Instruct" in complete:
+        return {"model_id": "Qwen/Qwen2.5-1.5B-Instruct", "reason": "verified_local_cache", "device": "zerogpu" if HAS_ZEROGPU else ("cuda" if cuda_available else "cpu")}
+    return None
 
 
 @spaces.GPU(duration=90)
@@ -172,25 +346,28 @@ def run_gpu_edit_plan(
     model_id: str = "Qwen/Qwen2.5-1.5B-Instruct",
     sys_prompt: str | None = None,
 ) -> Dict[str, Any]:
+    integrity = inspect_cached_model(model_id)
+    if not integrity["complete"]:
+        return {"ok": False, "model_id": model_id, "error": "Model is not fully cached; download it explicitly before inference.", "integrity": integrity}
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    cache_dir = os.getenv("HF_HOME", "/data/hf_cache")
+    cache_dir = str(get_hf_cache_dir())
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if device == "cuda" else torch.float32
-    local_only = not Path("/data").exists()
 
     cached = _QWEN_CACHE.get(model_id)
+    load_started = time.perf_counter()
     if cached is not None:
         tok, model = cached
     else:
-        tok = AutoTokenizer.from_pretrained(model_id, cache_dir=cache_dir, local_files_only=local_only)
+        tok = AutoTokenizer.from_pretrained(model_id, cache_dir=cache_dir, local_files_only=True)
         model = AutoModelForCausalLM.from_pretrained(
             model_id,
             cache_dir=cache_dir,
             torch_dtype=dtype,
             device_map="auto" if device == "cuda" else None,
-            local_files_only=local_only,
+            local_files_only=True,
         )
         _QWEN_CACHE[model_id] = (tok, model)
 
@@ -201,8 +378,13 @@ def run_gpu_edit_plan(
     messages = [{"role": "system", "content": effective_sys}, {"role": "user", "content": prompt}]
     text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = tok([text], return_tensors="pt").to(model.device)
+    load_sec = round(time.perf_counter() - load_started, 3) if cached is None else 0.0
+    inference_started = time.perf_counter()
+    if device == "cuda":
+        torch.cuda.reset_peak_memory_stats()
     with torch.no_grad():
         out = model.generate(**inputs, max_new_tokens=900, temperature=0.55)
+    inference_sec = round(time.perf_counter() - inference_started, 3)
     gen = tok.decode(out[0][inputs.input_ids.shape[1]:], skip_special_tokens=True).strip()
 
     parsed: Any = gen
@@ -213,11 +395,64 @@ def run_gpu_edit_plan(
     except Exception:
         pass
 
-    return {"ok": True, "device": device, "model_id": model_id, "plan": parsed}
+    peak_memory_mb = round(torch.cuda.max_memory_allocated() / (1024 * 1024), 1) if device == "cuda" else 0.0
+    return {"ok": True, "device": device, "model_id": model_id, "plan": parsed, "load_sec": load_sec, "inference_sec": inference_sec, "peak_memory_mb": peak_memory_mb, "warm_model": cached is not None, "integrity": integrity}
+
+
+@spaces.GPU(duration=90)
+def run_gpu_vision_analysis(frame_paths: List[str], prompt: str, model_id: str = "Qwen/Qwen2.5-VL-3B-Instruct") -> Dict[str, Any]:
+    """Run real local Qwen-VL inference on sampled frames, with cache-only loading."""
+    integrity = inspect_cached_model(model_id)
+    if not integrity["complete"]:
+        return {"ok": False, "model_id": model_id, "error": "Vision model is not fully cached.", "integrity": integrity}
+    import torch
+    from PIL import Image
+    from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
+
+    cache_dir = str(get_hf_cache_dir())
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device != "cuda":
+        return {"ok": False, "model_id": model_id, "error": "Vision inference requires an active CUDA/ZeroGPU allocation; verified weights remain cached.", "integrity": integrity}
+    cached = _QWEN_VL_CACHE.get(model_id)
+    load_started = time.perf_counter()
+    if cached is None:
+        processor = AutoProcessor.from_pretrained(model_id, cache_dir=cache_dir, local_files_only=True)
+        model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+            model_id,
+            cache_dir=cache_dir,
+            torch_dtype=torch.bfloat16 if device == "cuda" else torch.float32,
+            device_map="auto" if device == "cuda" else None,
+            local_files_only=True,
+        )
+        _QWEN_VL_CACHE[model_id] = (processor, model)
+    else:
+        processor, model = cached
+    load_sec = round(time.perf_counter() - load_started, 3) if cached is None else 0.0
+    images = [Image.open(path).convert("RGB") for path in frame_paths[:4] if Path(path).is_file()]
+    if not images:
+        return {"ok": False, "model_id": model_id, "error": "No readable sampled frames were provided.", "integrity": integrity}
+    content = [{"type": "image"} for _ in images]
+    content.append({"type": "text", "text": prompt})
+    messages = [{"role": "user", "content": content}]
+    text = processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    inputs = processor(text=[text], images=images, padding=True, return_tensors="pt").to(model.device)
+    started = time.perf_counter()
+    with torch.no_grad():
+        output_ids = model.generate(**inputs, max_new_tokens=400, do_sample=False)
+    elapsed = round(time.perf_counter() - started, 3)
+    trimmed = [out[len(inp):] for inp, out in zip(inputs.input_ids, output_ids)]
+    answer = processor.batch_decode(trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False)[0].strip()
+    for image in images:
+        image.close()
+    return {"ok": bool(answer), "model_id": model_id, "device": device, "analysis": answer, "load_sec": load_sec, "inference_sec": elapsed, "integrity": integrity}
 
 
 @spaces.GPU(duration=120)
 def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
+    model_id = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
+    integrity = inspect_cached_model(model_id)
+    if not integrity["complete"]:
+        return {"ok": False, "model_id": model_id, "error": "Wan model is not fully cached; no network download was attempted.", "integrity": integrity}
     import torch
     from diffusers import WanPipeline
     from diffusers.utils import export_to_video
@@ -225,10 +460,8 @@ def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA GPU is required for Wan2.1 video generation (available on Hugging Face ZeroGPU).")
 
-    model_id = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
-    cache_dir = os.getenv("HF_HOME", "/data/hf_cache")
-    local_only = not Path("/data").exists()
-    pipe = WanPipeline.from_pretrained(model_id, cache_dir=cache_dir, torch_dtype=torch.bfloat16, local_files_only=local_only)
+    cache_dir = str(get_hf_cache_dir())
+    pipe = WanPipeline.from_pretrained(model_id, cache_dir=cache_dir, torch_dtype=torch.bfloat16, local_files_only=True)
     pipe.to("cuda")
 
     frames = pipe(
@@ -246,6 +479,7 @@ def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
     return {
         "ok": True,
         "model_id": model_id,
+        "integrity": integrity,
         "filename": filename,
         "path": str(out_path),
         "video_url": f"/api/media/{filename}",
@@ -310,22 +544,20 @@ def run_gpu_video_generation(
 ) -> Dict[str, Any]:
     """Generate T2V/I2V video using Wan 2.2/2.1 or Magi-2 with 4n+1 frames (cap 81), character seed, and negative prompt."""
     allowed_video_models = {
-        "sand-ai/MAGI-2-preview",
         "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
         "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
-        "QuantStack/Wan2.2-I2V-A14B-GGUF",
     }
     if model_id not in allowed_video_models:
         return {"ok": False, "error": f"Unsupported video_gen model: {model_id}"}
 
-    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
+    cache_dir = get_hf_cache_dir()
     slug = model_id.replace("/", "--")
     hub_dir = cache_dir / "hub" / f"models--{slug}"
     direct_dir = cache_dir / slug
-    cached_exists = hub_dir.exists() or direct_dir.exists()
-    if not cached_exists:
+    integrity = inspect_cached_model(model_id, cache_dir)
+    if not integrity["complete"]:
         if not (auto_download and Path("/data").is_dir()):
-            return {"ok": False, "model": model_id, "used_gpu_pipeline": False, "error": "Model not cached on /data server"}
+            return {"ok": False, "model": model_id, "used_gpu_pipeline": False, "error": "Model is not fully cached; download it explicitly before inference.", "integrity": integrity}
         dl = download_model_runtime(model_id)
         if not dl.get("ok"):
             return {"ok": False, "model": model_id, "error": dl.get("error", "Model download failed")}
@@ -337,7 +569,7 @@ def run_gpu_video_generation(
         import torch  # type: ignore
         if not HAS_ZEROGPU and not torch.cuda.is_available():
             raise RuntimeError("CUDA/ZeroGPU unavailable on CPU worker; falling back to Character Canvas.")
-        local_only = not Path("/data").is_dir()
+        local_only = True
         load_src = str(direct_dir) if direct_dir.exists() else model_id
         from src.video_studio.wan_animator import enforce_4n_plus_1_frames
         num_frames = enforce_4n_plus_1_frames(duration_seconds, fps=16, cap=81)
@@ -384,5 +616,6 @@ def run_gpu_video_generation(
         "wan_error": wan_error,
         "duration_seconds": duration_seconds,
         "model_dir": str(hub_dir if hub_dir.exists() else direct_dir),
+        "integrity": integrity,
         "output_path": rendered_path,
     }

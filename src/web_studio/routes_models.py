@@ -82,6 +82,12 @@ async def get_local_models_status() -> Dict[str, Any]:
         has_faster_whisper = _has_module("faster_whisper")
         has_whisper = _has_module("whisper")
         cuda_available, _ = fast_cuda_probe()
+        whisper_id = f"Systran/faster-whisper-{cfg.get('whisper_model', 'base')}"
+        try:
+            from src.web_studio.hf_gpu_service import inspect_cached_model
+            whisper_integrity = inspect_cached_model(whisper_id)
+        except Exception as exc:
+            whisper_integrity = {"model_id": whisper_id, "complete": False, "missing": [str(exc)]}
 
         return {
             "config": cfg,
@@ -90,6 +96,9 @@ async def get_local_models_status() -> Dict[str, Any]:
                 "available": has_faster_whisper or has_whisper,
                 "backend": "faster-whisper" if has_faster_whisper else ("openai-whisper" if has_whisper else None),
                 "cuda_available": cuda_available,
+                "selected_model_id": whisper_id,
+                "model_cached_and_complete": bool(whisper_integrity.get("complete")),
+                "model_cache_integrity": whisper_integrity,
                 "supported_sizes": ["tiny", "base", "small", "medium", "large-v3"],
             },
             "vision": {

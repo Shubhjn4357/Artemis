@@ -46,7 +46,19 @@ async def api_gpu_status():
     except Exception as exc:
         logger.warning("Failed to inspect GPU storage bucket: %s", exc)
         storage = {"bucket_mounted": False, "error": str(exc), "cached_models": []}
-    return api_success(storage=storage, models=RECOMMENDED_MODELS)
+    inventory = {entry["model_id"]: entry for entry in storage.get("model_inventory", [])}
+    cached = set(storage.get("cached_models", []))
+    models = [
+        {
+            **model,
+            "cached": model["id"] in cached,
+            "complete": bool(inventory.get(model["id"], {}).get("complete")),
+            "usable": bool(inventory.get(model["id"], {}).get("complete")) and bool(model.get("runtime_supported", True)),
+            "integrity": inventory.get(model["id"], {}),
+        }
+        for model in RECOMMENDED_MODELS
+    ]
+    return api_success(storage=storage, models=models)
 
 
 @gpu_router.post("/download")

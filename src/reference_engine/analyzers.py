@@ -49,12 +49,23 @@ def analyze_video_with_qwen_vl(media_path: Optional[Path], metadata: Dict[str, A
     except Exception:
         sampled = []
 
-    cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache")) / "Qwen--Qwen2.5-VL-3B-Instruct"
-    if cache_dir.exists() and sampled:
-        blueprint["qwen_vl_model_cached"] = True
-        blueprint["qwen_vl_analyzed"] = False  # Live VLM weights require explicit GPU invocation
-    else:
-        blueprint["qwen_vl_model_cached"] = False
+    from src.web_studio.hf_gpu_service import inspect_cached_model, run_gpu_vision_analysis
+    integrity = inspect_cached_model("Qwen/Qwen2.5-VL-3B-Instruct")
+    blueprint["qwen_vl_model_cached"] = bool(integrity["complete"])
+    blueprint["qwen_vl_cache_integrity"] = integrity
+    if integrity["complete"] and sampled:
+        result = run_gpu_vision_analysis(
+            sampled,
+            "Analyze these reference-video frames. Return concise JSON with visual_style, scene_composition, lighting, dominant_colors, typography_behavior, camera_language, and repeated_visual_motifs. Describe observations only; do not add unseen details.",
+        )
+        blueprint["qwen_vl_analyzed"] = bool(result.get("ok"))
+        if result.get("analysis"):
+            blueprint["qwen_vl_visual_analysis"] = result["analysis"]
+        if result.get("error"):
+            blueprint["qwen_vl_error"] = result["error"]
+    elif not sampled:
+        blueprint["qwen_vl_analyzed"] = False
+        blueprint["qwen_vl_error"] = "No reference frames were sampled."
 
     return blueprint
 

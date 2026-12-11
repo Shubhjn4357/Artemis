@@ -371,13 +371,12 @@ class Wan22Provider(BaseVideoProvider):
     id = "wan_2_2"
 
     def get_capabilities(self) -> ModelCapabilities:
-        from src.web_studio.hf_gpu_service import HAS_ZEROGPU
+        from src.web_studio.hf_gpu_service import HAS_ZEROGPU, inspect_cached_model
         from utils.hw_accel import fast_cuda_probe
 
         comfy_url = is_comfyui_available()
-        cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
-        cached22 = (cache_dir / "Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists() or (cache_dir / "models--Wan-AI--Wan2.2-TI2V-5B-Diffusers").exists()
-        cached21 = (cache_dir / "Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists() or (cache_dir / "hub" / "models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists() or (cache_dir / "models--Wan-AI--Wan2.1-T2V-1.3B-Diffusers").exists()
+        cached22 = inspect_cached_model("Wan-AI/Wan2.2-TI2V-5B-Diffusers")["complete"]
+        cached21 = inspect_cached_model("Wan-AI/Wan2.1-T2V-1.3B-Diffusers")["complete"]
         cuda_ok, _ = fast_cuda_probe()
         avail = bool(comfy_url) or ((cuda_ok or HAS_ZEROGPU) and (cached22 or cached21))
         return ModelCapabilities(
@@ -535,18 +534,7 @@ class Magi2Provider(BaseVideoProvider):
     id = "magi_2"
 
     def get_capabilities(self) -> ModelCapabilities:
-        from src.web_studio.hf_gpu_service import HAS_ZEROGPU
-        from utils.hw_accel import fast_cuda_probe
-
-        cache_dir = Path(os.environ.get("HF_HOME", "/data/hf_cache"))
-        cached = (
-            (cache_dir / "sand-ai--MAGI-2-preview").exists()
-            or (cache_dir / "hub" / "models--sand-ai--MAGI-2-preview").exists()
-            or (cache_dir / "models--sand-ai--MAGI-2-preview").exists()
-        )
-        api_url = (os.getenv("MAGI2_API_URL") or "").strip()
-        cuda_ok, _ = fast_cuda_probe()
-        avail = bool(api_url) or ((cuda_ok or HAS_ZEROGPU) and cached)
+        avail = False
         return ModelCapabilities(
             model_id="sand-ai/MAGI-2-preview",
             provider="sand_ai_magi2",
@@ -561,39 +549,19 @@ class Magi2Provider(BaseVideoProvider):
             camera_control=True,
             keyframe_control=True,
             api_available=avail,
-            availability_reason="" if avail else "Set MAGI2_API_URL or cache sand-ai/MAGI-2-preview on CUDA/ZeroGPU host",
+            availability_reason="This app has no compatible MAGI inference adapter. A cached checkpoint alone is not runnable here.",
             cost_per_5s_usd=0.0,
             known_limitations=["114B/6B MoE requires >=80GB VRAM, CPU/NVMe offload, or MAGI2_API_URL endpoint"],
         )
 
     def generate(self, request: VideoGenerationRequest) -> GenerationJob:
-        from src.web_studio.hf_gpu_service import generate_video_with_wan_or_magi2
-
-        mode = "i2v" if request.first_frame_path else "t2v"
-        res = generate_video_with_wan_or_magi2(
-            prompt=request.prompt,
-            model_id="sand-ai/MAGI-2-preview",
-            character_seed=request.seed,
-            duration_seconds=request.duration_sec,
-            output_path=request.out_path,
-            negative_prompt=request.negative_prompt,
-        )
-        if res.get("ok") and res.get("video_path"):
-            return GenerationJob(
-                job_id=f"magi2-{mode}-{uuid.uuid4().hex[:8]}",
-                provider_id=self.id,
-                model_id="sand-ai/MAGI-2-preview",
-                status="completed",
-                output_path=str(res["video_path"]),
-                metadata={"mode": mode, "native_audio": True, "used_gpu_pipeline": bool(res.get("used_gpu_pipeline"))},
-            )
         return GenerationJob(
-            job_id=f"magi2-{mode}-{uuid.uuid4().hex[:8]}",
+            job_id=f"magi2-unavailable-{uuid.uuid4().hex[:8]}",
             provider_id=self.id,
             model_id="sand-ai/MAGI-2-preview",
             status="failed",
-            error=str(res.get("error") or "Magi-2 runtime unavailable"),
-            failure_category="infrastructure",
+            error="MAGI inference is not wired into this app; select a verified supported renderer instead.",
+            failure_category="unsupported",
         )
 
 
