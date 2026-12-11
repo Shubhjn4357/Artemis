@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from src.autopilot.asset_manager import ensure_licensed_sfx
 from src.autopilot.qa_and_metadata import build_ffmpeg_seo_metadata_args, generate_platform_metadata
@@ -303,6 +303,7 @@ def execute_production_timeline(
     scope: str = "full_video",
     draft_mode: bool = False,
     script_db_path: Optional[Path] = None,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """
     Production Intelligence & Revision State Machine:
@@ -390,6 +391,16 @@ def execute_production_timeline(
     model_history: List[Dict[str, Any]] = []
 
     for idx, shot in enumerate(shots):
+        if progress_callback is not None:
+            try:
+                progress_callback({
+                    "completed_scenes": idx,
+                    "total_scenes": len(shots),
+                    "current_scene_id": shot.scene_id,
+                    "status": "rendering_scene",
+                })
+            except Exception:
+                pass
         v_entry = timeline.video_track[idx]
         n_entry = timeline.narration_track[idx] if idx < len(timeline.narration_track) else None
         prior_row = existing_shots.get(shot.scene_id)
@@ -468,6 +479,24 @@ def execute_production_timeline(
             clip_path=str(norm_clip_p),
             keyframe_path=shot.keyframe_path,
         )
+        if progress_callback is not None:
+            try:
+                progress_callback({
+                    "completed_scenes": idx + 1,
+                    "total_scenes": len(shots),
+                    "current_scene_id": shot.scene_id,
+                    "status": "rendering",
+                    "scene_engine": {
+                        "scene_id": shot.scene_id,
+                        "actual_engine": str(clip_info.get("engine_used") or routing.selected_provider),
+                        "model_id": str(clip_info.get("model_id") or routing.selected_model),
+                        "requested_provider": routing.selected_provider,
+                        "fallback_history": clip_info.get("fallback_history", []),
+                        "status": "rendered" if clip_info.get("ok") else "failed",
+                    },
+                })
+            except Exception as exc:
+                d_store.log_agent_event(project_id=project_id, job_id=job_id, agent="Telemetry", state="TELEMETRY_WARNING", summary=f"Live render progress callback failed: {exc}")
 
     d_store.upsert_run(job_id=job_id, project_id=project_id, state="FINAL_RENDER", active_agent="Film Editor")
     concat_txt = work_dir / "video_concat.txt"

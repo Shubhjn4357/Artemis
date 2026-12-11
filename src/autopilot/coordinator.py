@@ -105,6 +105,21 @@ def _record_render_telemetry(creative_plan: Dict[str, Any], produced: Dict[str, 
     ]
     creative_plan["actual_scene_engines"] = clean_rows
     creative_plan["actual_engines"] = sorted({row["engine"] for row in clean_rows if row["status"] == "rendered"})
+    progress = creative_plan.get("render_progress") if isinstance(creative_plan.get("render_progress"), dict) else {}
+    creative_plan["render_progress"] = {
+        **progress,
+        "completed_scenes": int(progress.get("total_scenes") or len(clean_rows)),
+        "status": "assembled",
+    }
+
+
+def _persist_live_render_checkpoint(store: AutopilotStore, job_id: str, checkpoint: Dict[str, Any]) -> None:
+    """Update live render telemetry without incrementing the job retry counter."""
+    with store._conn() as conn:
+        conn.execute(
+            "UPDATE video_jobs SET checkpoint_json=?, updated_at=? WHERE id=? AND status='running'",
+            (json.dumps(checkpoint), utc_now_iso(), job_id),
+        )
 
 
 def enable_autopilot(store: Optional[AutopilotStore] = None) -> Dict[str, Any]:
@@ -304,8 +319,41 @@ def run_autopilot_cycle(
             "research_source_count": len(story_plan.get("research_sources") or []),
         }
 
+        scene_count = len(story_plan.get("scenes") or [])
+        checkpoint["creative_plan"]["render_progress"] = {
+            "completed_scenes": 0,
+            "total_scenes": scene_count,
+            "current_scene_id": None,
+            "status": "rendering",
+        }
         _save_job(st, job_id, idem_key, "RENDER", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
-        produced = produce_vertical_reel(st, story_plan, job_id=job_id)
+
+        def on_render_progress(progress: Dict[str, Any]) -> None:
+            creative_plan = checkpoint["creative_plan"]
+            scene_engine = progress.get("scene_engine") if isinstance(progress.get("scene_engine"), dict) else None
+            if scene_engine:
+                scene_id = str(scene_engine.get("scene_id") or "")
+                rows = creative_plan.get("actual_scene_engines") if isinstance(creative_plan.get("actual_scene_engines"), list) else []
+                rows = [row for row in rows if not (isinstance(row, dict) and str(row.get("scene_id") or "") == scene_id)]
+                rows.append({
+                    "scene_id": scene_id,
+                    "engine": str(scene_engine.get("actual_engine") or scene_engine.get("engine_used") or "unknown"),
+                    "model_id": str(scene_engine.get("model_id") or ""),
+                    "requested_provider": str(scene_engine.get("requested_provider") or ""),
+                    "status": str(scene_engine.get("status") or "rendered"),
+                    "fallback_history": scene_engine.get("fallback_history") if isinstance(scene_engine.get("fallback_history"), list) else [],
+                })
+                creative_plan["actual_scene_engines"] = rows
+                creative_plan["actual_engines"] = sorted({row["engine"] for row in rows if row.get("status") == "rendered"})
+            creative_plan["render_progress"] = {
+                "completed_scenes": int(progress.get("completed_scenes") or 0),
+                "total_scenes": int(progress.get("total_scenes") or scene_count),
+                "current_scene_id": progress.get("current_scene_id"),
+                "status": str(progress.get("status") or "rendering"),
+            }
+            _persist_live_render_checkpoint(st, job_id, checkpoint)
+
+        produced = produce_vertical_reel(st, story_plan, job_id=job_id, progress_callback=on_render_progress)
         checkpoint["artifact_id"] = produced["artifact_id"]
         _record_render_telemetry(checkpoint["creative_plan"], produced)
 
@@ -316,7 +364,16 @@ def run_autopilot_cycle(
         if not rubric_95["passed_95"]:
             st.log_event("QA_REFINE", f"Score {rubric_95['overall_10']}/10 < 9.5; applying fixes {rubric_95['fixes_needed']}", job_id=job_id)
             story_plan["max_words_per_beat"] = 2
-            produced = produce_vertical_reel(st, story_plan, job_id=job_id)
+            checkpoint["creative_plan"]["actual_scene_engines"] = []
+            checkpoint["creative_plan"]["actual_engines"] = []
+            checkpoint["creative_plan"]["render_progress"] = {
+                "completed_scenes": 0,
+                "total_scenes": scene_count,
+                "current_scene_id": None,
+                "status": "refining_render",
+            }
+            _save_job(st, job_id, idem_key, "RENDER", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
+            produced = produce_vertical_reel(st, story_plan, job_id=job_id, progress_callback=on_render_progress)
             checkpoint["artifact_id"] = produced["artifact_id"]
             _record_render_telemetry(checkpoint["creative_plan"], produced)
             _save_job(st, job_id, idem_key, "QUALITY_CHECK", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
@@ -416,6 +473,9 @@ def run_autopilot_cycle(
             "publishing": pub_results,
         }
     except Exception as exc:
+        creative_plan = checkpoint.get("creative_plan")
+        if isinstance(creative_plan, dict) and isinstance(creative_plan.get("render_progress"), dict):
+            creative_plan["render_progress"]["status"] = "failed"
         _save_job(st, job_id, idem_key, "FAILED", "failed", checkpoint, cycle_id=cycle_id, error_detail=str(exc))
         with st._conn() as conn:
             conn.execute(

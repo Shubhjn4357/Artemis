@@ -211,6 +211,10 @@ async def get_automation_status():
                 "UPDATE research_cycles SET status='paused', completed_at=? WHERE status='running'",
                 (datetime.now(timezone.utc).isoformat(),),
             )
+            conn.execute(
+                "UPDATE video_jobs SET stage='PAUSED', status='paused', error_detail=COALESCE(error_detail, 'Backend restarted while this job was active; it needs a new cycle to resume.'), completed_at=? WHERE status='running'",
+                (datetime.now(timezone.utc).isoformat(),),
+            )
     with store._conn() as conn:
         job_row = conn.execute("SELECT * FROM video_jobs ORDER BY updated_at DESC LIMIT 1").fetchone()
         cycle_row = conn.execute("SELECT * FROM research_cycles ORDER BY started_at DESC LIMIT 1").fetchone()

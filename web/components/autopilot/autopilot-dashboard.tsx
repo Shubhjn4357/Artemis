@@ -260,6 +260,12 @@ export function AutopilotDashboard() {
                     <p>
                       {st.live_pipeline.creative_plan.scene_count ?? 0} scenes · {st.live_pipeline.creative_plan.research_source_count ?? 0} research sources
                     </p>
+                    {st.live_pipeline.creative_plan.render_progress ? (
+                      <p>
+                        Render: {st.live_pipeline.creative_plan.render_progress.completed_scenes ?? 0}/{st.live_pipeline.creative_plan.render_progress.total_scenes ?? st.live_pipeline.creative_plan.scene_count ?? 0} scenes · {st.live_pipeline.creative_plan.render_progress.status || "waiting"}
+                        {st.live_pipeline.creative_plan.render_progress.current_scene_id ? ` · Current: ${st.live_pipeline.creative_plan.render_progress.current_scene_id}` : ""}
+                      </p>
+                    ) : null}
                   </>
                 ) : (
                   <p>Creative choices will appear once story planning finishes.</p>

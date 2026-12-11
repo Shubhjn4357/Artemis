@@ -100,6 +100,12 @@ export interface AutomationStatusResponse {
         status?: string;
         fallback_history?: Array<{ provider?: string; error?: string; reason?: string }>;
       }>;
+      render_progress?: {
+        completed_scenes?: number;
+        total_scenes?: number;
+        current_scene_id?: string | null;
+        status?: string;
+      };
       voice_id?: string;
       scene_count?: number;
       research_source_count?: number;

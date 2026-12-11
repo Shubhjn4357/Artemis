@@ -9,7 +9,7 @@ from __future__ import annotations
 import subprocess
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 from src.autopilot.asset_manager import (
     ensure_self_authored_licenses,
@@ -20,6 +20,16 @@ from src.autopilot.qa_and_metadata import build_ffmpeg_seo_metadata_args, genera
 from src.autopilot.store import AutopilotStore
 from src.autopilot.voice_synthesizer import synthesize_story_voiceover
 from src.config import OUTPUT_DIR, WORKSPACE_DIR, get_ffmpeg_paths
+
+
+def _notify_render_progress(callback: Optional[Callable[[Dict[str, Any]], None]], event: Dict[str, Any]) -> None:
+    if callback is None:
+        return
+    try:
+        callback(event)
+    except Exception:
+        # Telemetry must never turn a successful render into a failed job.
+        return
 
 
 def _ass_time(seconds: float) -> str:
@@ -256,6 +266,7 @@ def _build_multiscene_visual_track(
     negative_prompt_override: str = "",
     video_model: str = "auto",
     render_telemetry: List[Dict[str, Any]] | None = None,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Path | None:
     """Renders per-scene animated/B-roll segments driven by Wan 2.2, MiniMax H3/pi-H3/LTX, Comedy/Map Canvas, or FFmpeg template fx."""
     if not scenes:
@@ -330,9 +341,18 @@ def _build_multiscene_visual_track(
         if canvas_mp4 and canvas_mp4.exists():
             if render_telemetry is not None:
                 render_telemetry.extend({"scene_id": str(sc.get("scene_id") or sc.get("scene_index") or idx + 1), "actual_engine": "canvas_2d_story_track", "model_id": template_id, "status": "rendered"} for idx, sc in enumerate(scenes))
+            if progress_callback is not None:
+                for idx, sc in enumerate(scenes):
+                    _notify_render_progress(progress_callback, {"completed_scenes": idx + 1, "total_scenes": len(scenes), "current_scene_id": str(sc.get("scene_id") or sc.get("scene_index") or idx + 1), "status": "rendering", "scene_engine": {"scene_id": str(sc.get("scene_id") or sc.get("scene_index") or idx + 1), "actual_engine": "canvas_2d_story_track", "model_id": template_id, "status": "rendered"}})
             return canvas_mp4
     scene_paths: List[Path] = []
     for idx, sc in enumerate(scenes):
+        _notify_render_progress(progress_callback, {
+            "completed_scenes": idx,
+            "total_scenes": len(scenes),
+            "current_scene_id": str(sc.get("scene_id") or sc.get("scene_index") or idx + 1),
+            "status": "rendering_scene",
+        })
         sc_dur = max(1.5, float(sc.get("duration_sec", sc.get("duration", 4.0)) or 4.0))
         out_seg = work_tmp / f"{job_id}_seg_{idx:02d}.mp4"
         wan_clip = wan_clips[idx] if idx < len(wan_clips) else None
@@ -384,6 +404,7 @@ def _build_multiscene_visual_track(
                 capture_output=True, text=True, timeout=60,
             )
             rendered_ok = p.returncode == 0 and out_seg.exists()
+        source_was_rendered = rendered_ok
 
         if not rendered_ok:
             box_w = int(target_w * 0.84)
@@ -403,14 +424,25 @@ def _build_multiscene_visual_track(
             if p2.returncode == 0 and out_seg.exists():
                 rendered_ok = True
 
-        if render_telemetry is not None and not any(str(row.get("scene_id")) == str(sc.get("scene_id") or sc.get("scene_index") or idx + 1) for row in render_telemetry):
+        scene_id = str(sc.get("scene_id") or sc.get("scene_index") or idx + 1)
+        existing_route = next((row for row in (render_telemetry or []) if str(row.get("scene_id")) == scene_id), None)
+        if existing_route is not None and not source_was_rendered and rendered_ok:
+            prior_fallbacks = existing_route.get("fallback_history") if isinstance(existing_route.get("fallback_history"), list) else []
+            existing_route["fallback_history"] = [*prior_fallbacks, {"provider": existing_route.get("actual_engine"), "reason": "Generated clip could not be normalized; FFmpeg procedural scene was used."}]
+            existing_route["actual_engine"] = "ffmpeg_procedural_card"
+            existing_route["model_id"] = template_id
+        if render_telemetry is not None and existing_route is None:
             if wan_clip and Path(wan_clip).exists():
                 actual_engine = "video_model_clip"
             elif broll and Path(str(broll.get("local_path") or "")).exists():
                 actual_engine = "licensed_broll_motion"
             else:
                 actual_engine = "ffmpeg_procedural_card"
-            render_telemetry.append({"scene_id": str(sc.get("scene_id") or sc.get("scene_index") or idx + 1), "actual_engine": actual_engine, "model_id": template_id, "status": "rendered" if rendered_ok else "failed"})
+            render_telemetry.append({"scene_id": scene_id, "actual_engine": actual_engine, "model_id": template_id, "status": "rendered" if rendered_ok else "failed"})
+
+        if progress_callback is not None:
+            scene_route = next((row for row in (render_telemetry or []) if str(row.get("scene_id")) == str(sc.get("scene_id") or sc.get("scene_index") or idx + 1)), {})
+            _notify_render_progress(progress_callback, {"completed_scenes": idx + 1, "total_scenes": len(scenes), "current_scene_id": str(sc.get("scene_id") or sc.get("scene_index") or idx + 1), "status": "rendering", "scene_engine": scene_route})
 
         if rendered_ok:
             scene_paths.append(out_seg)
@@ -433,6 +465,7 @@ def produce_vertical_reel(
     store: AutopilotStore,
     story_plan: Dict[str, Any],
     job_id: str,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """Produces a template-styled 30fps H.264/AAC MP4 video locked to MasterTimeline & Character Bible."""
     # Route character-driven stories & Director blueprints through unified timeline orchestrator (no abstract stock fallback)
@@ -448,6 +481,7 @@ def produce_vertical_reel(
             project_id=str(story_plan.get("opportunity_id") or story_plan.get("id") or job_id),
             plan=exec_plan,
             job_id=job_id,
+            progress_callback=progress_callback,
         )
         ensure_self_authored_licenses(
             store,
@@ -542,6 +576,7 @@ def produce_vertical_reel(
         negative_prompt_override=str(story_plan.get("negative_prompt") or ""),
         video_model=str(story_plan.get("video_model") or "auto"),
         render_telemetry=render_telemetry,
+        progress_callback=progress_callback,
     )
     if stitched_visual and stitched_visual.exists():
         bg_input = ["-stream_loop", "-1", "-i", str(stitched_visual)]
