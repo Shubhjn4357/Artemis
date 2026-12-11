@@ -141,23 +141,17 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
 
     from src.animation_studio.script_tracker import (
         filter_duplicate_script,
-        is_repetitive,
         seed_from_published_records,
     )
     from src.video_studio.intent_and_config import recommend_styles_for_prompt
     from src.video_studio.registries import VOICE_REGISTRY
     from src.web_studio.llm_script_writer import generate_real_video_script
 
-    # Seed published titles before the first check. Seeding only after model generation
-    # wastes an LLM call on topics already present in the channel's publishing history.
+    # Seed published titles for script-level comparison. Do not reject an entity
+    # just because it appeared before: a new story angle can be original. The
+    # completed narration is checked below for exact and near-duplicate scripts.
     if not str(cfg.get("custom_niche_prompt") or "").strip():
         seed_from_published_records()
-        rep_topic, repeat_reason = is_repetitive(topic, [])
-        if rep_topic:
-            raise RuntimeError(
-                "Duplicate protection blocked this story before generation: "
-                + str(repeat_reason or "the topic matches a previously published story")
-            )
 
     configured_style = str(cfg.get("visual_style_id") or "auto")
     if configured_style in ("", "auto"):
@@ -209,7 +203,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         character_guidance=char_guidance,
         negative_prompt=negative_prompt,
         animation_mode=animation_mode,
-        variation_seed=prior_count,
+        variation_seed=uuid.uuid4().int % (2**31),
         interactive_chat=False,
         story_mode=story_mode,
     )
@@ -285,7 +279,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         raise RuntimeError(f"Story generation returned only {len(scenes)} usable scenes; refusing repeated filler narration.")
 
     # Duplicate Line & Duplicate Script Filter: ensure zero repeated wording or scripts
-    dedup_res = filter_duplicate_script(topic, [s.narration for s in scenes])
+    dedup_res = filter_duplicate_script(topic, [s.narration for s in scenes], allow_topic_reuse=True)
     if not dedup_res["unique"]:
         raise RuntimeError(
             "Duplicate protection blocked this story before rendering: "

@@ -308,6 +308,39 @@ def _call_openai_compat(sys_msg: str, user_msg: str) -> tuple[Optional[Dict[str,
     return None, ""
 
 
+def _call_openuncensored(sys_msg: str, user_msg: str, story_mode: str = "auto") -> tuple[Optional[Dict[str, Any]], str]:
+    """Use the configured OpenAI-compatible hosted catalogue; never exposes its key to the browser."""
+    api_key = os.getenv("OPENUNCENSORED_API_KEY", "").strip()
+    if not api_key:
+        return None, ""
+    try:
+        from src.video_engine.llm_model_registry import choose_openuncensored_story_model
+        model_id = choose_openuncensored_story_model(story_mode)
+        if not model_id:
+            return None, ""
+        resp = requests.post(
+            "https://api.openuncensored.com/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": model_id,
+                "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}],
+                "temperature": 0.75,
+                "max_tokens": 1800,
+                "response_format": {"type": "json_object"},
+                "routing": {"strategy": "quality"},
+            },
+            timeout=75,
+        )
+        resp.raise_for_status()
+        content = resp.json()["choices"][0]["message"]["content"]
+        parsed = _extract_json_block(content)
+        if parsed and isinstance(parsed.get("scenes"), list):
+            return parsed, f"openuncensored:{model_id}"
+    except Exception:
+        return None, ""
+    return None, ""
+
+
 def _call_ollama(sys_msg: str, user_msg: str) -> Optional[Dict[str, Any]]:
     try:
         from src.web_studio.routes_models import _load_config, _probe_ollama

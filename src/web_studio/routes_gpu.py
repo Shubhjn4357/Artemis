@@ -7,6 +7,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -22,6 +26,8 @@ from src.web_studio.hf_gpu_service import (
 
 logger = logging.getLogger("artemis.gpu")
 gpu_router = APIRouter(prefix="/api/gpu", tags=["gpu"])
+_download_jobs: dict[str, dict] = {}
+_download_lock = threading.Lock()
 
 
 class DownloadModelRequest(BaseModel):
@@ -63,21 +69,77 @@ async def api_gpu_status():
 
 @gpu_router.post("/download")
 async def api_gpu_download(req: DownloadModelRequest):
-    """Downloads a Hugging Face model into the /data runtime cache off the main event loop."""
+    """Start a durable-volume model download without holding a browser proxy open."""
     if not req.model_id.strip():
         raise HTTPException(status_code=400, detail="model_id is required")
-    try:
-        result = await asyncio.to_thread(download_model_runtime, req.model_id.strip())
-        return api_success(result) if isinstance(result, dict) else api_success(result=result)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    except Exception as exc:
-        logger.exception("Model download failed for %s", req.model_id)
-        raise HTTPException(status_code=500, detail=str(exc))
+    model_id = req.model_id.strip()
+    # Validate synchronously so unsupported models get an immediate, useful response.
+    from src.web_studio.hf_gpu_service import RECOMMENDED_MODELS, is_persistent_model_storage_mounted
+    if not is_persistent_model_storage_mounted():
+        raise HTTPException(status_code=400, detail="Persistent /data model storage is not mounted.")
+    selected = next((m for m in RECOMMENDED_MODELS if m["id"] == model_id), None)
+    if selected is None or not selected.get("download_supported", True) or not selected.get("runtime_supported", True):
+        reason = (selected or {}).get("unsupported_reason") or "No compatible downloader and runtime are registered for this model."
+        raise HTTPException(status_code=400, detail=f"{model_id} cannot be downloaded for use by this app: {reason}")
+
+    with _download_lock:
+        for job in _download_jobs.values():
+            if job["status"] in {"queued", "downloading"}:
+                if job["model_id"] == model_id:
+                    return api_success(job_id=job["job_id"], model_id=model_id, status=job["status"], category=selected.get("category"))
+                raise HTTPException(status_code=409, detail=f"Another model download is already {job['status']} ({job['model_id']}). Wait for it to finish.")
+        job_id = f"mdl-{uuid.uuid4().hex[:10]}"
+        now = datetime.now(timezone.utc).isoformat()
+        _download_jobs[job_id] = {
+            "job_id": job_id,
+            "model_id": model_id,
+            "category": selected.get("category"),
+            "status": "queued",
+            "progress": None,
+            "started_at": now,
+            "updated_at": now,
+            "error": None,
+            "integrity": None,
+            "elapsed_sec": None,
+        }
+
+    def _run_download() -> None:
+        started = time.monotonic()
+        with _download_lock:
+            _download_jobs[job_id]["status"] = "downloading"
+            _download_jobs[job_id]["updated_at"] = datetime.now(timezone.utc).isoformat()
+        try:
+            result = download_model_runtime(model_id)
+            with _download_lock:
+                _download_jobs[job_id].update(
+                    status="completed",
+                    progress=100,
+                    integrity=result.get("integrity"),
+                    elapsed_sec=result.get("elapsed_sec") or round(time.monotonic() - started, 1),
+                    updated_at=datetime.now(timezone.utc).isoformat(),
+                )
+        except Exception as exc:
+            logger.exception("Model download failed for %s", model_id)
+            with _download_lock:
+                _download_jobs[job_id].update(
+                    status="failed",
+                    error=str(exc)[:1000],
+                    elapsed_sec=round(time.monotonic() - started, 1),
+                    updated_at=datetime.now(timezone.utc).isoformat(),
+                )
+
+    threading.Thread(target=_run_download, name=f"model-download-{job_id}", daemon=True).start()
+    return api_success(job_id=job_id, model_id=model_id, status="queued", category=selected.get("category"))
+
+
+@gpu_router.get("/download/{job_id}")
+async def api_gpu_download_status(job_id: str):
+    """Return live state for a background model download."""
+    with _download_lock:
+        job = _download_jobs.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="Model download job not found (the backend may have restarted).")
+        return api_success(**dict(job))
 
 
 @gpu_router.post("/edit-plan")

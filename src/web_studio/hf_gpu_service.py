@@ -41,6 +41,7 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "id": "Qwen/Qwen2.5-7B-Instruct",
         "name": "Qwen 2.5 7B Instruct (Story Writer)",
         "role": "story_llm",
+        "category": "Story writing",
         "size_gb": 15.2,
         "description": "Higher quality local story and research-to-script model; optional download, needs GPU memory.",
         "runtime_supported": True,
@@ -49,6 +50,7 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "id": "Qwen/Qwen2.5-1.5B-Instruct",
         "name": "Qwen 2.5 1.5B Instruct",
         "role": "edit_llm",
+        "category": "Editing & planning",
         "size_gb": 3.1,
         "description": "Fast JSON video edit plans, viral hooks, and captions.",
         "runtime_supported": True,
@@ -57,6 +59,7 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "id": "Qwen/Qwen2.5-VL-3B-Instruct",
         "name": "Qwen 2.5 VL 3B (Vision)",
         "role": "vision_llm",
+        "category": "Vision analysis",
         "size_gb": 6.4,
         "description": "Watches video frames and writes scene-aware cut & effect plans.",
         "runtime_supported": True,
@@ -65,15 +68,18 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "id": "QuantStack/Wan2.2-I2V-A14B-GGUF",
         "name": "Wan 2.2 I2V A14B (GGUF Q4/Q8)",
         "role": "video_gen",
+        "category": "Video generation",
         "size_gb": 7.8,
         "description": "ComfyUI-GGUF quantized Wan 2.2 Image-to-Video model for character-consistent 4n+1 animation.",
         "runtime_supported": False,
         "download_supported": False,
+        "unsupported_reason": "GGUF/ComfyUI loader is not integrated into this backend yet. Downloading these weights alone would not make the app able to run them.",
     },
     {
         "id": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
         "name": "Wan 2.2 TI2V 5B",
         "role": "video_gen",
+        "category": "Video generation",
         "size_gb": 10.2,
         "description": "Fast hybrid text+image-to-video diffusion model supporting 81-frame 4n+1 chunks.",
         "runtime_supported": True,
@@ -82,6 +88,7 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "id": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
         "name": "Wan 2.1 T2V 1.3B",
         "role": "video_gen",
+        "category": "Video generation",
         "size_gb": 5.2,
         "description": "Lightweight local text-to-video generator for animated clips & B-roll.",
         "runtime_supported": True,
@@ -90,15 +97,18 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "id": "sand-ai/MAGI-2-preview",
         "name": "Magi-2 Preview (114B/6B MoE)",
         "role": "video_gen",
+        "category": "Video generation",
         "size_gb": 307.0,
         "description": "Large experimental audio-video checkpoint; this app has no compatible local loader, so do not download it here.",
         "runtime_supported": False,
         "download_supported": False,
+        "unsupported_reason": "No compatible Magi-2 model loader is integrated into this backend.",
     },
     {
         "id": "Systran/faster-whisper-small",
         "name": "Faster Whisper Small",
         "role": "speech",
+        "category": "Speech recognition",
         "size_gb": 0.5,
         "description": "Fast speech transcription and word-level subtitle timing.",
         "runtime_supported": True,
@@ -107,6 +117,7 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "id": "collabora/faster-whisper-small-hindi",
         "name": "Faster Whisper Small Hindi",
         "role": "speech",
+        "category": "Speech recognition",
         "size_gb": 0.5,
         "description": "Hindi ASR used by the Hindi transcription route; optional download when that cache is missing.",
         "runtime_supported": True,
@@ -126,13 +137,18 @@ def is_persistent_model_storage_mounted() -> bool:
     return Path("/data").is_mount() or os.getenv("ARTEMIS_PERSISTENT_MODEL_STORAGE", "").lower() == "true"
 
 
-def inspect_cached_model(model_id: str, cache_dir: str | Path | None = None) -> Dict[str, Any]:
+def inspect_cached_model(
+    model_id: str,
+    cache_dir: str | Path | None = None,
+    *,
+    snapshot_path: str | Path | None = None,
+) -> Dict[str, Any]:
     """Verify a cached HF snapshot has usable config, tokenizer, and complete weight shards."""
     root = Path(cache_dir) if cache_dir is not None else get_hf_cache_dir()
     slug = model_id.replace("/", "--")
     hub_repo = root / "hub" / f"models--{slug}"
     direct_repo = root / slug
-    snapshot: Path | None = None
+    snapshot: Path | None = Path(snapshot_path) if snapshot_path and Path(snapshot_path).is_dir() else None
     if hub_repo.is_dir():
         ref = hub_repo / "refs" / "main"
         if ref.is_file():
@@ -245,6 +261,10 @@ def get_storage_bucket_info() -> Dict[str, Any]:
         total_gb = round(usage.total / (1024**3), 2)
     except Exception:
         free_gb, total_gb = 0.0, 0.0
+    # Some container overlay filesystems report host capacity rather than the
+    # mounted volume quota (for example, tens of millions of GB for /data).
+    # Suppress those numbers instead of presenting them as usable model space.
+    capacity_known = bool(0 < total_gb <= 1_000_000 and 0 <= free_gb <= total_gb)
 
     cached_models: List[str] = []
     incomplete_models: List[Dict[str, Any]] = []
@@ -290,6 +310,7 @@ def get_storage_bucket_info() -> Dict[str, Any]:
         "output_dir": str(OUTPUT_DIR),
         "free_gb": free_gb,
         "total_gb": total_gb,
+        "capacity_known": capacity_known,
         "cached_models": cached_models,
         "incomplete_models": incomplete_models,
         "model_inventory": inventory,
@@ -311,9 +332,14 @@ def download_model_runtime(model_id: str) -> Dict[str, Any]:
     t0 = time.time()
     hf_cache = get_hf_cache_dir()
     local_path = snapshot_download(repo_id=model_id, cache_dir=hf_cache)
-    integrity = inspect_cached_model(model_id, hf_cache)
+    integrity = inspect_cached_model(model_id, hf_cache, snapshot_path=local_path)
     if not integrity["complete"]:
-        raise RuntimeError(f"Model download is incomplete for {model_id}: {', '.join(integrity['missing'])}")
+        returned_path = str(local_path)
+        raise RuntimeError(
+            f"Model download finished but its snapshot is not complete for {model_id}. "
+            f"Missing: {', '.join(integrity['missing']) or 'unknown integrity requirement'}. "
+            f"Cache: {hf_cache}; returned snapshot: {returned_path}"
+        )
     return {
         "ok": True,
         "model_id": model_id,
@@ -329,6 +355,19 @@ _QWEN_VL_CACHE: Dict[str, Any] = {}
 _WAN_PIPE_CACHE: Dict[str, Any] = {}
 
 
+def get_configured_local_model(role: str) -> str | None:
+    """Read an explicitly selected, runnable local model for a capability category."""
+    try:
+        config_path = WORKSPACE_DIR / "local_models_config.json"
+        cfg = json.loads(config_path.read_text(encoding="utf-8")) if config_path.is_file() else {}
+        model_id = str((cfg.get("category_models") or {}).get(role) or "").strip()
+        if any(m["id"] == model_id and m["role"] == role and m.get("runtime_supported", True) for m in RECOMMENDED_MODELS):
+            return model_id
+    except Exception:
+        pass
+    return None
+
+
 def is_qwen_warm(model_id: str = "Qwen/Qwen2.5-1.5B-Instruct") -> bool:
     return model_id in _QWEN_CACHE
 
@@ -339,6 +378,11 @@ def select_cached_story_model() -> Dict[str, Any] | None:
     complete = set(storage.get("cached_models", []))
     from utils.hw_accel import fast_cuda_probe
     cuda_available, vram_gb = fast_cuda_probe()
+    preferred = get_configured_local_model("story_llm")
+    if preferred == "Qwen/Qwen2.5-1.5B-Instruct" and preferred in complete:
+        return {"model_id": preferred, "reason": "user_selected_verified_local_model", "device": "zerogpu" if HAS_ZEROGPU else ("cuda" if cuda_available else "cpu")}
+    if preferred == "Qwen/Qwen2.5-7B-Instruct" and preferred in complete and not HAS_ZEROGPU and cuda_available and vram_gb >= 32.0:
+        return {"model_id": preferred, "reason": "user_selected_verified_local_model_and_vram", "device": "cuda"}
     # ZeroGPU allocations are not visible to this preflight probe, and the
     # Space's A10G tier does not have enough headroom for the 7B model plus
     # generation buffers. Keep Spaces on the small verified model; reserve 7B
@@ -410,8 +454,9 @@ def run_gpu_edit_plan(
 
 
 @spaces.GPU(duration=90)
-def run_gpu_vision_analysis(frame_paths: List[str], prompt: str, model_id: str = "Qwen/Qwen2.5-VL-3B-Instruct") -> Dict[str, Any]:
+def run_gpu_vision_analysis(frame_paths: List[str], prompt: str, model_id: str | None = None) -> Dict[str, Any]:
     """Run real local Qwen-VL inference on sampled frames, with cache-only loading."""
+    model_id = model_id or get_configured_local_model("vision_llm") or "Qwen/Qwen2.5-VL-3B-Instruct"
     integrity = inspect_cached_model(model_id)
     if not integrity["complete"]:
         return {"ok": False, "model_id": model_id, "error": "Vision model is not fully cached.", "integrity": integrity}
@@ -542,7 +587,7 @@ def _run_wan_diffusion_worker(
 
 def run_gpu_video_generation(
     prompt: str,
-    model_id: str = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+    model_id: str | None = None,
     image_path: str | None = None,
     character_seed: int = 42,
     dialogue_audio_path: str | None = None,
@@ -553,6 +598,7 @@ def run_gpu_video_generation(
     negative_prompt: str = "",
 ) -> Dict[str, Any]:
     """Generate T2V/I2V video using Wan 2.2/2.1 or Magi-2 with 4n+1 frames (cap 81), character seed, and negative prompt."""
+    model_id = model_id or get_configured_local_model("video_gen") or "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
     allowed_video_models = {
         "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
         "Wan-AI/Wan2.2-TI2V-5B-Diffusers",

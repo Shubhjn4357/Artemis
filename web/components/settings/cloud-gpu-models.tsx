@@ -13,12 +13,14 @@ interface GpuModelInfo {
   id: string;
   name: string;
   role: string;
+  category?: string;
   size_gb: number;
   description: string;
   cached?: boolean;
   complete?: boolean;
   runtime_supported?: boolean;
   download_supported?: boolean;
+  unsupported_reason?: string;
   integrity?: { file_count?: number; size_bytes?: number; missing?: string[] };
 }
 
@@ -39,6 +41,7 @@ interface StorageBucketInfo {
   hf_cache_dir: string;
   free_gb: number;
   total_gb: number;
+  capacity_known?: boolean;
   cached_models: string[];
   incomplete_models?: Array<{ model_id: string; missing: string[] }>;
   installed_model_inventory?: Array<{
@@ -53,10 +56,23 @@ interface StorageBucketInfo {
   error?: string;
 }
 
+interface HostedTextModel {
+  id: string;
+  name: string;
+  available?: boolean;
+  available_now?: boolean;
+  modality?: string;
+  context_length?: number;
+  pricing?: { prompt?: string; completion?: string };
+}
+
 export function CloudGpuModelsSettings() {
   const [storage, setStorage] = useState<StorageBucketInfo | null>(null);
   const [models, setModels] = useState<GpuModelInfo[]>([]);
+  const [selectedLocalModels, setSelectedLocalModels] = useState<Record<string, string>>({});
   const [videoModels, setVideoModels] = useState<VideoModelPipelineItem[]>([]);
+  const [hostedTextModels, setHostedTextModels] = useState<HostedTextModel[]>([]);
+  const [hostedTextConfig, setHostedTextConfig] = useState<{ configured?: boolean; source?: string } | null>(null);
   const [localRuntime, setLocalRuntime] = useState<{ ffmpeg?: boolean; whisper?: boolean; whisper_ready?: boolean; whisper_model?: string; ollama_available?: boolean } | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [loadingInitial, setLoadingInitial] = useState(true);
@@ -93,17 +109,19 @@ export function CloudGpuModelsSettings() {
     setFetchError(null);
     const hdrs = getBackendRequestHeaders();
     try {
-      const [gpuSettled, vmSettled, retSettled, localSettled] = await Promise.allSettled([
+      const [gpuSettled, vmSettled, retSettled, localSettled, hostedSettled] = await Promise.allSettled([
         fetch("/api/gpu/status", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(28_000) }),
         fetch("/api/video-models", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(25_000) }),
         fetch("/api/system/retention", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(25_000) }),
         fetch("/api/models/local/status", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(25_000) }),
+        fetch("/api/models/local/registry", { headers: hdrs, cache: "no-store", signal: AbortSignal.timeout(12_000) }),
       ]);
 
       const gpuRes = gpuSettled.status === "fulfilled" ? gpuSettled.value : null;
       const vmRes = vmSettled.status === "fulfilled" ? vmSettled.value : null;
       const retRes = retSettled.status === "fulfilled" ? retSettled.value : null;
       const localRes = localSettled.status === "fulfilled" ? localSettled.value : null;
+      const hostedRes = hostedSettled.status === "fulfilled" ? hostedSettled.value : null;
 
       if (vmRes?.ok) {
         const vm = await safeJson(vmRes);
@@ -120,6 +138,9 @@ export function CloudGpuModelsSettings() {
         const media = (lr.media_engine as Record<string, unknown>) || {};
         const whisper = (lr.whisper as Record<string, unknown>) || {};
         const ollama = (lr.ollama as Record<string, unknown>) || {};
+        const localConfig = (lr.config as Record<string, unknown>) || {};
+        const configuredCategories = (localConfig.category_models as Record<string, string>) || {};
+        setSelectedLocalModels((current) => ({ ...current, ...configuredCategories }));
         setLocalRuntime({
           ffmpeg: Boolean(media.ffmpeg),
           whisper: Boolean(whisper.available),
@@ -127,6 +148,11 @@ export function CloudGpuModelsSettings() {
           whisper_model: String(whisper.selected_model_id || ""),
           ollama_available: Boolean(ollama.available),
         });
+      }
+      if (hostedRes?.ok) {
+        const registry = await safeJson(hostedRes);
+        setHostedTextModels(Array.isArray(registry.models) ? (registry.models as HostedTextModel[]) : []);
+        setHostedTextConfig({ configured: Boolean(registry.configured), source: String(registry.source || "") });
       }
 
       if (!gpuRes) {
@@ -142,7 +168,22 @@ export function CloudGpuModelsSettings() {
         throw new Error(msg);
       }
       setStorage((d.storage as StorageBucketInfo) || null);
-      setModels(Array.isArray(d.models) ? (d.models as GpuModelInfo[]) : []);
+      const modelRows = Array.isArray(d.models) ? (d.models as GpuModelInfo[]) : [];
+      setModels(modelRows);
+      setSelectedLocalModels((current) => {
+        const next = { ...current };
+        for (const model of modelRows) {
+          if (!next[model.role] && model.runtime_supported !== false && model.download_supported !== false) {
+            const preferredDefault = model.role === "story_llm"
+              ? modelRows.find((item) => item.id === "Qwen/Qwen2.5-1.5B-Instruct")
+              : model.role === "video_gen"
+                ? modelRows.find((item) => item.id === "Wan-AI/Wan2.1-T2V-1.3B-Diffusers")
+                : undefined;
+            next[model.role] = preferredDefault?.id || model.id;
+          }
+        }
+        return next;
+      });
       return d;
     } catch (err) {
       const msg = formatGpuError(err);
@@ -165,6 +206,21 @@ export function CloudGpuModelsSettings() {
     } finally {
       setCleaning(false);
     }
+  };
+
+  const selectCategoryModel = (role: string, modelId: string) => {
+    setSelectedLocalModels((current) => ({ ...current, [role]: modelId }));
+    void fetch("/api/models/local/config", {
+      method: "POST",
+      headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ category_models: { [role]: modelId } }),
+      signal: AbortSignal.timeout(12_000),
+    }).then(async (res) => {
+      if (!res.ok) {
+        const data = await safeJson(res);
+        throw new Error(String(data.detail || "Could not save model selection"));
+      }
+    }).catch((error) => setFetchError(error instanceof Error ? error.message : String(error)));
   };
 
   useEffect(() => {
@@ -206,14 +262,31 @@ export function CloudGpuModelsSettings() {
           method: "POST",
           headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ model_id: modelId }),
-          signal: AbortSignal.timeout(180_000),
+          signal: AbortSignal.timeout(30_000),
         });
         const d = await safeJson(res);
         if (!res.ok) throw new Error(String(d.detail || d.error || "Download failed"));
-        setProgress(95);
-        if (d.storage) setStorage(d.storage as StorageBucketInfo);
-        void fetchGpuStatus().catch(() => null);
-        return `Cached ${modelId} (${String(d.elapsed_sec ?? 0)}s)`;
+        const jobId = String(d.job_id || "");
+        if (!jobId) throw new Error("Backend accepted no model download job.");
+        const started = Date.now();
+        while (Date.now() - started < 1_800_000) {
+          await new Promise((resolve) => window.setTimeout(resolve, 3_000));
+          const statusRes = await fetch("/api/gpu/download/" + encodeURIComponent(jobId), {
+            headers: getBackendRequestHeaders(),
+            cache: "no-store",
+            signal: AbortSignal.timeout(15_000),
+          });
+          const statusData = await safeJson(statusRes);
+          if (!statusRes.ok) throw new Error(String(statusData.detail || statusData.error || "Could not read model download status"));
+          if (statusData.status === "failed") throw new Error(String(statusData.error || "Model download failed."));
+          if (statusData.status === "completed") {
+            setProgress(95);
+            await fetchGpuStatus();
+            return "Verified " + modelId + " (" + String(statusData.elapsed_sec ?? 0) + "s)";
+          }
+          setProgress(55);
+        }
+        throw new Error("Download of " + modelId + " is still running. Refresh status and retry to reattach to the same model job.");
       } finally {
         setDownloadingId(null);
       }
@@ -314,10 +387,13 @@ export function CloudGpuModelsSettings() {
                   : `Local Cache (${storage.bucket_path})`
                 : "GPU backend disconnected — check Backend Connection above"}
           </span>
-          {storage && (
+          {storage?.capacity_known && (
             <Badge variant="secondary" className="border-0 bg-muted/60">
               {storage.free_gb} GB free / {storage.total_gb} GB
             </Badge>
+          )}
+          {storage && !storage.capacity_known && (
+            <Badge variant="secondary" className="border-0 bg-muted/60">Volume quota reported by provider</Badge>
           )}
           {storage?.zerogpu_available && (
             <Badge variant="secondary" className="border-0 bg-emerald-500/10 text-emerald-500">
@@ -379,6 +455,44 @@ export function CloudGpuModelsSettings() {
         </div>
       )}
 
+      {hostedTextModels.length > 0 && (
+        <div className="space-y-2 rounded-2xl border border-border/50 bg-background/50 p-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 font-semibold text-foreground">
+              <Sparkles className="size-3.5 text-primary" /> Hosted Story Model Registry · {hostedTextModels.length} models
+            </p>
+            <Badge variant={hostedTextConfig?.configured ? "default" : "secondary"}>
+              {hostedTextConfig?.configured ? "API key configured" : "Add OPENUNCENSORED_API_KEY to backend"}
+            </Badge>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Live provider catalogue. These models run remotely and do not count as downloaded local models. Story mode selects a suitable available model; set OPENUNCENSORED_MODEL on the backend to pin one.
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {hostedTextModels.slice(0, 8).map((model) => (
+              <div key={model.id} className="rounded-xl bg-muted/40 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium truncate">{model.name}</p>
+                  <Badge variant={model.available_now ? "default" : "secondary"}>{model.available_now ? "Available" : "Offline"}</Badge>
+                </div>
+                <p className="text-[10px] text-muted-foreground truncate">{model.id}</p>
+              </div>
+            ))}
+          </div>
+          <details className="rounded-xl bg-muted/30 p-2.5">
+            <summary className="cursor-pointer font-medium">Browse full hosted catalogue ({hostedTextModels.length})</summary>
+            <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
+              {hostedTextModels.map((model) => (
+                <div key={model.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1.5">
+                  <span className="min-w-0 truncate">{model.name} <span className="text-muted-foreground">· {model.id}</span></span>
+                  <Badge variant={model.available_now ? "default" : "secondary"}>{model.available_now ? "Available" : "Offline"}</Badge>
+                </div>
+              ))}
+            </div>
+          </details>
+        </div>
+      )}
+
       {storage?.installed_model_inventory?.length ? (
         <div className="space-y-1 rounded-xl border border-border/50 bg-background/50 p-3 text-xs">
           <p className="font-semibold text-foreground">Detected local Hugging Face cache</p>
@@ -392,12 +506,33 @@ export function CloudGpuModelsSettings() {
       ) : null}
 
       {models.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {models.map((m) => {
+        <div className="space-y-3">
+          {Array.from(new Set(models.map((model) => model.role))).map((role) => {
+            const categoryModels = models.filter((model) => model.role === role);
+            const usableModels = categoryModels.filter((model) => model.runtime_supported !== false && model.download_supported !== false);
+            const selectedId = selectedLocalModels[role] || usableModels[0]?.id || categoryModels[0]?.id;
+            const m = categoryModels.find((model) => model.id === selectedId) || categoryModels[0];
+            const categoryName = m.category || role.replaceAll("_", " ");
             const isCached = storage?.cached_models?.includes(m.id);
             const isDownloading = downloadingId === m.id;
             return (
-              <div key={m.id} className="flex flex-col justify-between gap-2.5 rounded-2xl bg-background/60 p-3.5 text-xs">
+              <div key={role} className="rounded-2xl border border-border/50 bg-background/50 p-3.5 text-xs">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-foreground">{categoryName}</span>
+                  {usableModels.length > 1 && (
+                    <select
+                      aria-label={"Select " + categoryName + " model"}
+                      className="max-w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs"
+                      value={selectedId}
+                      onChange={(event) => selectCategoryModel(role, event.target.value)}
+                    >
+                      {usableModels.map((option) => (
+                        <option key={option.id} value={option.id}>{option.name} · {option.size_gb} GB</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <div className="flex flex-col justify-between gap-2.5">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-foreground truncate">{m.name}</span>
@@ -412,7 +547,7 @@ export function CloudGpuModelsSettings() {
                     </p>
                   )}
                   {m.runtime_supported === false && (
-                    <p className="mt-1 text-[10px] text-amber-500">Cached weights cannot be used by a supported app runtime.</p>
+                    <p className="mt-1 text-[10px] text-amber-500">{m.unsupported_reason || "No compatible runtime loader is available."}</p>
                   )}
                   {!isCached && m.integrity?.missing?.length ? (
                     <p className="mt-1 text-[10px] text-amber-500">Cache incomplete: {m.integrity.missing.join(", ")}</p>
@@ -422,7 +557,7 @@ export function CloudGpuModelsSettings() {
                   type="button"
                   size="sm"
                   variant={isCached ? "secondary" : "default"}
-                  disabled={busy || m.download_supported === false || !storage?.bucket_persistent}
+                  disabled={busy || isCached || m.download_supported === false || !storage?.bucket_persistent}
                   onClick={() => void downloadAction.run(m.id)}
                   className="h-8 w-full text-xs"
                 >
@@ -444,6 +579,15 @@ export function CloudGpuModelsSettings() {
                     </>
                   )}
                 </Button>
+                </div>
+                {categoryModels.some((option) => option.runtime_supported === false) && (
+                  <div className="mt-2 space-y-1 rounded-lg bg-muted/30 p-2 text-[10px] text-muted-foreground">
+                    <p>Not downloadable here because this backend has no compatible loader:</p>
+                    {categoryModels.filter((option) => option.runtime_supported === false).map((option) => (
+                      <p key={option.id}><span className="font-medium">{option.name}</span> · {option.unsupported_reason || "No compatible runtime loader."}</p>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}

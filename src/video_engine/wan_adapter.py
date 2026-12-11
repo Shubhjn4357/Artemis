@@ -20,7 +20,7 @@ def audit_wan_capabilities() -> Dict[str, Any]:
     """Honest runtime audit of Wan 2.2 / Wan 2.1 / ComfyUI / ZeroGPU Space capabilities."""
     from utils.hw_accel import fast_cuda_probe
 
-    from src.web_studio.hf_gpu_service import inspect_cached_model
+    from src.web_studio.hf_gpu_service import get_configured_local_model, inspect_cached_model
     comfy_url = is_comfyui_available()
     cuda_ok, vram_gb = fast_cuda_probe()
 
@@ -134,7 +134,13 @@ def generate_shot_clip(
     if engine_choice in ("auto", "wan22_comfy") and (hf_wan22 or hf_wan21):
         from src.web_studio.hf_gpu_service import run_gpu_video_generation
 
-        model_id = "Wan-AI/Wan2.2-TI2V-5B-Diffusers" if hf_wan22 else "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
+        preferred = get_configured_local_model("video_gen")
+        if preferred == "Wan-AI/Wan2.2-TI2V-5B-Diffusers" and hf_wan22:
+            model_id = preferred
+        elif preferred == "Wan-AI/Wan2.1-T2V-1.3B-Diffusers" and hf_wan21:
+            model_id = preferred
+        else:
+            model_id = "Wan-AI/Wan2.2-TI2V-5B-Diffusers" if hf_wan22 else "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
         res = run_gpu_video_generation(
             prompt=shot_prompt,
             model_id=model_id,

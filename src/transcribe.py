@@ -95,6 +95,16 @@ def transcribe_video(
 
     default_model_id, lang_code = MODEL_MAP[lang_key]
     model_id = model_size if model_size else default_model_id
+    if model_size is None:
+        try:
+            from src.web_studio.hf_gpu_service import get_configured_local_model, inspect_cached_model
+            selected_speech_model = get_configured_local_model("speech")
+            if selected_speech_model and inspect_cached_model(selected_speech_model).get("complete"):
+                model_id = selected_speech_model
+                if "hindi" in selected_speech_model.lower():
+                    lang_code = "hi"
+        except Exception:
+            pass
 
     local_model_path = resolve_cached_whisper_model(model_id)
     print(f"[Transcribe] Loading verified local CTranslate2 int8: '{model_id}' (cpu_threads=4, num_workers=1)...")

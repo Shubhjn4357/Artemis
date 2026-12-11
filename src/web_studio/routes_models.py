@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import urllib.error
 import urllib.request
@@ -19,7 +20,9 @@ from pydantic import BaseModel
 
 models_router = APIRouter(prefix="/api/models/local", tags=["local-models"])
 
-_CONFIG_PATH = Path("workspace") / "local_models_config.json"
+_CONFIG_PATH = Path("/data/local_models_config.json") if (
+    Path("/data").is_mount() or os.getenv("ARTEMIS_PERSISTENT_MODEL_STORAGE", "").lower() == "true"
+) else Path("workspace") / "local_models_config.json"
 
 
 def _load_config() -> Dict[str, Any]:
@@ -116,11 +119,21 @@ async def get_local_models_status() -> Dict[str, Any]:
     return await asyncio.to_thread(_collect_status)
 
 
+@models_router.get("/registry")
+async def get_language_model_registry() -> Dict[str, Any]:
+    """Expose live hosted text-model options separately from installed local weights."""
+    import asyncio
+    from src.video_engine.llm_model_registry import list_openuncensored_models
+
+    return await asyncio.to_thread(list_openuncensored_models)
+
+
 class UpdateLocalModelConfig(BaseModel):
     active_llm: Optional[str] = None
     ollama_url: Optional[str] = None
     whisper_model: Optional[str] = None
     whisper_device: Optional[str] = None
+    category_models: Optional[Dict[str, str]] = None
 
 
 @models_router.post("/config")
@@ -139,6 +152,22 @@ async def update_local_models_config(payload: UpdateLocalModelConfig) -> Dict[st
         if payload.whisper_device not in {"auto", "cpu", "cuda"}:
             raise HTTPException(status_code=400, detail="Unsupported Whisper device")
         cfg["whisper_device"] = payload.whisper_device
+    if payload.category_models is not None:
+        from src.web_studio.hf_gpu_service import RECOMMENDED_MODELS
+        allowed = {
+            str(model["role"]): {item["id"] for item in RECOMMENDED_MODELS
+                                 if item.get("role") == model.get("role")
+                                 and item.get("runtime_supported", True)
+                                 and item.get("download_supported", True)}
+            for model in RECOMMENDED_MODELS
+            if model.get("runtime_supported", True) and model.get("download_supported", True)
+        }
+        chosen = dict(cfg.get("category_models") or {})
+        for role, model_id in payload.category_models.items():
+            if model_id not in allowed.get(role, set()):
+                raise HTTPException(status_code=400, detail=f"{model_id} is not a runnable model in category {role}")
+            chosen[role] = model_id
+        cfg["category_models"] = chosen
     _save_config(cfg)
     return {"ok": True, "config": cfg}
 

@@ -2,6 +2,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from src.animation_studio.script_tracker import (
+    filter_duplicate_script,
     is_repetitive,
     pick_unique_topic,
     record_script,
@@ -40,6 +41,28 @@ def test_script_tracker_blocks_repetitive_topics_and_scripts(tmp_path: Path):
     # 3. Fresh topic passes
     chosen = pick_unique_topic(["What If Earth Stopped Spinning?", "What If Clouds Were Solid?"], db_path=db)
     assert chosen == "What If Clouds Were Solid?"
+
+    # The same person/topic can support a different story; exact and
+    # near-duplicate scripts still remain blocked.
+    fresh_angle = [
+        "A young performer practiced character voices alone after school.",
+        "Small animation roles taught him how timing changes a performance.",
+        "Years later, a cast recording connected those early experiments to a larger audience.",
+    ]
+    reused_topic = filter_duplicate_script(
+        "What If Earth Stopped Spinning?",
+        fresh_angle,
+        db_path=db,
+        allow_topic_reuse=True,
+    )
+    assert reused_topic["unique"] is True
+    repeated_script = filter_duplicate_script(
+        "What If Earth Stopped Spinning?",
+        lines,
+        db_path=db,
+        allow_topic_reuse=True,
+    )
+    assert repeated_script["unique"] is False
 
 
 def test_api_script_history_seeded_from_published():

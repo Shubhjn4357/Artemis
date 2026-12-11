@@ -82,14 +82,20 @@ def seed_from_published_records(db_path: Path = SCRIPT_DB_PATH) -> int:
     return inserted
 
 
-def is_repetitive(topic: str, lines: List[str], db_path: Path = SCRIPT_DB_PATH) -> Tuple[bool, str]:
+def is_repetitive(
+    topic: str,
+    lines: List[str],
+    db_path: Path = SCRIPT_DB_PATH,
+    *,
+    check_topic: bool = True,
+) -> Tuple[bool, str]:
     """Checks exact topic match, exact script hash, and >=0.78 Jaccard similarity."""
     tnorm = _norm_text(topic)
     shash = _script_hash(lines)
     joined_norm = _norm_text(" ".join(lines))
     conn = _get_conn(db_path)
     try:
-        if tnorm and conn.execute("SELECT 1 FROM used_scripts WHERE topic_norm = ?", (tnorm,)).fetchone():
+        if check_topic and tnorm and conn.execute("SELECT 1 FROM used_scripts WHERE topic_norm = ?", (tnorm,)).fetchone():
             return True, f"Topic already used: '{topic}'"
         if lines and conn.execute("SELECT 1 FROM used_scripts WHERE script_hash = ?", (shash,)).fetchone():
             return True, "Exact script already exists in tracker DB"
@@ -202,10 +208,14 @@ def filter_duplicate_script(
     *,
     alternatives: Optional[List[str]] = None,
     db_path: Path = SCRIPT_DB_PATH,
+    allow_topic_reuse: bool = False,
 ) -> Dict[str, Any]:
     """Runs both script-level and line-level duplicate filters and returns a guaranteed-unique script."""
     chosen_topic = topic
-    rep, reason = is_repetitive(chosen_topic, lines, db_path=db_path)
+    # A topic/entity may support multiple distinct stories. In that mode, block
+    # exact and near-duplicate scripts while allowing a fresh angle on the same
+    # topic. Callers that need globally unique topics keep the stricter default.
+    rep, reason = is_repetitive(chosen_topic, lines, db_path=db_path, check_topic=not allow_topic_reuse)
     if rep and alternatives:
         for alt in alternatives:
             alt_rep, _ = is_repetitive(alt, [], db_path=db_path)
