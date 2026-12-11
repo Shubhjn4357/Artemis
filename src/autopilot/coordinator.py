@@ -233,6 +233,12 @@ def run_autopilot_cycle(
             _save_job(st, job_id, idem_key, "QUALITY_CHECK", "failed", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"], error_detail="; ".join(qa["failures"]))
             return {"status": "qa_failed", "qa": qa, "job_id": job_id}
 
+        # The master switch may be turned off while a long render is in progress.
+        # Keep its finished artifact, but never publish it after the operator pauses Autopilot.
+        if not force_run and not st.get_config().get("enabled", False):
+            _save_job(st, job_id, idem_key, "PUBLISH", "paused", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
+            return {"status": "paused_at_checkpoint", "stage": "PUBLISH", "cycle_id": cycle_id, "job_id": job_id}
+
         # 5. PUBLISH (only if enabled & auto_publish & not skipped)
         pub_results = []
         if not skip_publish and cfg.get("auto_publish", True):

@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
@@ -23,20 +24,30 @@ automation_router = APIRouter(prefix="/api/automation", tags=["automation"])
 
 _cycle_lock = threading.Lock()
 _cycle_running = False
+_cycle_wake = threading.Event()
 
 
 def _run_cycle_bg(
     offline_research: bool = False,
     skip_publish: bool = False,
     continuous: bool = True,
+    initial_delay_seconds: float = 0,
 ) -> None:
     global _cycle_running
     with _cycle_lock:
         if _cycle_running:
             return
         _cycle_running = True
-    import time
+        _cycle_wake.clear()
     try:
+        if continuous and initial_delay_seconds > 0:
+            store = get_autopilot_store()
+            if not store.get_config().get("enabled", False):
+                return
+            delay_minutes = max(1, round(initial_delay_seconds / 60))
+            store.log_event("SCHEDULE", f"Autopilot resume delayed {delay_minutes} minute(s) to honor its research interval.")
+            if _cycle_wake.wait(timeout=initial_delay_seconds):
+                return
         while True:
             store = get_autopilot_store()
             cfg = store.get_config()
@@ -44,17 +55,21 @@ def _run_cycle_bg(
                 break
             try:
                 res = run_autopilot_cycle(store, offline_research=offline_research, skip_publish=skip_publish, force_run=(not continuous))
-                if res.get("status") in ("paused", "blocked_storage"):
+                if res.get("status") != "completed":
                     break
             except Exception as exc:
-                store.log_event("LOOP_ERROR", f"Cycle failed, retrying in 10s: {exc}", level="error")
-                time.sleep(10)
-                if not continuous:
-                    break
-                continue
-            if not continuous:
+                store.log_event("LOOP_ERROR", f"Cycle stopped after failure; restart it when ready: {exc}", level="error")
                 break
-            time.sleep(2)
+            if not continuous or _cycle_wake.is_set():
+                break
+            try:
+                interval_hours = int(cfg.get("research_interval_hours") or 6)
+            except (TypeError, ValueError):
+                interval_hours = 6
+            interval_hours = max(1, min(168, interval_hours))
+            store.log_event("SCHEDULE", f"Next automatic research cycle in {interval_hours} hour(s).")
+            if _cycle_wake.wait(timeout=interval_hours * 3600):
+                break
     finally:
         with _cycle_lock:
             _cycle_running = False
@@ -66,10 +81,27 @@ def resume_autopilot_if_enabled() -> bool:
     cfg = store.get_config()
     if not cfg.get("enabled"):
         return False
-    store.log_event("SYSTEM", "Autopilot enabled on startup; resuming cycle automatically.")
+    try:
+        interval_hours = int(cfg.get("research_interval_hours") or 6)
+    except (TypeError, ValueError):
+        interval_hours = 6
+    interval_hours = max(1, min(168, interval_hours))
+    with store._conn() as conn:
+        last_job = conn.execute("SELECT updated_at FROM video_jobs ORDER BY updated_at DESC LIMIT 1").fetchone()
+    delay_seconds = 0.0
+    if last_job and last_job["updated_at"]:
+        try:
+            last_attempt = datetime.fromisoformat(str(last_job["updated_at"]).replace("Z", "+00:00"))
+            if last_attempt.tzinfo is None:
+                last_attempt = last_attempt.replace(tzinfo=timezone.utc)
+            elapsed = (datetime.now(timezone.utc) - last_attempt.astimezone(timezone.utc)).total_seconds()
+            delay_seconds = max(0.0, interval_hours * 3600 - elapsed)
+        except (TypeError, ValueError):
+            delay_seconds = 0.0
+    store.log_event("SYSTEM", "Autopilot enabled on startup; resuming after its configured interval.")
     t = threading.Thread(
         target=_run_cycle_bg,
-        kwargs={"offline_research": False, "skip_publish": False},
+        kwargs={"offline_research": False, "skip_publish": False, "initial_delay_seconds": delay_seconds},
         daemon=True,
     )
     t.start()
@@ -220,6 +252,7 @@ async def post_enable_automation():
 async def post_disable_automation():
     store = get_autopilot_store()
     cfg = disable_autopilot(store)
+    _cycle_wake.set()
     return api_success({"config": cfg, "ui_status": "Paused"})
 
 
