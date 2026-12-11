@@ -99,7 +99,29 @@ def run_quality_gates(
     # Gate A: Story approval
     has_scenes = len(storyboard.scenes) >= 3
     has_hook = bool(storyboard.scenes and storyboard.scenes[0].narration.strip())
-    story_status = "PASS" if (has_scenes and has_hook) else "FAIL"
+    narration_text = [s.narration.strip() for s in storyboard.scenes]
+    full_narration = " ".join(narration_text).lower()
+    placeholder_markers = (
+        "the notes on ",
+        "fictional thought experiment: imagine following ",
+        "honest ending for ",
+        "testable next step, not an invented real-world claim",
+        "hides one mechanism that changes how you see the whole picture",
+        "traces back to how energy and structure interact step by step",
+        "isn't memorizing trivia — it's spotting the quiet rule",
+    )
+    is_creative_story = any(
+        token in f"{brief.genre} {brief.narrative_structure} {brief.title}".lower()
+        for token in ("story", "mystery", "thriller", "horror", "fantasy", "fiction")
+    )
+    placeholder_story = is_creative_story and any(marker in full_narration for marker in placeholder_markers)
+    story_mode = str(storyboard.project.get("story_mode") or "auto").lower()
+    story_backend = str(storyboard.project.get("story_backend") or "unknown")
+    fiction_without_writer = story_mode in {"original_fiction", "fantasy"} and story_backend == "premise_story_architect"
+    spoken_words = sum(len(line.split()) for line in narration_text)
+    speech_budget = max(1.0, float(brief.target_duration_sec or 0.0)) * 3.0
+    speech_fits = spoken_words <= speech_budget
+    story_status = "PASS" if (has_scenes and has_hook and not placeholder_story and not fiction_without_writer and speech_fits) else "FAIL"
     gates.append(QualityGateItem(
         gate="A",
         name="Story Approval",
@@ -107,6 +129,9 @@ def run_quality_gates(
         details=[
             f"Narrative structure: {brief.narrative_structure}",
             f"Scene count: {len(storyboard.scenes)}",
+            f"Fallback placeholder prose absent: {not placeholder_story}",
+            f"Story mode/backend: {story_mode} / {story_backend}; model-backed fiction: {not fiction_without_writer}",
+            f"Spoken-word budget: {spoken_words} / {speech_budget:.0f} ({speech_fits})",
         ],
     ))
 
@@ -173,12 +198,38 @@ def run_quality_gates(
             r_fr = v_streams[0].get("r_frame_rate")
             cfr_ok = bool(avg_fr and r_fr and avg_fr == r_fr)
         ok_render = bool(v_streams and a_streams and cfr_ok)
+        format_duration = float(probe.get("format", {}).get("duration") or 0.0)
+        target_duration = float(brief.target_duration_sec or 0.0)
+        duration_tolerance = max(1.0, target_duration * 0.05)
+        duration_ok = target_duration <= 0 or abs(format_duration - target_duration) <= duration_tolerance
+        av_delta = 0.0
+        if v_streams and a_streams:
+            try:
+                av_delta = abs(float(v_streams[0].get("duration") or format_duration) - float(a_streams[0].get("duration") or format_duration))
+            except (TypeError, ValueError):
+                av_delta = float("inf")
+        av_sync_ok = av_delta <= 0.15
         frame_report = _inspect_video_frames(Path(render_result.output_path)) if ok_render else {"ok": False, "error": "video/audio/CFR checks did not pass"}
-        ok_render = ok_render and bool(frame_report.get("ok"))
+        sync_report = render_result.metadata.get("scene_audio_sync") if isinstance(render_result.metadata, dict) else None
+        scene_sync_ok = True
+        scene_sync_detail = "scene audio/caption manifest not supplied"
+        if isinstance(sync_report, dict):
+            sync_scenes = sync_report.get("scenes") or []
+            scene_sync_ok = bool(sync_scenes) and all(
+                float(row.get("dialogue_start_sec", -1)) >= float(row.get("scene_start_sec", 0))
+                and float(row.get("dialogue_end_sec", float("inf"))) <= float(row.get("scene_start_sec", 0)) + float(row.get("scene_duration_sec", 0)) + 0.03
+                and bool(str(row.get("caption_text") or "").strip())
+                for row in sync_scenes
+            )
+            scene_sync_detail = f"scene narration/caption timing: {scene_sync_ok} ({len(sync_scenes)} scenes)"
+        ok_render = ok_render and bool(frame_report.get("ok")) and duration_ok and av_sync_ok and scene_sync_ok
         e_status = "PASS" if ok_render else "FAIL"
         e_details = [
             f"Output: {render_result.output_path}",
             f"Video streams: {len(v_streams)}, Audio streams: {len(a_streams)}, CFR uniform: {cfr_ok}",
+            f"Requested duration: {target_duration:.3f}s, rendered: {format_duration:.3f}s, within tolerance: {duration_ok}",
+            f"Audio/video stream duration delta: {av_delta:.3f}s, synchronized: {av_sync_ok}",
+            scene_sync_detail,
             f"Frame inspection: {frame_report}",
         ]
     elif render_result.status == "prepared":

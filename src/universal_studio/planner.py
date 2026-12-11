@@ -265,6 +265,14 @@ def build_universal_storyboard(
             str(VOICE_REGISTRY[0]["voice_id"]) if VOICE_REGISTRY else "en-US-AndrewMultilingualNeural",
         )
 
+    requested_story_mode = str(request.story_mode or "auto").strip().lower()
+    if requested_story_mode == "auto":
+        prompt_lower = prompt.lower()
+        if re.search(r"\b(?:fantasy|magical world)\b", prompt_lower):
+            requested_story_mode = "fantasy"
+        elif re.search(r"\b(?:fictional|fiction|imaginary)\b", prompt_lower):
+            requested_story_mode = "original_fiction"
+
     production_plan = prepared_plan or prepare_production_blueprint(
         project_id=brief.project_id,
         prompt=prompt,
@@ -280,8 +288,35 @@ def build_universal_storyboard(
         character_guidance=request.character_guidance,
         negative_prompt=request.negative_prompt,
         animation_mode=request.animation_mode,
+        story_mode=requested_story_mode,
         render_keyframes=False,
     )
+
+    # The story model may return fewer beats than requested. Preserve every
+    # approved beat while distributing the requested runtime across the full
+    # timeline so the renderer cannot silently export a short video.
+    source_scenes = [
+        source for source in (production_plan.get("scenes") or [])
+        if isinstance(source, dict) and str(source.get("narration") or "").strip()
+    ]
+    source_duration = sum(
+        max(0.1, float(source.get("duration_sec") or source.get("duration") or 1.0))
+        for source in source_scenes
+    )
+    if source_scenes and brief.target_duration_sec > 0 and source_duration > 0:
+        scale = float(brief.target_duration_sec) / source_duration
+        timeline_cursor = 0.0
+        for index, source in enumerate(source_scenes):
+            if index == len(source_scenes) - 1:
+                duration = max(0.1, round(float(brief.target_duration_sec) - timeline_cursor, 3))
+            else:
+                original = max(0.1, float(source.get("duration_sec") or source.get("duration") or 1.0))
+                duration = max(0.1, round(original * scale, 3))
+            source["start_sec"] = round(timeline_cursor, 3)
+            source["duration_sec"] = duration
+            source["end_sec"] = round(timeline_cursor + duration, 3)
+            timeline_cursor += duration
+        production_plan["total_duration_sec"] = round(timeline_cursor, 3)
 
     scenes: List[StoryboardScene] = []
     cursor = 0.0
@@ -336,6 +371,7 @@ def build_universal_storyboard(
             "engine": brief.selected_engine,
             "production_engine": "video_engine.model_router",
             "story_backend": production_plan.get("generation_backend"),
+            "story_mode": production_plan.get("story_mode", requested_story_mode),
         },
         scenes=scenes,
         production_plan=production_plan,

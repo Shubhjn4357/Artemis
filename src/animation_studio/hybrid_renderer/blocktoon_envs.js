@@ -178,6 +178,52 @@ window.BlocktoonEnvs = (function () {
       envs.office = g;
     }
 
+    // 11. RAILWAY PLATFORM / NIGHT STATION
+    // Keep the protagonist on a clear platform while the track, columns, clock,
+    // and arrival board establish the location behind them without intersecting
+    // the character's ground plane.
+    {
+      const g = new THREE.Group();
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), mat("#334155", 0.9));
+      floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(18, 5.5, 0.35), mat("#334155"));
+      wall.position.set(0, 2.75, -5.55); wall.receiveShadow = true; g.add(wall);
+      const train = new THREE.Mesh(new THREE.BoxGeometry(12, 2.15, 1.15), mat("#0F4C5C", 0.46));
+      train.position.set(0, 1.45, -4.35); train.castShadow = true; train.receiveShadow = true; g.add(train);
+      const trainStripe = new THREE.Mesh(new THREE.BoxGeometry(12.02, 0.18, 1.17), mat("#F59E0B", 0.45));
+      trainStripe.position.set(0, 0.78, -4.34); g.add(trainStripe);
+      [-4.4, -2.2, 0, 2.2, 4.4].forEach((x) => {
+        const glassMat = new THREE.MeshStandardMaterial({ color: "#BFDBFE", emissive: "#2563EB", emissiveIntensity: 0.3, roughness: 0.2 });
+        const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.78, 0.035), glassMat);
+        windowMesh.position.set(x, 1.78, -3.755); g.add(windowMesh);
+      });
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(17, 0.22, 4.2), mat("#475569"));
+      canopy.position.set(0, 5.15, -3.35); canopy.castShadow = true; g.add(canopy);
+      const platformEdge = new THREE.Mesh(new THREE.BoxGeometry(16, 0.08, 0.22), mat("#FBBF24"));
+      platformEdge.position.set(0, 0.06, -1.55); g.add(platformEdge);
+      const trackBed = new THREE.Mesh(new THREE.BoxGeometry(16, 0.14, 2.2), mat("#0F172A"));
+      trackBed.position.set(0, -0.02, -3.05); g.add(trackBed);
+      [-0.62, 0.62].forEach((x) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 2.35), mat("#94A3B8", 0.32));
+        rail.position.set(x, 0.08, -3.05); rail.castShadow = true; g.add(rail);
+      });
+      [-7.2, 7.2].forEach((x) => {
+        const column = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.8, 0.42), mat("#475569"));
+        column.position.set(x, 2.4, -3.55); column.castShadow = true; g.add(column);
+      });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.72, 0.16), mat("#0F766E"));
+      board.position.set(0, 3.45, -3.88); board.castShadow = true; g.add(board);
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, 0.58), mat("#92400E"));
+      bench.position.set(-2.2, 0.72, -2.35); bench.castShadow = true; g.add(bench);
+      [-2.85, -1.55].forEach((x) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.65, 0.12), mat("#64748B"));
+        leg.position.set(x, 0.34, -2.35); g.add(leg);
+      });
+      const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.54, 24), mat("#F8FAFC"));
+      clockFace.position.set(3.6, 3.35, -3.96); g.add(clockFace);
+      envs.train_station = g;
+    }
+
     Object.values(envs).forEach((grp) => { grp.visible = false; scene.add(grp); });
     return envs;
   }

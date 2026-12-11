@@ -216,6 +216,19 @@ def strip_prompt_wrappers(prompt: str) -> str:
         txt,
         flags=re.I,
     )
+    # Separate a story premise from production-only instructions. UI prompts
+    # often append render settings after the narrative; feeding that tail into
+    # the story generator makes it echo those settings as dialogue.
+    txt = re.split(
+        r"\b(?:use concrete actions|use a stylized|make it a \d+[- ]?(?:second|sec)|"
+        r"make it a vertical|include (?:synchronized )?(?:narration|captions)|"
+        r"synchronized narration and captions|never imply that|do not imply that|"
+        r"keep the (?:same|character)|ensure (?:the )?(?:captions|subtitles)|"
+        r"with (?:a )?cinematic camera|cinematic camera moves)\b",
+        txt,
+        maxsplit=1,
+        flags=re.I,
+    )[0]
     txt = re.sub(r"\bin\s+\d+\s*(?:sec|second|seconds|min|minute|minutes)\b", "", txt, flags=re.I).strip(" .,:;-")
     return txt or (prompt or "An unexpected turning point").strip()[:90]
 

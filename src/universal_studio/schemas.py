@@ -29,6 +29,7 @@ class StudioProjectRequest:
     character_preset: str = "paper_billions_hero"
     negative_prompt: str = ""
     animation_mode: str = "auto_character_first"
+    story_mode: str = "auto"
     allow_render: bool = True
     project_id: str = ""
 

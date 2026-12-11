@@ -392,7 +392,8 @@ def generate_validated_story(
 ) -> Dict[str, Any]:
     """Generates and validates a concept-faithful, non-repetitive story for all downstream stages."""
     truth = validate_concept_truth(intent)
-    clean_facts = sanitize_research_facts(raw_research.get("facts") or [], intent, truth)
+    normalized_mode = (story_mode or "auto").strip().lower()
+    clean_facts = [] if normalized_mode in {"original_fiction", "fantasy"} else sanitize_research_facts(raw_research.get("facts") or [], intent, truth)
 
     llm_data, backend = _try_llm_story(
         intent,

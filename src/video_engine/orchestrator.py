@@ -195,7 +195,7 @@ def prepare_production_blueprint(
 
     ref_urls = {k: _workspace_media_url(v) for k, v in bible.reference_pack.items()}
     production_bible = {
-        "creativeBrief": {"prompt": prompt, "cleanTopic": intent.clean_topic, "format": intent.story_format, "aspectRatio": intent.aspect_ratio, "targetDurationSec": intent.target_duration_sec},
+        "creativeBrief": {"prompt": prompt, "cleanTopic": intent.clean_topic, "format": intent.story_format, "storyMode": story_mode, "aspectRatio": intent.aspect_ratio, "targetDurationSec": intent.target_duration_sec},
         "research": {"facts": story["facts"], "sources": research.get("sources", [])},
         "storyTreatment": story["concept_truth"],
         "script": {"hook": story["hook"], "language": intent.language, "backend": story["generation_backend"]},
@@ -216,6 +216,7 @@ def prepare_production_blueprint(
         "title": story["title_variants"][0] if story.get("title_variants") else intent.clean_topic,
         "topic": intent.clean_topic,
         "raw_prompt": prompt,
+        "story_mode": story_mode,
         "niche_name": style_id.replace("_", " ").title(),
         "format_type": style_id,
         "visual_style": style_id,

@@ -125,6 +125,21 @@ class UniversalVideoStudio:
             )
 
         qa_report = run_quality_gates(brief, visual_identity, storyboard, render_result)
+        if request.allow_render and render_result.status == "rendered" and qa_report.overall_status == "PASS":
+            # Canvas's legacy timeline records its own successful render. Record
+            # direct Three.js/Hybrid renders here, while making the operation
+            # idempotent for engines that already wrote the same script.
+            already_recorded, _ = is_repetitive(brief.title, lines, db_path=self.script_db_path)
+            if not already_recorded:
+                from src.animation_studio.script_tracker import record_script
+
+                record_script(
+                    brief.project_id,
+                    render_result.engine_name,
+                    brief.title,
+                    lines,
+                    db_path=self.script_db_path,
+                )
         (proj_dir / "reports" / "quality_report.md").write_text(
             render_quality_markdown(qa_report), encoding="utf-8"
         )

@@ -53,7 +53,8 @@ def test_dynamic_art_direction_and_storytelling_vary_by_prompt():
     assert vi_cosmos.color_tokens["background"] != vi_horror.color_tokens["background"]
     assert vi_cosmos.color_tokens["primary"] != vi_edu.color_tokens["primary"]
     assert sb_cosmos.project["resolution"] == {"width": 1920, "height": 1080}
-    assert len(sb_cosmos.scenes) == 7
+    assert len(sb_cosmos.scenes) >= 3
+    assert abs(sum(scene.end - scene.start for scene in sb_cosmos.scenes) - 90.0) <= 0.01
 
 
 def test_emotion_library_and_12_voice_pool():

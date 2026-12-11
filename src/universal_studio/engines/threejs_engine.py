@@ -6,6 +6,7 @@ Reuses `src/animation_studio/hybrid_renderer/viewer.html` + Three.js pipeline.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -25,6 +26,15 @@ THREEJS_VIEWER_HTML = (
     / "hybrid_renderer"
     / "viewer.html"
 )
+
+
+def _camera_options(camera_plan: Dict[str, Any]) -> tuple[str, str]:
+    shot = str(camera_plan.get("shot_type") or camera_plan.get("shot") or "").lower()
+    shot = {"medium_wide": "wide", "medium shot": "medium", "full shot": "full_body"}.get(shot, shot)
+    valid = {"extreme_close_up", "close_up", "medium_close_up", "medium", "full_body", "wide", "establishing", "over_shoulder", "two_shot", "low_angle", "high_angle", "side_profile", "pov"}
+    preset = shot if shot in valid else "medium"
+    movement = str(camera_plan.get("movement") or "gentle_pan").lower()
+    return preset, movement
 
 
 class ThreeJsEngine(BaseVideoEngine):
@@ -87,6 +97,8 @@ class ThreeJsEngine(BaseVideoEngine):
                     "start_frame": s.start_frame(brief.fps),
                     "end_frame": s.end_frame(brief.fps),
                     "camera": s.camera,
+                    "camera_preset": _camera_options(s.camera)[0],
+                    "camera_movement": _camera_options(s.camera)[1],
                     "visual": s.visual,
                     "animation": s.animation,
                 }
@@ -126,7 +138,7 @@ class ThreeJsEngine(BaseVideoEngine):
             context = " ".join([brief.title, brief.genre, *[s.narration for s in storyboard.scenes]])
             chosen_prop = _choose_forma_prop(context)
             forma_asset: Dict[str, str] | None = None
-            forma_note = "Native Three.js geometry selected because the Forma runtime is unavailable."
+            forma_note = "Native Three.js scene props selected because no relevant Forma asset matched this story."
             try:
                 from src.reusable_studio.forma_characters import PROP_SCRIPTS, run_forma_export
 
@@ -138,13 +150,14 @@ class ThreeJsEngine(BaseVideoEngine):
 
             episode_scenes = []
             for index, scene in enumerate(storyboard.scenes):
-                actor_id = actor_ids[index % len(actor_ids)]
+                # Story reels represent one protagonist throughout the timeline.
+                # Cycling the cast per scene made the same character visibly change
+                # face, hair, and wardrobe at every cut.
+                actor_id = actor_ids[0]
                 narration = scene.narration.strip()
                 visual_text = " ".join(str(scene.visual.get(key) or "") for key in ("environment", "subject", "prompt_context"))
                 context_text = f"{scene.purpose} {visual_text}".lower()
-                camera = str(scene.camera.get("shot") or "").lower()
-                valid_cameras = {"extreme_close_up", "close_up", "medium_close_up", "medium", "full_body", "wide", "establishing", "over_shoulder", "two_shot", "low_angle", "high_angle", "side_profile", "pov"}
-                camera_preset = camera if camera in valid_cameras else "medium"
+                camera_preset, camera_movement = _camera_options(scene.camera or {})
                 clip = "wave" if index == 0 else "point" if any(k in context_text for k in ("reveal", "discover", "show", "explain")) else "think" if any(k in context_text for k in ("mystery", "question", "wonder")) else "gesture"
                 emotion = "surprised" if any(k in context_text for k in ("reveal", "twist", "shock")) else "curious" if any(k in context_text for k in ("mystery", "discover", "question")) else "happy"
                 glb_assets = []
@@ -157,9 +170,12 @@ class ThreeJsEngine(BaseVideoEngine):
                     })
                 episode_scenes.append({
                     "id": scene.id,
-                    "env": _choose_environment(context_text),
+                    # Keep a story's shared location and protagonist consistent
+                    # even when an individual fallback beat omits the setting.
+                    "env": _choose_environment(f"{context_text} {context}"),
                     "mood": "blocktoon_dusk" if visual_identity.lighting_model.startswith("dramatic") else "blocktoon_daylight",
                     "camera_preset": camera_preset,
+                    "camera_movement": camera_movement,
                     "dur": max(1.5, round(scene.end - scene.start, 2)),
                     "actors": [{"char": actor_id, "pos": [0.0, 0.0, 0.0], "clip": clip, "emotion": emotion}],
                     "dialogue": [{"char": actor_id, "text": narration, "at": 0.2}],
@@ -169,7 +185,8 @@ class ThreeJsEngine(BaseVideoEngine):
                     "sub_config": {"style": "tech_lime", "yRatio": 0.76, "maxWordsPerLine": 3, "sizeRatio": 0.027},
                 })
 
-            episode = {"episode_id": brief.project_id, "title": brief.title, "preset": "BLOCKTOON STORYTIME 3D", "scenes": episode_scenes}
+            sync_manifest_path = project_dir / "output" / "scene_audio_sync.json"
+            episode = {"episode_id": brief.project_id, "title": brief.title, "preset": "BLOCKTOON STORYTIME 3D", "scenes": episode_scenes, "sync_manifest_path": str(sync_manifest_path)}
             out_mp4 = project_dir / "output" / f"{brief.project_id}_3d.mp4"
             preview_path = project_dir / "output" / "preview_3d.png"
             with tempfile.TemporaryDirectory(prefix="uavs-3d-", dir=str(project_dir)) as scratch:
@@ -179,12 +196,13 @@ class ThreeJsEngine(BaseVideoEngine):
                 )
             if not rendered_path.is_file() or rendered_path.stat().st_size < 4096:
                 raise RuntimeError("Three.js returned without a usable MP4.")
+            sync_manifest = json.loads(sync_manifest_path.read_text(encoding="utf-8")) if sync_manifest_path.is_file() else {}
             return EngineRenderResult(
                 engine_name=self.name, status="rendered", output_path=str(rendered_path),
                 cover_path=str(preview_path) if preview_path.is_file() else "",
                 width=brief.width, height=brief.height, fps=brief.fps,
                 duration_sec=float(sum(scene["dur"] for scene in episode_scenes)),
-                metadata={**prep, "viewer_html": str(THREEJS_VIEWER_HTML), "renderer": "threejs_webgl_playwright_ffmpeg", "forma_asset": forma_asset or {}, "forma_status": forma_note, "model_usage": "none", "preview_path": str(preview_path)},
+                metadata={**prep, "viewer_html": str(THREEJS_VIEWER_HTML), "renderer": "threejs_webgl_playwright_ffmpeg", "forma_asset": forma_asset or {}, "forma_status": forma_note, "model_usage": "none", "preview_path": str(preview_path), "scene_audio_sync": sync_manifest},
             )
         except Exception as exc:
             debug: Dict[str, Any] = {
@@ -210,6 +228,8 @@ class ThreeJsEngine(BaseVideoEngine):
 
 
 def _choose_environment(context: str) -> str:
+    if any(_contains_term(context, word) for word in ("station", "platform", "railway", "train", "passenger")):
+        return "train_station"
     choices = {
         "classroom": ("class", "school", "teacher", "student", "exam"),
         "playground": ("playground", "outside", "garden"),
@@ -221,16 +241,21 @@ def _choose_environment(context: str) -> str:
         "park": ("forest", "field", "meadow", "nature"),
         "office": ("office", "lab", "laboratory", "studio", "workshop", "technology", "computer", "server"),
     }
-    return next((env for env, words in choices.items() if any(word in context for word in words)), "office")
+    return next((env for env, words in choices.items() if any(_contains_term(context, word) for word in words)), "office")
 
 
 def _choose_forma_prop(context: str) -> str:
     choices = {
-        "clock_3d": ("clock", "watch", "time", "hour", "minute"),
+        "clock_3d": ("clock", "watch", "hour", "minute", "time travel"),
         "smartphone_3d": ("phone", "mobile", "smartphone", "screen", "app", "qr", "code"),
         "mic_3d": ("voice", "singer", "speaker", "podcast", "microphone", "audio"),
         "trophy_3d": ("award", "win", "champion", "prize", "trophy"),
         "briefcase_3d": ("business", "money", "company", "bank", "briefcase"),
         "chai_cup_3d": ("chai", "tea", "coffee", "cup", "drink"),
     }
-    return next((prop for prop, words in choices.items() if any(word in context.lower() for word in words)), "smartphone_3d")
+    return next((prop for prop, words in choices.items() if any(_contains_term(context, word) for word in words)), "")
+
+
+def _contains_term(context: str, term: str) -> bool:
+    """Match topic words as tokens so 'time' cannot match 'sometimes' or 'app' match 'appear'."""
+    return re.search(rf"(?<![a-z0-9]){re.escape(term.lower())}(?![a-z0-9])", context.lower()) is not None

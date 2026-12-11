@@ -255,12 +255,29 @@ window.HybridDirector = (function () {
     );
     const baseOff = [focus[0] + preset.offset[0], focus[1] + preset.offset[1], focus[2] + preset.offset[2]];
     const camName = shot.camera_preset || "medium";
-    const sweep = camName.includes("close") ? [-0.20, 0.03, 0.14, 0.20, -0.02, -0.14]
+    const defaultSweep = camName.includes("close") ? [-0.20, 0.03, 0.14, 0.20, -0.02, -0.14]
       : camName === "low_angle" ? [-0.18, -0.06, 0.18, 0.18, 0.10, -0.12]
       : camName === "wide" || camName === "two_shot" ? [-0.26, 0.06, 0.18, 0.26, 0.0, -0.10]
       : [-0.24, 0.04, 0.18, 0.24, -0.02, -0.16];
-    const fromOff = shot.cam?.from || [baseOff[0] + sweep[0], baseOff[1] + sweep[1], baseOff[2] + sweep[2]];
-    const toOff = shot.cam?.to || [baseOff[0] + sweep[3], baseOff[1] + sweep[4], baseOff[2] + sweep[5]];
+    const cameraMoves = {
+      dolly_in: [[0.0, 0.0, 0.55], [0.0, 0.0, -0.32]],
+      // Close-up presets are already tight; keep the push subtle so faces and
+      // subtitle-safe margins remain inside the vertical frame.
+      push_in: [[0.0, 0.0, 0.16], [0.0, 0.0, -0.05]],
+      pull_back: [[0.0, 0.0, -0.30], [0.0, 0.0, 0.62]],
+      tracking: [[-0.52, 0.0, 0.08], [0.52, 0.0, -0.08]],
+      tilt: [[0.0, -0.28, 0.02], [0.0, 0.36, 0.02]],
+      pan_left: [[0.48, 0.0, 0.0], [-0.48, 0.0, 0.0]],
+      pan_right: [[-0.48, 0.0, 0.0], [0.48, 0.0, 0.0]],
+      orbit: [[0.42, 0.0, 0.20], [-0.42, 0.0, 0.20]],
+      static: [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+    };
+    const movement = String(shot.camera_movement || "gentle_pan").toLowerCase();
+    const move = cameraMoves[movement];
+    const fromDelta = move ? move[0] : defaultSweep.slice(0, 3);
+    const toDelta = move ? move[1] : defaultSweep.slice(3, 6);
+    const fromOff = shot.cam?.from || [baseOff[0] + fromDelta[0], baseOff[1] + fromDelta[1], baseOff[2] + fromDelta[2]];
+    const toOff = shot.cam?.to || [baseOff[0] + toDelta[0], baseOff[1] + toDelta[1], baseOff[2] + toDelta[2]];
     const look = shot.cam?.look || [focus[0] + preset.lookOffset[0], focus[1] + preset.lookOffset[1], focus[2] + preset.lookOffset[2]];
 
     const punchBoost = shot.punch_in ? (1.0 + 0.12 * C.evalEasing("spring", Math.min(1, localTime * 3.0))) : 1.0;

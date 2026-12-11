@@ -8,6 +8,7 @@ and renders Vertical 9:16 (1080x1920 @ 30fps) MP4 episodes via the Three.js WebG
 from __future__ import annotations
 
 import base64
+import io
 import json
 import subprocess
 import time
@@ -24,6 +25,36 @@ from utils.hw_accel import CPU_ENCODER_ARGS, QSV_ENCODER_ARGS, detect_hw_accel
 
 import numpy as np
 import soundfile as sf
+
+
+def _trim_dialogue_edge_silence(pcm: np.ndarray, sample_rate: int = SR) -> np.ndarray:
+    """Trim TTS encoder padding so spoken audio starts with its caption cue."""
+    audio = np.asarray(pcm, dtype=np.float32)
+    if audio.ndim > 1:
+        mono = np.mean(np.abs(audio), axis=1)
+    else:
+        mono = np.abs(audio)
+    if mono.size < sample_rate // 5:
+        return audio
+    hop = max(1, sample_rate // 100)  # 10 ms RMS windows
+    usable = (mono.size // hop) * hop
+    if usable <= 0:
+        return audio
+    rms = np.sqrt(np.mean(mono[:usable].reshape(-1, hop) ** 2, axis=1))
+    peak = float(np.max(rms))
+    if peak <= 1e-6:
+        return audio
+    threshold = max(0.001, peak * 0.015)
+    active = np.flatnonzero(rms >= threshold)
+    if active.size == 0:
+        return audio
+    # Preserve a 20 ms lead before the first stable speech energy and avoid
+    # clipping initial consonants; discard only padding at the far edges.
+    lead = max(0, int(active[0]) * hop - int(0.02 * sample_rate))
+    tail = min(audio.shape[0], (int(active[-1]) + 3) * hop)
+    if lead >= tail:
+        return audio
+    return audio[lead:tail]
 
 STORY_HISTORY_FILE = ANIMATION_WORKSPACE_DIR / "blocktoon_history.json"
 EPISODES_DIR = OUTPUT_DIR / "blocktoon_episodes"
@@ -152,11 +183,41 @@ def render_blocktoon_episode(episode: Dict[str, Any], width: int = 1080, height:
 
     cursor = 0.0
     scene_cues = []
-    for sc in episode["scenes"]:
+    scene_sync = []
+    for scene_index, sc in enumerate(episode["scenes"]):
         dlg = sc["dialogue"][0]
         pcm, ldur = _ensure_dialogue_wav(dlg["char"], dlg["text"], bible_shim)
-        sc["dur"] = max(float(sc["dur"]), ldur + 0.7)
-        i0 = int((cursor + dlg["at"]) * SR)
+        pcm = _trim_dialogue_edge_silence(pcm, SR)
+        ldur = len(pcm) / float(SR)
+        allocated_dur = max(0.5, float(sc["dur"]))
+        dialogue_at = max(0.0, float(dlg.get("at", 0.0)))
+        dlg["at"] = dialogue_at
+        speech_room = max(0.25, allocated_dur - dialogue_at - 0.18)
+        rate_factor = max(1.0, ldur / speech_room)
+        if rate_factor > 4.0:
+            raise RuntimeError(
+                f"Dialogue in scene {sc.get('id', scene_index + 1)} needs {rate_factor:.2f}x compression "
+                "to fit its storyboard duration; shorten the narration before rendering."
+            )
+        if rate_factor > 1.02:
+            factors = []
+            remaining = rate_factor
+            while remaining > 2.0:
+                factors.append(2.0)
+                remaining /= 2.0
+            factors.append(remaining)
+            raw = io.BytesIO()
+            sf.write(raw, pcm, SR, format="WAV", subtype="PCM_16")
+            stretched = subprocess.run(
+                [str(FFMPEG_BIN), "-v", "error", "-i", "pipe:0", "-af", ",".join(f"atempo={f:.6f}" for f in factors), "-f", "wav", "pipe:1"],
+                input=raw.getvalue(), capture_output=True, check=True, timeout=30,
+            )
+            pcm, sample_rate = sf.read(io.BytesIO(stretched.stdout), dtype="float32")
+            if pcm.ndim > 1:
+                pcm = pcm.mean(axis=1)
+            ldur = len(pcm) / float(sample_rate)
+        sc["dur"] = allocated_dur
+        i0 = int((cursor + dialogue_at) * SR)
         needed = i0 + len(pcm)
         if needed > len(mix):
             pad = np.zeros((needed - len(mix) + SR, 2), dtype=np.float32)
@@ -165,12 +226,26 @@ def render_blocktoon_episode(episode: Dict[str, Any], width: int = 1080, height:
         mix[i0 : i0 + len(pcm), 1] += pcm * 1.15
         scene_cues.append({
             "char": dlg["char"], "text": dlg["text"],
-            "start_in_shot": dlg["at"], "end_in_shot": dlg["at"] + ldur,
+            "start_in_shot": dialogue_at, "end_in_shot": dialogue_at + ldur,
             "pcm": pcm,
+        })
+        scene_sync.append({
+            "scene_id": str(sc.get("id") or scene_index + 1),
+            "scene_start_sec": round(cursor, 3),
+            "scene_duration_sec": round(allocated_dur, 3),
+            "dialogue_start_sec": round(cursor + dialogue_at, 3),
+            "dialogue_duration_sec": round(ldur, 3),
+            "dialogue_end_sec": round(cursor + dialogue_at + ldur, 3),
+            "audio_speed_factor": round(rate_factor, 3),
+            "caption_text": dlg["text"],
         })
         cursor += sc["dur"]
 
     sf.write(str(wav_path), np.clip(mix[: int(cursor * SR)], -0.95, 0.95), SR, subtype="PCM_16")
+    if episode.get("sync_manifest_path"):
+        sync_path = Path(episode["sync_manifest_path"])
+        sync_path.parent.mkdir(parents=True, exist_ok=True)
+        sync_path.write_text(json.dumps({"fps": fps, "target_duration_sec": round(cursor, 3), "scenes": scene_sync}, indent=2), encoding="utf-8")
 
     hw = detect_hw_accel()
     enc = list(QSV_ENCODER_ARGS) if hw.get("qsv_available") else list(CPU_ENCODER_ARGS)
