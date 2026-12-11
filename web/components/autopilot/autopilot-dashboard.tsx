@@ -222,6 +222,14 @@ export function AutopilotDashboard() {
                 <div className="truncate">CPU: {st.telemetry.cpu_percent ?? 0}% · {st.telemetry.active_encoder ?? "unknown encoder"}</div>
               </div>
             )}
+            {st?.runtime && (
+              <div
+                className="text-[11px] font-mono text-muted-foreground"
+                title={`Backend started ${new Date(st.runtime.started_at).toLocaleString()}`}
+              >
+                Backend instance {st.runtime.instance_id} · PID {st.runtime.pid} · uptime {Math.floor(st.runtime.uptime_seconds / 3600)}h {Math.floor((st.runtime.uptime_seconds % 3600) / 60)}m
+              </div>
+            )}
             <div className="text-[11px] font-mono text-muted-foreground">
               Daily publish quota: {st?.publishing_quota?.published_today ?? 0} / {st?.publishing_quota?.daily_limit ?? st?.config?.daily_publish_limit ?? 1} used · {st?.publishing_quota?.remaining_today ?? st?.config?.daily_publish_limit ?? 1} remaining
             </div>

@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -27,6 +29,9 @@ _cycle_running = False
 _cycle_wake = threading.Event()
 _next_cycle_at: Optional[str] = None
 _cycle_wait_reason = ""
+_runtime_instance_id = uuid.uuid4().hex[:12]
+_runtime_started_at = datetime.now(timezone.utc)
+_runtime_started_monotonic = time.monotonic()
 
 
 def _run_cycle_bg(
@@ -269,6 +274,12 @@ async def get_automation_status():
             "config": cfg,
             "ui_status": ui_status,
             "cycle_running": _cycle_running,
+            "runtime": {
+                "instance_id": _runtime_instance_id,
+                "pid": os.getpid(),
+                "started_at": _runtime_started_at.isoformat(),
+                "uptime_seconds": max(0, int(time.monotonic() - _runtime_started_monotonic)),
+            },
             "schedule": {"next_run_at": _next_cycle_at, "reason": _cycle_wait_reason or None},
             "latest_job": latest_job,
             "live_pipeline": live_pipeline,

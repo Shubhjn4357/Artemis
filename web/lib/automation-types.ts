@@ -77,6 +77,12 @@ export interface AutomationStatusResponse {
   config: AutomationConfig;
   ui_status: string;
   cycle_running: boolean;
+  runtime?: {
+    instance_id: string;
+    pid: number;
+    started_at: string;
+    uptime_seconds: number;
+  };
   latest_job: VideoJobRecord | null;
   live_pipeline?: {
     job_id: string;
