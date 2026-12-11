@@ -20,6 +20,7 @@ interface GpuModelInfo {
   complete?: boolean;
   runtime_supported?: boolean;
   download_supported?: boolean;
+  execution_mode?: "external" | "unsupported";
   unsupported_reason?: string;
   integrity?: { file_count?: number; size_bytes?: number; missing?: string[] };
 }
@@ -462,11 +463,11 @@ export function CloudGpuModelsSettings() {
               <Sparkles className="size-3.5 text-primary" /> Hosted Story Model Registry · {hostedTextModels.length} models
             </p>
             <Badge variant={hostedTextConfig?.configured ? "default" : "secondary"}>
-              {hostedTextConfig?.configured ? "API key configured" : "Add OPENUNCENSORED_API_KEY to backend"}
+              {hostedTextConfig?.configured ? "Hosted API key configured" : "Optional hosted API · key not set"}
             </Badge>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Live provider catalogue. These models run remotely and do not count as downloaded local models. Story mode selects a suitable available model; set OPENUNCENSORED_MODEL on the backend to pin one.
+            Optional hosted story models. They run remotely and are pay-per-use; adding OPENUNCENSORED_API_KEY enables them. Without a key, story generation can use your configured local Ollama/Qwen model or other configured providers. Set OPENUNCENSORED_MODEL on the backend to pin a hosted model.
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {hostedTextModels.slice(0, 4).map((model) => (
@@ -573,7 +574,7 @@ export function CloudGpuModelsSettings() {
                     </>
                   ) : m.download_supported === false ? (
                     <>
-                      <AlertCircle className="mr-1.5 size-3.5" /> No supported loader
+                      <AlertCircle className="mr-1.5 size-3.5" /> {m.execution_mode === "external" ? "External runtime" : "No app runtime"}
                     </>
                   ) : (
                     <>
@@ -584,10 +585,20 @@ export function CloudGpuModelsSettings() {
                 </div>
                 {categoryModels.some((option) => option.runtime_supported === false) && (
                   <div className="mt-2 space-y-1 rounded-lg bg-muted/30 p-2 text-[10px] text-muted-foreground">
-                    <p>Models with external requirements or no runnable adapter:</p>
-                    {categoryModels.filter((option) => option.runtime_supported === false).map((option) => (
+                    {categoryModels.some((option) => option.runtime_supported === false && option.execution_mode === "external") && (
+                      <p>Integrated through an external runtime; weights are managed there:</p>
+                    )}
+                    {categoryModels.filter((option) => option.runtime_supported === false && option.execution_mode === "external").map((option) => (
                       <p key={option.id}><span className="font-medium">{option.name}</span> · {option.unsupported_reason || "No compatible runtime loader."}</p>
                     ))}
+                    {categoryModels.some((option) => option.runtime_supported === false && option.execution_mode !== "external") && (
+                      <>
+                        <p>No runnable adapter is available for these models:</p>
+                        {categoryModels.filter((option) => option.runtime_supported === false && option.execution_mode !== "external").map((option) => (
+                          <p key={option.id}><span className="font-medium">{option.name}</span> · {option.unsupported_reason || "No compatible runtime loader."}</p>
+                        ))}
+                      </>
+                    )}
                   </div>
                 )}
               </div>

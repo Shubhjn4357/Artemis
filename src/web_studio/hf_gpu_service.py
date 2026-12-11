@@ -104,7 +104,7 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "runtime_supported": False,
         "download_supported": False,
         "execution_mode": "unsupported",
-        "unsupported_reason": "Magi-2 is not runnable by this app yet: there is no local inference adapter or configured MAGI2_API_URL remote adapter. The 307 GB checkpoint cannot run on this Space GPU.",
+        "unsupported_reason": "Magi-2 is not runnable by this app yet: there is no local inference adapter or configured MAGI2_API_URL remote adapter. Its model card requires eight NVIDIA Hopper GPUs; this Space does not provide that setup. The full checkpoint is about 307 GB.",
     },
     {
         "id": "Systran/faster-whisper-small",
