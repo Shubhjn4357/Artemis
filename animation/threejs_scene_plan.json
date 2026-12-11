@@ -1,0 +1,224 @@
+{
+  "engine": "threejs",
+  "viewer_html": "D:\\Video-genartor\\src\\animation_studio\\hybrid_renderer\\viewer.html",
+  "lighting_model": "clean_studio_key",
+  "camera_language": "slow_push_and_orbit",
+  "palette": {
+    "background": "#FAF9F6",
+    "surface": "#EFECE6",
+    "primary": "#111827",
+    "secondary": "#4B5563",
+    "accent": "#2563EB",
+    "highlight": "#000000",
+    "danger": "#DC2626",
+    "text_primary": "#111827",
+    "text_secondary": "#4B5563"
+  },
+  "scenes": [
+    {
+      "id": "scene_01",
+      "start_frame": 0,
+      "end_frame": 219,
+      "camera": {
+        "shot_type": "medium_wide",
+        "lens_look": "35mm cinematic",
+        "movement": "dolly_in",
+        "start_position": "three-quarters behind protagonist shoulder",
+        "end_position": "eye-level close beside focal mirror/prop",
+        "direction": "slow push inward",
+        "speed": "measured",
+        "focus_target": "Arjun and field notebook, pencil",
+        "easing": "ease_in_out"
+      },
+      "camera_preset": "wide",
+      "camera_movement": "dolly_in",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "quiet research desk",
+        "subject": "opens a field notebook labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives and circles the empty evidence column",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "medium wide (35mm cinematic), Arjun (solid) opens a field notebook labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives and circles the empty evidence column in quiet research desk; props: field notebook, pencil, desk lamp; camera: dolly in (slow push inward)."
+      },
+      "animation": {
+        "primary_action": "opens a field notebook labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives and circles the empty evidence column",
+        "secondary_action": "Arjun eye blink, clothing drape, ambient light shift inside quiet research desk",
+        "motion_quality": "smooth grounded 24fps physics"
+      }
+    },
+    {
+      "id": "scene_02",
+      "start_frame": 219,
+      "end_frame": 411,
+      "camera": {
+        "shot_type": "medium",
+        "lens_look": "35mm anamorphic",
+        "movement": "tracking",
+        "start_position": "parallel sidewalk left",
+        "end_position": "leading three-quarter stride right",
+        "direction": "lateral smooth glide",
+        "speed": "measured",
+        "focus_target": "Arjun and simulation model, control panel",
+        "easing": "linear"
+      },
+      "camera_preset": "medium",
+      "camera_movement": "tracking",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "compact simulation lab",
+        "subject": "walks into a small simulation lab and powers on a model labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "medium (35mm anamorphic), Arjun (solid) walks into a small simulation lab and powers on a model labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives in compact simulation lab; props: simulation model, control panel; camera: tracking (lateral smooth glide)."
+      },
+      "animation": {
+        "primary_action": "walks into a small simulation lab and powers on a model labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives",
+        "secondary_action": "Arjun eye blink, clothing drape, ambient light shift inside compact simulation lab",
+        "motion_quality": "smooth grounded 24fps physics"
+      }
+    },
+    {
+      "id": "scene_03",
+      "start_frame": 411,
+      "end_frame": 525,
+      "camera": {
+        "shot_type": "close_up",
+        "lens_look": "50mm prime",
+        "movement": "push_in",
+        "start_position": "across table/counter edge",
+        "end_position": "tight on moving prop and bystander reaction",
+        "direction": "tightening focus",
+        "speed": "slow",
+        "focus_target": "Arjun and monitor, two comparison charts",
+        "easing": "ease_in_out"
+      },
+      "camera_preset": "close_up",
+      "camera_movement": "push_in",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "dim analysis room",
+        "subject": "leans toward a monitor and compares two changing traces side by side",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "close up (50mm prime), Arjun (solid) leans toward a monitor and compares two changing traces side by side in dim analysis room; props: monitor, two comparison charts; camera: push in (tightening focus)."
+      },
+      "animation": {
+        "primary_action": "leans toward a monitor and compares two changing traces side by side",
+        "secondary_action": "Arjun eye blink, clothing drape, ambient light shift inside dim analysis room",
+        "motion_quality": "smooth grounded 24fps physics"
+      }
+    },
+    {
+      "id": "scene_04",
+      "start_frame": 525,
+      "end_frame": 645,
+      "camera": {
+        "shot_type": "low_angle",
+        "lens_look": "24mm wide",
+        "movement": "tilt",
+        "start_position": "knee height facing wet street",
+        "end_position": "upward toward backlit outline and streetlamp",
+        "direction": "rising upward tilt",
+        "speed": "measured",
+        "focus_target": "Arjun and repeat-test switch, open notebook",
+        "easing": "ease_out"
+      },
+      "camera_preset": "low_angle",
+      "camera_movement": "tilt",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "test bench",
+        "subject": "repeats the test and records the result in the notebook without filling the conclusion box",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "low angle (24mm wide), Arjun (solid) repeats the test and records the result in the notebook without filling the conclusion box in test bench; props: repeat-test switch, open notebook; camera: tilt (rising upward tilt)."
+      },
+      "animation": {
+        "primary_action": "repeats the test and records the result in the notebook without filling the conclusion box",
+        "secondary_action": "Arjun eye blink, clothing drape, ambient light shift inside test bench",
+        "motion_quality": "smooth grounded 24fps physics"
+      }
+    },
+    {
+      "id": "scene_05",
+      "start_frame": 645,
+      "end_frame": 864,
+      "camera": {
+        "shot_type": "medium_wide",
+        "lens_look": "50mm warm prime",
+        "movement": "pull_back",
+        "start_position": "warm waist-up framing on bench/window",
+        "end_position": "wider twilight street solitude frame",
+        "direction": "gentle retreat backward",
+        "speed": "slow",
+        "focus_target": "Arjun and closed notebook, glowing monitor",
+        "easing": "ease_out"
+      },
+      "camera_preset": "wide",
+      "camera_movement": "pull_back",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "blue-lit lab desk",
+        "subject": "closes the notebook beside the still-running model as the monitor holds on the unanswered trace",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "medium wide (50mm warm prime), Arjun (solid) closes the notebook beside the still-running model as the monitor holds on the unanswered trace in blue-lit lab desk; props: closed notebook, glowing monitor; camera: pull back (gentle retreat backward)."
+      },
+      "animation": {
+        "primary_action": "closes the notebook beside the still-running model as the monitor holds on the unanswered trace",
+        "secondary_action": "Arjun eye blink, clothing drape, ambient light shift inside blue-lit lab desk",
+        "motion_quality": "smooth grounded 24fps physics"
+      }
+    }
+  ]
+}

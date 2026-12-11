@@ -1,0 +1,177 @@
+{
+  "engine": "canvas",
+  "template": "D:\\Video-genartor\\src\\animation_studio\\hybrid_renderer\\canvas_scene_engine.html",
+  "palette": {
+    "background": "#FAF9F6",
+    "surface": "#EFECE6",
+    "primary": "#111827",
+    "secondary": "#4B5563",
+    "accent": "#2563EB",
+    "highlight": "#000000",
+    "danger": "#DC2626",
+    "text_primary": "#111827",
+    "text_secondary": "#4B5563"
+  },
+  "typography": {
+    "headline": "Instrument Serif",
+    "body": "Inter",
+    "technical": "JetBrains Mono"
+  },
+  "scenes": [
+    {
+      "id": "scene_01",
+      "start_frame": 0,
+      "end_frame": 219,
+      "purpose": "hook",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "quiet research desk",
+        "subject": "opens a field notebook labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives and circles the empty evidence column",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "medium wide (35mm cinematic), Arjun (solid) opens a field notebook labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives and circles the empty evidence column in quiet research desk; props: field notebook, pencil, desk lamp; camera: dolly in (slow push inward)."
+      },
+      "text": [
+        {
+          "content": "The notes on A fictional mystery story: an empty midnight station announces a passenger before she arrives are blank, so we start with a question instead of pretending we know the answer.",
+          "style": "caption",
+          "time": 0.0
+        }
+      ]
+    },
+    {
+      "id": "scene_02",
+      "start_frame": 219,
+      "end_frame": 411,
+      "purpose": "investigation",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "compact simulation lab",
+        "subject": "walks into a small simulation lab and powers on a model labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "medium (35mm anamorphic), Arjun (solid) walks into a small simulation lab and powers on a model labelled A fictional mystery story: an empty midnight station announces a passenger before she arrives in compact simulation lab; props: simulation model, control panel; camera: tracking (lateral smooth glide)."
+      },
+      "text": [
+        {
+          "content": "This is a clearly fictional thought experiment: imagine following A fictional mystery story: an empty midnight station announces a passenger before she arrives through a carefully built simulation.",
+          "style": "caption",
+          "time": 9.112
+        }
+      ]
+    },
+    {
+      "id": "scene_03",
+      "start_frame": 411,
+      "end_frame": 525,
+      "purpose": "clue",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "dim analysis room",
+        "subject": "leans toward a monitor and compares two changing traces side by side",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "close up (50mm prime), Arjun (solid) leans toward a monitor and compares two changing traces side by side in dim analysis room; props: monitor, two comparison charts; camera: push in (tightening focus)."
+      },
+      "text": [
+        {
+          "content": "The investigator looks for one clue, then checks whether the same pattern appears a second time.",
+          "style": "caption",
+          "time": 17.133
+        }
+      ]
+    },
+    {
+      "id": "scene_04",
+      "start_frame": 525,
+      "end_frame": 645,
+      "purpose": "turn",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "test bench",
+        "subject": "repeats the test and records the result in the notebook without filling the conclusion box",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "low angle (24mm wide), Arjun (solid) repeats the test and records the result in the notebook without filling the conclusion box in test bench; props: repeat-test switch, open notebook; camera: tilt (rising upward tilt)."
+      },
+      "text": [
+        {
+          "content": "A surprising result is only a question until someone can repeat it and verify what caused it.",
+          "style": "caption",
+          "time": 21.873
+        }
+      ]
+    },
+    {
+      "id": "scene_05",
+      "start_frame": 645,
+      "end_frame": 864,
+      "purpose": "payoff",
+      "visual": {
+        "style": "hybrid_3d_and_2d_canvas",
+        "environment": "blue-lit lab desk",
+        "subject": "closes the notebook beside the still-running model as the monitor holds on the unanswered trace",
+        "lighting": "clean_studio_key",
+        "palette": {
+          "background": "#FAF9F6",
+          "surface": "#EFECE6",
+          "primary": "#111827",
+          "secondary": "#4B5563",
+          "accent": "#2563EB",
+          "highlight": "#000000",
+          "danger": "#DC2626",
+          "text_primary": "#111827",
+          "text_secondary": "#4B5563"
+        },
+        "prompt_context": "medium wide (50mm warm prime), Arjun (solid) closes the notebook beside the still-running model as the monitor holds on the unanswered trace in blue-lit lab desk; props: closed notebook, glowing monitor; camera: pull back (gentle retreat backward)."
+      },
+      "text": [
+        {
+          "content": "So the honest ending for A fictional mystery story: an empty midnight station announces a passenger before she arrives is a mystery with a testable next step, not an invented real-world claim.",
+          "style": "caption",
+          "time": 26.888
+        }
+      ]
+    }
+  ]
+}

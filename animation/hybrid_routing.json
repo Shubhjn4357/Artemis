@@ -1,0 +1,32 @@
+[
+  {
+    "scene_id": "scene_01",
+    "engine": "character_keyframe_animator",
+    "start_frame": 0,
+    "end_frame": 219
+  },
+  {
+    "scene_id": "scene_02",
+    "engine": "character_keyframe_animator",
+    "start_frame": 219,
+    "end_frame": 411
+  },
+  {
+    "scene_id": "scene_03",
+    "engine": "character_keyframe_animator",
+    "start_frame": 411,
+    "end_frame": 525
+  },
+  {
+    "scene_id": "scene_04",
+    "engine": "character_keyframe_animator",
+    "start_frame": 525,
+    "end_frame": 645
+  },
+  {
+    "scene_id": "scene_05",
+    "engine": "character_keyframe_animator",
+    "start_frame": 645,
+    "end_frame": 864
+  }
+]
