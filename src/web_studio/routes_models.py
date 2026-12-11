@@ -26,11 +26,14 @@ _CONFIG_PATH = Path("/data/local_models_config.json") if (
 
 
 def _load_config() -> Dict[str, Any]:
-    if _CONFIG_PATH.exists():
-        try:
-            return json.loads(_CONFIG_PATH.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+    for config_path in (_CONFIG_PATH, Path("workspace") / "local_models_config.json"):
+        if config_path.exists():
+            try:
+                data = json.loads(config_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+            except Exception:
+                pass
     return {
         "active_llm": None,
         "ollama_url": "http://localhost:11434",

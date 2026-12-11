@@ -106,6 +106,18 @@ def test_durable_model_is_in_cache_inventory(tmp_path: Path, monkeypatch):
     assert installed["collabora/faster-whisper-small-hindi"]["complete"] is True
 
 
+def test_selected_model_setting_is_read_from_configured_workspace(tmp_path: Path, monkeypatch):
+    import src.web_studio.hf_gpu_service as gpu
+
+    monkeypatch.setattr(gpu, "WORKSPACE_DIR", tmp_path)
+    (tmp_path / "local_models_config.json").write_text(
+        json.dumps({"category_models": {"speech": "collabora/faster-whisper-small-hindi"}}),
+        encoding="utf-8",
+    )
+
+    assert gpu.get_configured_local_model("speech") == "collabora/faster-whisper-small-hindi"
+
+
 def test_model_download_writes_plain_files_to_durable_local_dir(tmp_path: Path, monkeypatch):
     import huggingface_hub
     import src.web_studio.hf_gpu_service as gpu

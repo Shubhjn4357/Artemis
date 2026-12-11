@@ -387,14 +387,17 @@ _WAN_PIPE_CACHE: Dict[str, Any] = {}
 
 def get_configured_local_model(role: str) -> str | None:
     """Read an explicitly selected, runnable local model for a capability category."""
-    try:
-        config_path = WORKSPACE_DIR / "local_models_config.json"
-        cfg = json.loads(config_path.read_text(encoding="utf-8")) if config_path.is_file() else {}
-        model_id = str((cfg.get("category_models") or {}).get(role) or "").strip()
-        if any(m["id"] == model_id and m["role"] == role and m.get("runtime_supported", True) for m in RECOMMENDED_MODELS):
-            return model_id
-    except Exception:
-        pass
+    config_paths = [Path("/data/local_models_config.json"), WORKSPACE_DIR / "local_models_config.json"]
+    for config_path in config_paths:
+        try:
+            if not config_path.is_file():
+                continue
+            cfg = json.loads(config_path.read_text(encoding="utf-8"))
+            model_id = str((cfg.get("category_models") or {}).get(role) or "").strip()
+            if any(m["id"] == model_id and m["role"] == role and m.get("runtime_supported", True) for m in RECOMMENDED_MODELS):
+                return model_id
+        except Exception:
+            continue
     return None
 
 
