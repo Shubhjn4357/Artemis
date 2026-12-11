@@ -584,7 +584,7 @@ export function CloudGpuModelsSettings() {
                 </div>
                 {categoryModels.some((option) => option.runtime_supported === false) && (
                   <div className="mt-2 space-y-1 rounded-lg bg-muted/30 p-2 text-[10px] text-muted-foreground">
-                    <p>Not downloadable here because this backend has no compatible loader:</p>
+                    <p>Models with external requirements or no runnable adapter:</p>
                     {categoryModels.filter((option) => option.runtime_supported === false).map((option) => (
                       <p key={option.id}><span className="font-medium">{option.name}</span> · {option.unsupported_reason || "No compatible runtime loader."}</p>
                     ))}

@@ -73,7 +73,8 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "description": "ComfyUI-GGUF quantized Wan 2.2 Image-to-Video model for character-consistent 4n+1 animation.",
         "runtime_supported": False,
         "download_supported": False,
-        "unsupported_reason": "GGUF/ComfyUI loader is not integrated into this backend yet. Downloading these weights alone would not make the app able to run them.",
+        "execution_mode": "external",
+        "unsupported_reason": "Wan 2.2 GGUF generation is integrated through ComfyUI, but this backend does not download/manage GGUF weights. Configure COMFYUI_URL and install the WanVideoWrapper, ComfyUI-GGUF, and required workflow nodes on that ComfyUI server.",
     },
     {
         "id": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
@@ -102,7 +103,8 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "description": "Large experimental audio-video checkpoint; this app has no compatible local loader, so do not download it here.",
         "runtime_supported": False,
         "download_supported": False,
-        "unsupported_reason": "No compatible Magi-2 model loader is integrated into this backend.",
+        "execution_mode": "unsupported",
+        "unsupported_reason": "Magi-2 is not runnable by this app yet: there is no local inference adapter or configured MAGI2_API_URL remote adapter. The 307 GB checkpoint cannot run on this Space GPU.",
     },
     {
         "id": "Systran/faster-whisper-small",
