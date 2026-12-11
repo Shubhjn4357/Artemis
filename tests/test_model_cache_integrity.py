@@ -65,22 +65,70 @@ def test_whisper_resolver_uses_verified_cache_and_refuses_missing_models(tmp_pat
         raise AssertionError("Missing Whisper model should fail without trying a network download")
 
 
-def test_download_cache_dir_layout_and_hindi_vocabulary_json_are_verified(tmp_path: Path):
-    repo = tmp_path / "models--collabora--faster-whisper-small-hindi"
-    snapshot = repo / "snapshots" / "rev-hindi"
-    (repo / "refs").mkdir(parents=True)
-    (repo / "refs" / "main").write_text("rev-hindi", encoding="utf-8")
+def test_durable_local_dir_cache_and_hindi_vocabulary_json_are_verified(tmp_path: Path):
+    repo = tmp_path / "models" / "collabora--faster-whisper-small-hindi"
+    snapshot = repo
     snapshot.mkdir(parents=True)
     (snapshot / "model.bin").write_bytes(b"local-model")
     (snapshot / "config.json").write_text("{}", encoding="utf-8")
     (snapshot / "tokenizer.json").write_text("{}", encoding="utf-8")
     (snapshot / "vocabulary.json").write_text("{}", encoding="utf-8")
-    (repo / "blobs").mkdir()
-    (repo / "blobs" / "stale-optional-file.incomplete").write_bytes(b"")
+    (repo / ".cache" / "huggingface" / "download").mkdir(parents=True)
+    (repo / ".cache" / "huggingface" / "download" / "stale-optional-file.incomplete").write_bytes(b"")
 
     result = inspect_cached_model("collabora/faster-whisper-small-hindi", tmp_path)
 
     assert result["complete"] is True
     assert result["path"] == str(snapshot)
-    assert result["file_count"] == 4
+    assert result["file_count"] == 5
     assert result["incomplete_download_count"] == 1
+
+
+def test_durable_model_is_in_cache_inventory(tmp_path: Path, monkeypatch):
+    import src.web_studio.hf_gpu_service as gpu
+
+    repo = tmp_path / "models" / "collabora--faster-whisper-small-hindi"
+    snapshot = repo
+    snapshot.mkdir(parents=True)
+    for filename, content in {
+        "model.bin": "weights",
+        "config.json": "{}",
+        "tokenizer.json": "{}",
+        "vocabulary.json": "{}",
+    }.items():
+        (snapshot / filename).write_text(content, encoding="utf-8")
+    monkeypatch.setattr(gpu, "get_hf_cache_dir", lambda: tmp_path)
+
+    status = gpu.get_storage_bucket_info()
+
+    assert "collabora/faster-whisper-small-hindi" in status["cached_models"]
+    installed = {row["model_id"]: row for row in status["installed_model_inventory"]}
+    assert installed["collabora/faster-whisper-small-hindi"]["complete"] is True
+
+
+def test_model_download_writes_plain_files_to_durable_local_dir(tmp_path: Path, monkeypatch):
+    import huggingface_hub
+    import src.web_studio.hf_gpu_service as gpu
+
+    def fake_snapshot_download(*, repo_id: str, local_dir: str):
+        dest = Path(local_dir)
+        dest.mkdir(parents=True, exist_ok=True)
+        for filename, content in {
+            "model.bin": "weights",
+            "config.json": "{}",
+            "tokenizer.json": "{}",
+            "vocabulary.json": "{}",
+        }.items():
+            (dest / filename).write_text(content, encoding="utf-8")
+        return str(dest)
+
+    monkeypatch.setattr(gpu, "get_hf_cache_dir", lambda: tmp_path)
+    monkeypatch.setattr(gpu, "is_persistent_model_storage_mounted", lambda: True)
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", fake_snapshot_download)
+
+    result = gpu.download_model_runtime("collabora/faster-whisper-small-hindi")
+
+    assert result["ok"] is True
+    assert result["integrity"]["complete"] is True
+    assert result["local_path"] == str(tmp_path / "models" / "collabora--faster-whisper-small-hindi")
+    assert "collabora/faster-whisper-small-hindi" in result["storage"]["cached_models"]

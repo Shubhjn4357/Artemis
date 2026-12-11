@@ -150,6 +150,7 @@ def inspect_cached_model(
     # Hugging Face accepts cache_dir as the direct hub cache directory, while
     # HF_HOME conventionally contains a nested hub/ folder. Support both.
     repo_dirs = [root / "hub" / repo_name, root / repo_name]
+    durable_local_dir = root / "models" / slug
     direct_repo = root / slug
     snapshot: Path | None = Path(snapshot_path) if snapshot_path and Path(snapshot_path).is_dir() else None
     if snapshot is None:
@@ -169,8 +170,11 @@ def inspect_cached_model(
             if snapshots:
                 snapshot = max(snapshots, key=lambda p: p.stat().st_mtime)
                 break
-    if snapshot is None and direct_repo.is_dir():
-        snapshot = direct_repo
+    if snapshot is None:
+        if durable_local_dir.is_dir():
+            snapshot = durable_local_dir
+        elif direct_repo.is_dir():
+            snapshot = direct_repo
 
     if snapshot is None:
         return {"model_id": model_id, "cached": False, "complete": False, "path": None, "file_count": 0, "size_bytes": 0, "missing": ["snapshot"]}
@@ -236,6 +240,8 @@ def inspect_cached_model(
 
     broken_links = [str(p.relative_to(snapshot)) for p in snapshot.rglob("*") if p.is_symlink() and not p.exists()]
     incomplete = [p for repo_dir in repo_dirs if repo_dir.is_dir() for p in repo_dir.glob("blobs/*.incomplete")]
+    if durable_local_dir.is_dir():
+        incomplete.extend(durable_local_dir.rglob("*.incomplete"))
     if broken_links:
         missing.append(f"{len(broken_links)} broken cache link(s)")
     unique_targets: set[str] = set()
@@ -304,6 +310,12 @@ def get_storage_bucket_info() -> Dict[str, Any]:
         except Exception:
             pass
 
+    models_dir = hf_cache / "models"
+    if models_dir.is_dir():
+        for entry in models_dir.iterdir():
+            if entry.is_dir() and "--" in entry.name:
+                discovered_ids.add(entry.name.replace("--", "/", 1))
+
     inventory_by_id = {model["id"]: inspect_cached_model(model["id"], hf_cache) for model in RECOMMENDED_MODELS}
     installed_inventory = [
         inventory_by_id.get(model_id) or inspect_cached_model(model_id, hf_cache)
@@ -344,7 +356,12 @@ def download_model_runtime(model_id: str) -> Dict[str, Any]:
 
     t0 = time.time()
     hf_cache = get_hf_cache_dir()
-    local_path = snapshot_download(repo_id=model_id, cache_dir=hf_cache)
+    # Store ordinary files in the persistent volume. The Hub's shared blob
+    # cache uses symlinks, which some mounted storage layers do not retain
+    # reliably when a Space restarts.
+    local_dir = hf_cache / "models" / model_id.replace("/", "--")
+    local_dir.mkdir(parents=True, exist_ok=True)
+    local_path = snapshot_download(repo_id=model_id, local_dir=str(local_dir))
     integrity = inspect_cached_model(model_id, hf_cache, snapshot_path=local_path)
     if not integrity["complete"]:
         returned_path = str(local_path)
@@ -428,10 +445,10 @@ def run_gpu_edit_plan(
     if cached is not None:
         tok, model = cached
     else:
-        tok = AutoTokenizer.from_pretrained(model_id, cache_dir=cache_dir, local_files_only=True)
+        local_model_path = integrity["path"]
+        tok = AutoTokenizer.from_pretrained(local_model_path, local_files_only=True)
         model = AutoModelForCausalLM.from_pretrained(
-            model_id,
-            cache_dir=cache_dir,
+            local_model_path,
             torch_dtype=dtype,
             device_map="auto" if device == "cuda" else None,
             local_files_only=True,
@@ -484,10 +501,10 @@ def run_gpu_vision_analysis(frame_paths: List[str], prompt: str, model_id: str |
     cached = _QWEN_VL_CACHE.get(model_id)
     load_started = time.perf_counter()
     if cached is None:
-        processor = AutoProcessor.from_pretrained(model_id, cache_dir=cache_dir, local_files_only=True)
+        local_model_path = integrity["path"]
+        processor = AutoProcessor.from_pretrained(local_model_path, local_files_only=True)
         model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
-            model_id,
-            cache_dir=cache_dir,
+            local_model_path,
             torch_dtype=torch.bfloat16 if device == "cuda" else torch.float32,
             device_map="auto" if device == "cuda" else None,
             local_files_only=True,
@@ -639,7 +656,7 @@ def run_gpu_video_generation(
         if not HAS_ZEROGPU and not torch.cuda.is_available():
             raise RuntimeError("CUDA/ZeroGPU unavailable on CPU worker; falling back to Character Canvas.")
         local_only = True
-        load_src = str(direct_dir) if direct_dir.exists() else model_id
+        load_src = str(integrity["path"])
         from src.video_studio.wan_animator import enforce_4n_plus_1_frames
         num_frames = enforce_4n_plus_1_frames(duration_seconds, fps=16, cap=81)
         raw_mp4 = rendered_path or str(cache_dir / "wan_output.mp4")
