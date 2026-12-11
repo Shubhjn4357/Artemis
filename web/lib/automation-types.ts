@@ -80,6 +80,17 @@ export interface AutomationStatusResponse {
   latest_job: VideoJobRecord | null;
   latest_cycle: ResearchCycleRecord | null;
   latest_artifact?: LatestArtifactRecord | null;
+  telemetry?: {
+    ram_used_pct?: number;
+    available_ram_mb?: number;
+    disk_free_gb?: number;
+    disk_total_gb?: number;
+    cpu_percent?: number;
+    active_encoder?: string;
+    tier?: string;
+    throttled?: boolean;
+  };
+  publishing_quota?: { daily_limit: number; published_today: number; remaining_today: number };
   storage: StorageProbe;
 }
 

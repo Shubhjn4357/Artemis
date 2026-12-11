@@ -50,28 +50,6 @@ class StoryPlanSchema(BaseModel):
 CLICKBAIT_BLOCKLIST = {"you won't believe", "100% guaranteed", "miracle cure", "free money"}
 
 
-def generate_and_score_hooks(topic: str, niche_name: str) -> List[Dict[str, Any]]:
-    """Generates and scores multiple candidate hooks while rejecting misleading clickbait."""
-    clean_topic = topic.strip() or f"new shift in {niche_name}"
-    candidates = [
-        {"type": "curiosity_gap", "text": f"Why {clean_topic[:55]} works differently than most people think"},
-        {"type": "direct_discovery", "text": f"Here is what actually happened inside {clean_topic[:50]}"},
-        {"type": "what_if", "text": f"What happens next if {clean_topic[:52]} keeps accelerating?"},
-        {"type": "counterintuitive", "text": f"The quiet detail in {niche_name} almost everyone overlooked"},
-    ]
-
-    scored: List[Dict[str, Any]] = []
-    for c in candidates:
-        lower = c["text"].lower()
-        if any(bad in lower for bad in CLICKBAIT_BLOCKLIST):
-            continue
-        metrics = score_hook_text(c["text"], cut_count=6, has_captions=True)
-        scored.append({**c, "score": metrics["overall_score"], "metrics": metrics})
-
-    scored.sort(key=lambda x: x["score"], reverse=True)
-    return scored
-
-
 def _select_contextual_camera(purpose: str, text: str, idx: int) -> Dict[str, Any]:
     """Selects context-aware inline camera movement (orbit, zoom, pan, dolly) and inline animation."""
     low = f"{purpose} {text}".lower()
@@ -152,9 +130,6 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     aspect_ratio = str(cfg.get("video_format") or "9:16")
     dur_sec = int(cfg.get("target_duration_seconds") or target_duration or 45)
 
-    hooks = generate_and_score_hooks(topic, niche)
-    best_hook = hooks[0]
-
     with store._conn() as conn:
         prior_count = conn.execute("SELECT COUNT(*) FROM story_plans").fetchone()[0]
 
@@ -168,9 +143,10 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         rep_topic, _ = is_repetitive(topic, [])
         if rep_topic and isinstance(opportunity.get("alternatives"), list):
             for alt in opportunity["alternatives"]:
-                alt_title = str(alt.get("topic") or alt.get("title") or "").strip()
-                if alt_title and not is_repetitive(alt_title, [])[0]:
-                    topic = alt_title
+                angle_title = str(alt.get("topic") or alt.get("title") or "").strip()
+                alternate_topic = f"{topic}: {angle_title}" if angle_title else ""
+                if alternate_topic and not is_repetitive(alternate_topic, [])[0]:
+                    topic = alternate_topic
                     break
 
     configured_style = str(cfg.get("visual_style_id") or "auto")
@@ -227,6 +203,14 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     )
 
     raw_scenes = blueprint.get("scenes") or []
+    generated_hook = str(blueprint.get("winning_hook") or "").strip()
+    if not generated_hook and raw_scenes and isinstance(raw_scenes[0], dict):
+        generated_hook = str(raw_scenes[0].get("narration") or raw_scenes[0].get("caption") or "").strip()
+    if not generated_hook:
+        raise RuntimeError("Story generation returned no opening hook; refusing a generic fallback.")
+    if any(bad in generated_hook.lower() for bad in CLICKBAIT_BLOCKLIST):
+        raise RuntimeError("Story generation returned a blocked misleading hook.")
+    hook_metrics = score_hook_text(generated_hook, cut_count=6, has_captions=True)
     cameras = analyze_camera_direction({"aspect_preference": aspect_ratio})
 
     scenes: List[StoryScene] = []
@@ -285,32 +269,18 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         )
         cursor += seg_dur
 
-    # Guarantee at least 4 unique scenes for StoryPlanSchema compatibility
-    fallback_lines = [
-        f"Here is the turning point inside {topic}.",
-        f"That hidden rule changes how {niche} works.",
-        f"Watch how the scale flips when everything locks in.",
-        f"Follow for the next breakdown on {niche}.",
-    ]
-    while len(scenes) < 4:
-        fb_text = fallback_lines[len(scenes) % len(fallback_lines)]
-        ctx_cam = _select_contextual_camera("payoff", fb_text, len(scenes))
-        scenes.append(
-            StoryScene(
-                scene_index=len(scenes) + 1,
-                start_sec=round(cursor, 2),
-                duration_sec=2.5,
-                purpose="payoff",
-                narration=fb_text,
-                visual_direction=f"{topic} [{ctx_cam['movement']}]",
-                caption_text=fb_text,
-                camera=ctx_cam,
-            )
-        )
-        cursor += 2.5
+    if len(scenes) < 4:
+        raise RuntimeError(f"Story generation returned only {len(scenes)} usable scenes; refusing repeated filler narration.")
 
     # Duplicate Line & Duplicate Script Filter: ensure zero repeated wording or scripts
+    from src.animation_studio.script_tracker import seed_from_published_records
+    seed_from_published_records()
     dedup_res = filter_duplicate_script(topic, [s.narration for s in scenes])
+    if not dedup_res["unique"]:
+        raise RuntimeError(
+            "Duplicate protection blocked this story before rendering: "
+            + str(dedup_res.get("reason") or "the topic or script matches prior content")
+        )
     for sc_obj, clean_line in zip(scenes, dedup_res["lines"]):
         sc_obj.narration = clean_line
         sc_obj.caption_text = clean_line
@@ -336,8 +306,8 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         niche_name=niche,
         topic=str(blueprint.get("topic") or topic),
         format_type=template_id,
-        winning_hook=str(blueprint.get("winning_hook") or best_hook["text"]),
-        hook_score=best_hook["score"],
+        winning_hook=generated_hook,
+        hook_score=hook_metrics["overall_score"],
         total_duration_sec=round(cursor, 2),
         scenes=scenes,
     )

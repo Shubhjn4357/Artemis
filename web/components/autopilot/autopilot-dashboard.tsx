@@ -215,13 +215,16 @@ export function AutopilotDashboard() {
               </p>
             )}
 
-            {(st as unknown as { telemetry?: { ram_used_pct?: number; available_ram_mb?: number; disk_free_gb?: number; disk_total_gb?: number; cpu_percent?: number } })?.telemetry && (
+            {st?.telemetry && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-border/50 text-[11px] font-mono text-muted-foreground">
-                <div className="truncate">RAM: {(st as unknown as { telemetry: { ram_used_pct?: number; available_ram_mb?: number } }).telemetry.ram_used_pct ?? 0}% ({Math.round(((st as unknown as { telemetry: { available_ram_mb?: number } }).telemetry.available_ram_mb ?? 0) / 1024)} GB free)</div>
-                <div className="truncate">ROM: {((st as unknown as { telemetry: { disk_total_gb?: number } }).telemetry.disk_total_gb ?? 0) > 10000 ? "HF Bucket (Unmetered)" : `${(st as unknown as { telemetry: { disk_free_gb?: number } }).telemetry.disk_free_gb ?? 0} / ${(st as unknown as { telemetry: { disk_total_gb?: number } }).telemetry.disk_total_gb ?? 0} GB`}</div>
-                <div className="truncate">CPU: {(st as unknown as { telemetry: { cpu_percent?: number } }).telemetry.cpu_percent ?? 0}%</div>
+                <div className="truncate">RAM: {st.telemetry.ram_used_pct ?? 0}% ({Math.round((st.telemetry.available_ram_mb ?? 0) / 1024)} GB free)</div>
+                <div className="truncate">Disk: {(st.telemetry.disk_total_gb ?? 0) > 10000 ? "HF Bucket (Unmetered)" : `${st.telemetry.disk_free_gb ?? 0} / ${st.telemetry.disk_total_gb ?? 0} GB`}</div>
+                <div className="truncate">CPU: {st.telemetry.cpu_percent ?? 0}% · {st.telemetry.active_encoder ?? "unknown encoder"}</div>
               </div>
             )}
+            <div className="text-[11px] font-mono text-muted-foreground">
+              Daily publish quota: {st?.publishing_quota?.published_today ?? 0} / {st?.publishing_quota?.daily_limit ?? st?.config?.daily_publish_limit ?? 1} used · {st?.publishing_quota?.remaining_today ?? st?.config?.daily_publish_limit ?? 1} remaining
+            </div>
 
             {st?.latest_artifact && (
               <div className="pt-2 border-t border-border/50 space-y-2">

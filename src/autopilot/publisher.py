@@ -86,13 +86,17 @@ def publish_artifact_idempotent(
         return [{"platform": "all", "status": "aborted_kill_switch", "error": "Autopilot Master Switch is OFF."}]
 
     results: List[Dict[str, Any]] = []
+    # The user-facing quota is a global daily cap across all enabled destinations.
+    # Count successful posts from SQLite so Instagram follows the same limit as YouTube.
+    try:
+        daily_limit = max(1, int(cfg.get("daily_publish_limit", 1)))
+    except (TypeError, ValueError):
+        daily_limit = 1
     space_host = os.getenv("SPACE_HOST", "").strip()
     public_base = (os.getenv("PUBLIC_BACKEND_URL") or (f"https://{space_host}" if space_host else "")).rstrip("/")
 
-    for platform in ("youtube", "instagram", "instagram-standalone", "facebook", "twitch"):
-        if platform in ("youtube", "instagram") and not platforms.get(platform, True):
-            continue
-        if platform == "instagram-standalone" and not platforms.get("instagram", True):
+    for platform in ("youtube", "instagram"):
+        if not platforms.get(platform, False):
             continue
         idem_key = f"{artifact_id}:{platform}"
         with store._conn() as conn:
@@ -109,7 +113,16 @@ def publish_artifact_idempotent(
         now = utc_now_iso()
 
         try:
-            if platform == "youtube":
+            with store._conn() as conn:
+                published_today = conn.execute(
+                    "SELECT COUNT(*) FROM publishing_jobs WHERE status='published' AND date(updated_at)=date('now')"
+                ).fetchone()[0]
+            if int(published_today) >= daily_limit:
+                res = {
+                    "status": "deferred_quota",
+                    "error": f"Daily publishing limit reached ({daily_limit}); this platform was not sent.",
+                }
+            elif platform == "youtube":
                 res = _publish_youtube_real(file_path, metadata.get("youtube", {}))
             else:
                 fname = file_path.replace("\\", "/").split("/")[-1]

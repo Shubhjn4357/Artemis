@@ -188,6 +188,9 @@ async def get_automation_status():
         job_row = conn.execute("SELECT * FROM video_jobs ORDER BY updated_at DESC LIMIT 1").fetchone()
         cycle_row = conn.execute("SELECT * FROM research_cycles ORDER BY started_at DESC LIMIT 1").fetchone()
         art_row = conn.execute("SELECT * FROM video_artifacts ORDER BY created_at DESC LIMIT 1").fetchone()
+        published_today = conn.execute(
+            "SELECT COUNT(*) FROM publishing_jobs WHERE status='published' AND date(updated_at)=date('now')"
+        ).fetchone()[0]
     latest_job = dict(job_row) if job_row else None
     latest_cycle = dict(cycle_row) if cycle_row else None
     latest_artifact = dict(art_row) if art_row else None
@@ -218,6 +221,11 @@ async def get_automation_status():
             "latest_cycle": latest_cycle,
             "latest_artifact": latest_artifact,
             "telemetry": get_system_telemetry(),
+            "publishing_quota": {
+                "daily_limit": max(1, int(cfg.get("daily_publish_limit") or 1)),
+                "published_today": int(published_today),
+                "remaining_today": max(0, max(1, int(cfg.get("daily_publish_limit") or 1)) - int(published_today)),
+            },
             "storage": verify_storage_capacity(min_free_mb=50),
         }
     )
