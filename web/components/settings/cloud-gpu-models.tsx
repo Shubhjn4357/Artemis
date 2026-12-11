@@ -34,6 +34,7 @@ interface VideoModelPipelineItem {
 
 interface StorageBucketInfo {
   bucket_mounted: boolean;
+  bucket_persistent?: boolean;
   bucket_path: string;
   hf_cache_dir: string;
   free_gb: number;
@@ -309,7 +310,7 @@ export function CloudGpuModelsSettings() {
               ? "Probing server GPU & model storage..."
               : storage
                 ? storage.bucket_mounted
-                  ? `Storage Bucket Mounted (${storage.bucket_path})`
+                  ? `Persistent Model Storage Mounted (${storage.bucket_path})`
                   : `Local Cache (${storage.bucket_path})`
                 : "GPU backend disconnected — check Backend Connection above"}
           </span>
@@ -351,6 +352,12 @@ export function CloudGpuModelsSettings() {
             Clean &gt;48h Now
           </Button>
         </div>
+      )}
+
+      {storage && !storage.bucket_persistent && (
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-600">
+          Persistent model storage is not mounted. Model downloads are disabled so weights are not lost when the backend restarts.
+        </p>
       )}
 
       {videoModels.length > 0 && (
@@ -415,7 +422,7 @@ export function CloudGpuModelsSettings() {
                   type="button"
                   size="sm"
                   variant={isCached ? "secondary" : "default"}
-                  disabled={busy || m.download_supported === false}
+                  disabled={busy || m.download_supported === false || !storage?.bucket_persistent}
                   onClick={() => void downloadAction.run(m.id)}
                   className="h-8 w-full text-xs"
                 >

@@ -121,6 +121,11 @@ def get_hf_cache_dir() -> Path:
     return Path("/data/hf_cache") if Path("/data").is_dir() else Path.home() / ".cache" / "huggingface"
 
 
+def is_persistent_model_storage_mounted() -> bool:
+    """Do not allow downloads to a container's disposable /data directory."""
+    return Path("/data").is_mount() or os.getenv("ARTEMIS_PERSISTENT_MODEL_STORAGE", "").lower() == "true"
+
+
 def inspect_cached_model(model_id: str, cache_dir: str | Path | None = None) -> Dict[str, Any]:
     """Verify a cached HF snapshot has usable config, tokenizer, and complete weight shards."""
     root = Path(cache_dir) if cache_dir is not None else get_hf_cache_dir()
@@ -231,7 +236,7 @@ def inspect_cached_model(model_id: str, cache_dir: str | Path | None = None) -> 
 
 def get_storage_bucket_info() -> Dict[str, Any]:
     data_dir = Path("/data")
-    mounted = data_dir.is_dir()
+    mounted = is_persistent_model_storage_mounted()
     hf_cache = get_hf_cache_dir()
     disk_target = data_dir if mounted else WORKSPACE_DIR
     try:
@@ -279,6 +284,7 @@ def get_storage_bucket_info() -> Dict[str, Any]:
 
     return {
         "bucket_mounted": mounted,
+        "bucket_persistent": mounted,
         "bucket_path": str(data_dir) if mounted else str(WORKSPACE_DIR),
         "hf_cache_dir": str(hf_cache),
         "output_dir": str(OUTPUT_DIR),
@@ -293,8 +299,8 @@ def get_storage_bucket_info() -> Dict[str, Any]:
 
 
 def download_model_runtime(model_id: str) -> Dict[str, Any]:
-    if not Path("/data").is_dir() and os.getenv("ALLOW_LOCAL_MODEL_DOWNLOAD", "").lower() != "true":
-        raise RuntimeError("Model downloads are restricted to the Hugging Face /data server bucket (skipped on local PC).")
+    if not is_persistent_model_storage_mounted():
+        raise RuntimeError("Persistent /data model storage is not mounted. Downloads are disabled so model files are not lost on the next backend restart.")
 
     from huggingface_hub import snapshot_download
 
@@ -556,7 +562,7 @@ def run_gpu_video_generation(
     direct_dir = cache_dir / slug
     integrity = inspect_cached_model(model_id, cache_dir)
     if not integrity["complete"]:
-        if not (auto_download and Path("/data").is_dir()):
+        if not (auto_download and is_persistent_model_storage_mounted()):
             return {"ok": False, "model": model_id, "used_gpu_pipeline": False, "error": "Model is not fully cached; download it explicitly before inference.", "integrity": integrity}
         dl = download_model_runtime(model_id)
         if not dl.get("ok"):
