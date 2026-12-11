@@ -85,7 +85,11 @@ async def get_local_models_status() -> Dict[str, Any]:
         has_faster_whisper = _has_module("faster_whisper")
         has_whisper = _has_module("whisper")
         cuda_available, _ = fast_cuda_probe()
-        whisper_id = f"Systran/faster-whisper-{cfg.get('whisper_model', 'base')}"
+        try:
+            from src.web_studio.hf_gpu_service import get_configured_local_model
+            whisper_id = get_configured_local_model("speech") or f"Systran/faster-whisper-{cfg.get('whisper_model', 'base')}"
+        except Exception:
+            whisper_id = f"Systran/faster-whisper-{cfg.get('whisper_model', 'base')}"
         try:
             from src.web_studio.hf_gpu_service import inspect_cached_model
             whisper_integrity = inspect_cached_model(whisper_id)

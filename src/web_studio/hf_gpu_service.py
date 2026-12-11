@@ -146,22 +146,29 @@ def inspect_cached_model(
     """Verify a cached HF snapshot has usable config, tokenizer, and complete weight shards."""
     root = Path(cache_dir) if cache_dir is not None else get_hf_cache_dir()
     slug = model_id.replace("/", "--")
-    hub_repo = root / "hub" / f"models--{slug}"
+    repo_name = f"models--{slug}"
+    # Hugging Face accepts cache_dir as the direct hub cache directory, while
+    # HF_HOME conventionally contains a nested hub/ folder. Support both.
+    repo_dirs = [root / "hub" / repo_name, root / repo_name]
     direct_repo = root / slug
     snapshot: Path | None = Path(snapshot_path) if snapshot_path and Path(snapshot_path).is_dir() else None
-    if hub_repo.is_dir():
-        ref = hub_repo / "refs" / "main"
-        if ref.is_file():
-            try:
-                candidate = hub_repo / "snapshots" / ref.read_text(encoding="utf-8").strip()
-                if candidate.is_dir():
-                    snapshot = candidate
-            except OSError:
-                pass
-        if snapshot is None:
-            snapshots = [p for p in (hub_repo / "snapshots").glob("*") if p.is_dir()]
+    if snapshot is None:
+        for repo_dir in repo_dirs:
+            if not repo_dir.is_dir():
+                continue
+            ref = repo_dir / "refs" / "main"
+            if ref.is_file():
+                try:
+                    candidate = repo_dir / "snapshots" / ref.read_text(encoding="utf-8").strip()
+                    if candidate.is_dir():
+                        snapshot = candidate
+                        break
+                except OSError:
+                    pass
+            snapshots = [p for p in (repo_dir / "snapshots").glob("*") if p.is_dir()]
             if snapshots:
                 snapshot = max(snapshots, key=lambda p: p.stat().st_mtime)
+                break
     if snapshot is None and direct_repo.is_dir():
         snapshot = direct_repo
 
@@ -175,6 +182,7 @@ def inspect_cached_model(
         low_id = model_id.lower()
         role = "speech" if "whisper" in low_id else "video_gen" if any(token in low_id for token in ("wan", "magi", "gguf")) else "edit_llm"
     weights = [n for n in names if n.endswith((".safetensors", ".bin", ".pt", ".gguf", "model.bin"))]
+    alternative_requirements: List[tuple[str, ...]] = []
     if role == "video_gen" and model_id.endswith("GGUF"):
         required = []
         config_present = True
@@ -190,7 +198,8 @@ def inspect_cached_model(
             required.append("model_index.json")
         config_present = any(n.endswith("config.json") for n in names)
     elif role == "speech":
-        required = ["config.json", "tokenizer.json", "vocabulary.txt"]
+        required = ["config.json", "tokenizer.json"]
+        alternative_requirements.append(("vocabulary.json", "vocabulary.txt"))
         config_present = True
         weights = [n for n in names if n.endswith("model.bin")]
     else:
@@ -205,6 +214,9 @@ def inspect_cached_model(
         config_present = "config.json" in names
 
     missing = [name for name in required if name not in names and " or " not in name]
+    for alternatives in alternative_requirements:
+        if not any(name in names for name in alternatives):
+            missing.append(" or ".join(alternatives))
     if not config_present and "config.json" not in missing:
         missing.append("config.json")
     if not weights:
@@ -223,7 +235,7 @@ def inspect_cached_model(
             missing.append(f"invalid weight index {index_path.name}")
 
     broken_links = [str(p.relative_to(snapshot)) for p in snapshot.rglob("*") if p.is_symlink() and not p.exists()]
-    incomplete = list(hub_repo.glob("blobs/*.incomplete")) if hub_repo.is_dir() else []
+    incomplete = [p for repo_dir in repo_dirs if repo_dir.is_dir() for p in repo_dir.glob("blobs/*.incomplete")]
     if broken_links:
         missing.append(f"{len(broken_links)} broken cache link(s)")
     if incomplete:
@@ -299,7 +311,9 @@ def get_storage_bucket_info() -> Dict[str, Any]:
         for model_id in sorted(discovered_ids)
     ]
     inventory = list(inventory_by_id.values())
-    cached_models = [item["model_id"] for item in installed_inventory if item["complete"]]
+    # Registered models must remain detectable even when a cache uses the
+    # direct-repository layout and has no separate discovery marker.
+    cached_models = [item["model_id"] for item in inventory if item["complete"]]
     incomplete_models = [item for item in inventory if item["cached"] and not item["complete"]]
 
     return {

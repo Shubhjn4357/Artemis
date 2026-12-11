@@ -469,7 +469,7 @@ export function CloudGpuModelsSettings() {
             Live provider catalogue. These models run remotely and do not count as downloaded local models. Story mode selects a suitable available model; set OPENUNCENSORED_MODEL on the backend to pin one.
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {hostedTextModels.slice(0, 8).map((model) => (
+            {hostedTextModels.slice(0, 4).map((model) => (
               <div key={model.id} className="rounded-xl bg-muted/40 p-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-medium truncate">{model.name}</p>
@@ -480,9 +480,11 @@ export function CloudGpuModelsSettings() {
             ))}
           </div>
           <details className="rounded-xl bg-muted/30 p-2.5">
-            <summary className="cursor-pointer font-medium">Browse full hosted catalogue ({hostedTextModels.length})</summary>
+            <summary className="cursor-pointer font-medium">
+              Browse other hosted models ({Math.max(0, hostedTextModels.length - 4)})
+            </summary>
             <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
-              {hostedTextModels.map((model) => (
+              {hostedTextModels.slice(4).map((model) => (
                 <div key={model.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1.5">
                   <span className="min-w-0 truncate">{model.name} <span className="text-muted-foreground">· {model.id}</span></span>
                   <Badge variant={model.available_now ? "default" : "secondary"}>{model.available_now ? "Available" : "Offline"}</Badge>

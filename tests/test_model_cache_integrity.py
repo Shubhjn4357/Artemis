@@ -63,3 +63,21 @@ def test_whisper_resolver_uses_verified_cache_and_refuses_missing_models(tmp_pat
         assert "did not download" in str(exc)
     else:
         raise AssertionError("Missing Whisper model should fail without trying a network download")
+
+
+def test_download_cache_dir_layout_and_hindi_vocabulary_json_are_verified(tmp_path: Path):
+    repo = tmp_path / "models--collabora--faster-whisper-small-hindi"
+    snapshot = repo / "snapshots" / "rev-hindi"
+    (repo / "refs").mkdir(parents=True)
+    (repo / "refs" / "main").write_text("rev-hindi", encoding="utf-8")
+    snapshot.mkdir(parents=True)
+    (snapshot / "model.bin").write_bytes(b"local-model")
+    (snapshot / "config.json").write_text("{}", encoding="utf-8")
+    (snapshot / "tokenizer.json").write_text("{}", encoding="utf-8")
+    (snapshot / "vocabulary.json").write_text("{}", encoding="utf-8")
+
+    result = inspect_cached_model("collabora/faster-whisper-small-hindi", tmp_path)
+
+    assert result["complete"] is True
+    assert result["path"] == str(snapshot)
+    assert result["file_count"] == 4
