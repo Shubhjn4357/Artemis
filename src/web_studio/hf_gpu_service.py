@@ -339,7 +339,11 @@ def select_cached_story_model() -> Dict[str, Any] | None:
     complete = set(storage.get("cached_models", []))
     from utils.hw_accel import fast_cuda_probe
     cuda_available, vram_gb = fast_cuda_probe()
-    if "Qwen/Qwen2.5-7B-Instruct" in complete and (HAS_ZEROGPU or (cuda_available and vram_gb >= 18.0)):
+    # ZeroGPU allocations are not visible to this preflight probe, and the
+    # Space's A10G tier does not have enough headroom for the 7B model plus
+    # generation buffers. Keep Spaces on the small verified model; reserve 7B
+    # for local CUDA hosts with at least 32 GiB of VRAM.
+    if "Qwen/Qwen2.5-7B-Instruct" in complete and not HAS_ZEROGPU and cuda_available and vram_gb >= 32.0:
         return {"model_id": "Qwen/Qwen2.5-7B-Instruct", "reason": "verified_cache_and_gpu_memory", "device": "zerogpu" if HAS_ZEROGPU else "cuda"}
     if "Qwen/Qwen2.5-1.5B-Instruct" in complete:
         return {"model_id": "Qwen/Qwen2.5-1.5B-Instruct", "reason": "verified_local_cache", "device": "zerogpu" if HAS_ZEROGPU else ("cuda" if cuda_available else "cpu")}
