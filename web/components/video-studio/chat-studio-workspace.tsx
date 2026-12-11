@@ -236,7 +236,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
           method: "POST",
           headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ prompt, config: draftConfig }),
-          signal: AbortSignal.timeout(45_000),
+          signal: AbortSignal.timeout(300_000),
         });
         const data = (await safeJson(res)) as {
           project?: VideoProjectItem;
@@ -257,7 +257,7 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
           method: "POST",
           headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ content: prompt, attachments: [] }),
-          signal: AbortSignal.timeout(45_000),
+          signal: AbortSignal.timeout(300_000),
         });
         const data = (await safeJson(res)) as {
           project?: VideoProjectItem;
@@ -758,7 +758,10 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
                 setBusy(true);
                 setChatError(null);
                 try {
-                  const res = await fetch(`/api/video-projects/${activeProject.id}/preview`, { method: "POST" });
+                  const res = await fetch(`/api/video-projects/${activeProject.id}/preview`, {
+                    method: "POST",
+                    signal: AbortSignal.timeout(300_000),
+                  });
                   const data = (await safeJson(res)) as { project?: VideoProjectItem; detail?: string; error?: string };
                   if (!res.ok) throw new Error(String(data.detail || data.error || `Preview refresh failed (${res.status})`));
                   if (data.project) setActiveProject(data.project);

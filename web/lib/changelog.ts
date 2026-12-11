@@ -112,8 +112,8 @@ export function changelogCandidates(cwd = process.cwd()): string[] {
 
 export function readChangelog(cwd = process.cwd()): ChangelogRelease[] {
   for (const candidate of changelogCandidates(cwd)) {
-    if (existsSync(candidate)) {
-      return parseChangelog(readFileSync(candidate, "utf8"));
+    if (existsSync(/* turbopackIgnore: true */ candidate)) {
+      return parseChangelog(readFileSync(/* turbopackIgnore: true */ candidate, "utf8"));
     }
   }
   throw new Error("CHANGELOG.md was not found next to the frontend app or at the repository root.");

@@ -30,6 +30,13 @@ const STRIPPED_REQUEST_HEADERS = new Set([
 function pickProxyTimeoutMs(method: string, subPath: string): number {
   const low = subPath.toLowerCase();
   if (
+    low === "video-projects" ||
+    low.endsWith("/messages") ||
+    low.endsWith("/preview")
+  ) {
+    return 300_000;
+  }
+  if (
     low.includes("download") ||
     low.includes("generate") ||
     low.includes("edit-plan") ||
@@ -39,7 +46,7 @@ function pickProxyTimeoutMs(method: string, subPath: string): number {
     low.includes("revisions") ||
     low.includes("stream")
   ) {
-    return 180_000;
+    return 300_000;
   }
   if (
     low.startsWith("gpu/") ||

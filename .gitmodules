@@ -1,0 +1,15 @@
+[submodule "tools/PolyForge"]
+	path = tools/PolyForge
+	url = https://github.com/hunterh37/PolyForge.git
+[submodule "tools/openmontage"]
+	path = tools/openmontage
+	url = https://github.com/openmontageinc/openmontage.git
+[submodule "tools/rea-video"]
+	path = tools/rea-video
+	url = https://github.com/JuneYaooo/rea-video.git
+[submodule "vendor/forma"]
+	path = vendor/forma
+	url = https://github.com/wrong-nebula/forma.git
+[submodule "vendor/postiz-app"]
+	path = vendor/postiz-app
+	url = https://github.com/gitroomhq/postiz-app.git

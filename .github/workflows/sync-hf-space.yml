@@ -3,15 +3,6 @@ name: Sync Backend to Hugging Face Space
 on:
   push:
     branches: [main]
-    paths:
-      - "app.py"
-      - "packages.txt"
-      - "requirements.txt"
-      - "src/**"
-      - "utils/**"
-      - "assets/**"
-      - "scripts/**"
-      - ".github/workflows/sync-hf-space.yml"
   workflow_dispatch:
 
 jobs:

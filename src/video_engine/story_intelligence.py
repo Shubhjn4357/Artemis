@@ -316,6 +316,8 @@ def _try_llm_story(
         "- NEVER copy prompt words like 'in 30 seconds' or 'create a 3D animation'.\n"
         "- NEVER include filler templates ('But how would that look?', 'And then it hits me', 'Pattern sabse fast', 'Isiliye').\n"
         "- Keep ONE protagonist identity across ALL scenes with specific physical actions (mirror, sidewalk, cafe, rain, etc.), no abstract galaxy particles.\n"
+        "- Build a topic-specific causal story, not a generic explainer: open on a concrete mystery or what-if, reveal clues in sequence, raise a consequence, and save the explanation for the final scene.\n"
+        "- Make every scene add a new fact, action, or consequence tied to this premise. Avoid reusable hooks and claims unsupported by the cleaned facts.\n"
         f"- Write strictly in {intent.language} (~{target_words} spoken words across {target_scenes} scenes) sounding like natural human storytelling."
     )
     user_msg = (
@@ -380,44 +382,50 @@ def generate_validated_story(
             hook, chosen_scenes = synth
             backend = "premise_story_architect"
         else:
-            # Build clean bespoke spoken beats without boilerplate phrases
+            # Keep the offline path specific to this topic and its researched evidence.
             backend = "clean_narrative_synthesizer"
             topic = intent.clean_topic
+            anchor_fact = clean_facts[variation_seed % len(clean_facts)] if clean_facts else ""
+            second_fact = clean_facts[(variation_seed + 1) % len(clean_facts)] if len(clean_facts) > 1 else anchor_fact
+            hook = (
+                f"What if the answer to {topic} is hiding in one overlooked detail: {anchor_fact}"
+                if anchor_fact
+                else f"What is the one detail that changes how {topic} works?"
+            )
             chosen_scenes = [
                 {
-                    "purpose": "premise",
-                    "narration": f"Look closely at what happens when {topic} unfolds in real physical space instead of theory.",
-                    "action": f"observes initial physical change triggered by {topic}",
-                    "location": "bright studio space",
-                    "props": ["focal object", "warm lamp"],
+                    "purpose": "discovery",
+                    "narration": hook,
+                    "action": f"examines a concrete clue connected to {topic}",
+                    "location": "an everyday setting connected to the topic",
+                    "props": [topic[:48], "a marked research note"],
                     "emotion": "curious",
                 },
                 {
-                    "purpose": "demonstration",
-                    "narration": f"At close range, every movement around {topic} follows concrete physics rather than movie shortcuts.",
-                    "action": f"tests immediate interaction with {topic} carefully using both hands",
-                    "location": "detailed everyday interior",
-                    "props": ["scale prop", "notebook"],
+                    "purpose": "investigation",
+                    "narration": f"The next clue narrows it down: {second_fact}" if second_fact else f"Follow one real example of {topic}, and the obvious explanation starts to wobble.",
+                    "action": f"tests the first clue against a real example of {topic}",
+                    "location": "a close-up evidence table",
+                    "props": ["first clue", "comparison note"],
                     "emotion": "focused",
                 },
                 {
                     "purpose": "consequence",
-                    "narration": f"Once that threshold shifts, small everyday details begin cascading into unexpected consequences.",
-                    "action": "reacts to shifting environmental cue as objects respond to the rule change",
-                    "location": "open street courtyard",
-                    "props": ["moving object", "ambient light"],
+                    "narration": f"If those clues are right, {topic} leads to a consequence most people would miss on the first pass.",
+                    "action": f"follows the clue to its unexpected consequence for {topic}",
+                    "location": "the consequence unfolding in context",
+                    "props": ["the original clue", "visible result"],
                     "emotion": "surprised",
                 },
                 {
                     "purpose": "payoff",
                     "narration": f"Understanding {topic} changes more than facts — it changes how you notice the world working around you.",
-                    "action": "pauses looking out across quiet evening horizon with calm realization",
-                    "location": "quiet dusk overlook",
-                    "props": ["warm rim light"],
+                    "action": f"connects the clues and reveals the cause behind {topic}",
+                    "location": "the original setting, now understood",
+                    "props": ["connected clues", "revealed cause"],
                     "emotion": "thoughtful",
                 },
             ]
-            hook = chosen_scenes[0]["narration"]
 
     qc_final = validate_and_score_story(chosen_scenes, intent, truth)
     lines = [str(s.get("narration") or "").strip() for s in chosen_scenes if s.get("narration")]
