@@ -215,6 +215,8 @@ def run_three_stage_tournament(
     topic = winner.get("top_topic") or f"The breakthrough reshaping {winner['niche_name']}"
     selected_angle = _story_angle_for_candidate(winner)
     selected_angle["research_evidence"] = winner.get("evidence", [])
+    selected_angle["story_mode"] = winner.get("story_mode") or "auto"
+    selected_angle["source_platform"] = winner.get("source_platform") or "unknown"
     angles = [selected_angle]
     alternative_angles = []
     for candidate in alternatives:
@@ -225,6 +227,8 @@ def run_three_stage_tournament(
             "selected_format": candidate["selected_format"],
             "score": candidate.get("score", 0),
             "research_evidence": candidate.get("evidence", []),
+            "story_mode": candidate.get("story_mode") or "auto",
+            "source_platform": candidate.get("source_platform") or "unknown",
         })
         alternative_angles.append(angle)
 
@@ -262,6 +266,8 @@ def run_three_stage_tournament(
             cand_angle = selected_angle if idx == 0 else _story_angle_for_candidate(cand)
             if idx > 0:
                 cand_angle["research_evidence"] = cand.get("evidence", [])
+                cand_angle["story_mode"] = cand.get("story_mode") or "auto"
+                cand_angle["source_platform"] = cand.get("source_platform") or "unknown"
             cand_alts = opportunity["alternatives"] if idx == 0 else []
             cand_status = "selected" if idx == 0 else "queued"
             conn.execute(

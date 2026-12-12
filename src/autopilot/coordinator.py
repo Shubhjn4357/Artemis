@@ -255,6 +255,7 @@ def run_autopilot_cycle(
                 "topic": queued_opp_row["topic"],
                 "selected_format": queued_opp_row["selected_format"],
                 "selected_angle": json.loads(queued_opp_row["selected_angle_json"]),
+                "story_mode": (json.loads(queued_opp_row["selected_angle_json"]).get("story_mode") or cfg.get("story_mode") or "auto"),
                 "alternatives": json.loads(queued_opp_row["alternatives_json"]),
                 "expected_duration_sec": int(cfg.get("target_duration_seconds", 42)),
             }
@@ -358,6 +359,7 @@ def run_autopilot_cycle(
                 "id": row["id"], "cycle_id": row["cycle_id"], "niche_name": row["niche_name"],
                 "topic": row["topic"], "selected_format": row["selected_format"],
                 "selected_angle": json.loads(row["selected_angle_json"]),
+                "story_mode": (json.loads(row["selected_angle_json"]).get("story_mode") or cfg.get("story_mode") or "auto"),
                 "alternatives": json.loads(row["alternatives_json"]),
                 "expected_duration_sec": int(cfg.get("target_duration_seconds", 42)),
             }

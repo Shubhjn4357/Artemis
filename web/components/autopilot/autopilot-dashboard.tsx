@@ -210,6 +210,12 @@ export function AutopilotDashboard() {
                 <p className="text-muted-foreground">
                   Format: <strong>{nextOpp.selected_format}</strong> · Hook: &ldquo;{nextOpp.selected_angle?.hook}&rdquo;
                 </p>
+                {nextOpp.selected_angle?.story_mode && (
+                  <p className="text-muted-foreground">
+                    Story direction: <strong>{nextOpp.selected_angle.story_mode.replaceAll("_", " ")}</strong>
+                    {nextOpp.selected_angle.source_platform === "creative_seed" ? " · original premise, no factual-source claim" : ""}
+                  </p>
+                )}
                 <p className="text-muted-foreground">
                   Story: {nextOpp.selected_angle?.progression}
                 </p>

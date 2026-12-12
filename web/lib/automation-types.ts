@@ -205,7 +205,7 @@ export interface ContentOpportunityItem {
   niche_name: string;
   topic: string;
   selected_format: string;
-  selected_angle: { title: string; hook: string; progression: string; score: number };
+  selected_angle: { title: string; hook: string; progression: string; score: number; story_mode?: string; source_platform?: string };
 }
 
 export interface PublishingJobItem {

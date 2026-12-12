@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import uuid
 from datetime import datetime, timezone
@@ -131,6 +132,7 @@ def _build_category_seeds(category: str, story_mode: str = "auto") -> Dict[str, 
     for batch_key, queries in angles.items():
         for idx, angle in enumerate(queries, start=1):
             batches[batch_key].append({
+                "creative_seed_id": f"{batch_key}-{idx}",
                 "niche": f"{cat}: {angle.replace(cat, '').strip().title()}",
                 "category": cat_label,
                 "subreddit": "",
@@ -148,6 +150,64 @@ def _evidence_topic(item: Dict[str, Any]) -> str:
     title = unescape(re.sub(r"<[^>]+>", " ", title))
     title = re.sub(r"\s+", " ", title).strip(" \t\r\n:—-|")
     return title[:180]
+
+
+def _creative_seed_topic(seed: Dict[str, Any], cycle_id: str) -> str:
+    """Turn a creative seed into an original-fiction premise, never a fake sourced event."""
+    category = str(seed.get("category") or "").removeprefix("Category:").strip() or "this world"
+    angle = str(seed.get("story_angle") or "").lower()
+    if "surprising discovery" in angle:
+        premise = f"The impossible discovery beneath {category} appeared in two places at once"
+    elif "character secret" in angle or "secret identity" in angle:
+        premise = f"The secret keeping {category} safe was also slowly destroying it"
+    elif "what if" in angle or "alternate history" in angle or "alternate mythology" in angle:
+        premise = f"What if {category} followed one rule that stopped working at midnight?"
+    elif "mystery" in angle or "contradictory clues" in angle:
+        premise = f"Every clue in {category} pointed to a witness who had never existed"
+    elif "adventure" in angle or "survival" in angle or "impossible environment" in angle:
+        premise = f"The last unexplored corner of {category} had been hidden in plain sight"
+    elif "hidden rules" in angle or "worldbuilding" in angle or "hidden rule" in angle:
+        premise = f"The unwritten rule holding {category} together was about to be broken"
+    elif "myth" in angle or "folklore" in angle or "legend" in angle:
+        premise = f"The legend behind {category} changes when its missing witness tells their version"
+    elif "rival" in angle or "rivalry" in angle:
+        premise = f"Two rivals in {category} keep winning the same battle for opposite reasons"
+    elif "invention" in angle or "future" in angle or "speculative" in angle:
+        premise = f"In {category}'s future, people can trade tomorrow—but one person is running out"
+    elif "choice" in angle or "dilemma" in angle or "price" in angle:
+        premise = f"The only person who could save {category} was ordered to erase it"
+    else:
+        premise = f"A hidden rule in {category} turns an ordinary decision into an impossible choice"
+
+    # Vary the story's central complication across cycles to avoid replaying a
+    # fixed catalogue of premises when the user deliberately selects fiction.
+    complications = (
+        "until their closest ally remembers it differently",
+        "but the key belongs to their oldest rival",
+        "before the last witness disappears",
+        "while its price keeps changing",
+        "and the only proof is about to vanish",
+        "but every retelling changes one crucial detail",
+        "until someone discovers the cost was paid already",
+        "while the person blamed for it is trying to stop it",
+        "before the map rewrites itself",
+        "but the warning arrives from tomorrow",
+        "while every promise costs a memory",
+        "until the missing character returns unchanged",
+        "but the supposed villain is protecting the clue",
+        "before the place disappears from everyone's memory",
+        "while the final choice belongs to a stranger",
+    )
+    digest = hashlib.sha256(str(cycle_id).encode("utf-8")).digest()
+    seed_id = str(seed.get("creative_seed_id") or "A-1")
+    try:
+        batch_index = max(0, min(2, ord(seed_id[0].upper()) - ord("A")))
+        item_index = max(0, int(seed_id.split("-", 1)[1]) - 1)
+    except (ValueError, IndexError):
+        batch_index, item_index = 0, digest[1] % 5
+    seed_index = (batch_index * 5 + item_index) % len(complications)
+    complication = complications[(seed_index + digest[0] % len(complications)) % len(complications)]
+    return f"{premise} — {complication}"
 
 
 def _evidence_order(item: Dict[str, Any]) -> tuple[int, float, int]:
@@ -262,21 +322,31 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                 picked_topic = topic_title
                 seen_topics_this_cycle.update(aliases)
                 break
-            if picked is None and offline_mode:
-                picked_topic = seed.get("fallback_topic") or f"Untold story behind {seed['niche']}"
+            creative_seed = picked is None and story_mode != "real_story"
+            if creative_seed:
+                picked_topic = _creative_seed_topic(seed, cycle_id)
+                alias = picked_topic.lower()
+                # Exact repeat protection still applies to locally authored ideas.
+                if alias in seen_topics_this_cycle:
+                    continue
+                repeated, _ = is_repetitive(picked_topic, [])
+                if repeated:
+                    continue
+                seen_topics_this_cycle.add(alias)
             if not picked_topic:
                 continue
-            primary_url = picked["url"] if picked else (f"https://www.reddit.com/r/{seed['subreddit']}" if seed.get("subreddit") else f"https://en.wikipedia.org/wiki/Special:Search?search={research_category.replace(' ', '+')}")
-            source_platform = picked["source_platform"] if picked else ("category_focus" if research_category else "seed_registry")
+            primary_url = picked["url"] if picked else ""
+            source_platform = picked["source_platform"] if picked else "creative_seed"
+            candidate_evidence = evidence if picked else []
             top_title = picked_topic
-            pub_ts = picked.get("published_at") if picked else now
+            pub_ts = picked.get("published_at") if picked else None
 
-            measured_views = [e["views"] for e in evidence if isinstance(e.get("views"), int)]
+            measured_views = [e["views"] for e in candidate_evidence if isinstance(e.get("views"), int)]
             total_views = sum(measured_views) if measured_views else 0
-            coverage = round(min(1.0, len(evidence) / 4.0), 2) if evidence else 0.25
+            coverage = round(min(1.0, len(candidate_evidence) / 4.0), 2) if candidate_evidence else 0.0
 
             style_profile = ANIMREF_STYLE_PROFILES.get(batch_key, ANIMREF_STYLE_PROFILES["A"])
-            corrob = evaluate_evidence_corroboration(evidence)
+            corrob = evaluate_evidence_corroboration(candidate_evidence)
             cat_defaults = CATEGORY_OPUSCAR_DEFAULTS.get(seed.get("category_key", batch_key), CATEGORY_OPUSCAR_DEFAULTS["A"])
             cand_id = f"cand-{uuid.uuid4().hex[:8]}"
             payload = {
@@ -286,18 +356,18 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                 "niche_name": seed["niche"],
                 "category": seed["category"],
                 "primary_url": primary_url,
-                "secondary_urls": [e.get("url") for e in evidence[1:4] if e.get("url")],
+                "secondary_urls": [e.get("url") for e in candidate_evidence[1:4] if e.get("url")],
                 "source_platform": source_platform,
                 "publication_timestamp": pub_ts,
                 "event_date": pub_ts,
                 "measured_views": total_views if measured_views else None,
-                "evidence_count": len(evidence),
+                "evidence_count": len(candidate_evidence),
                 "evidence_coverage": coverage,
-                "evidence_status": corrob["evidence_status"],
+                "evidence_status": "creative_no_factual_claims" if creative_seed else corrob["evidence_status"],
                 "independent_publisher_count": corrob["independent_publisher_count"],
                 "best_direct_source_trust": corrob["best_direct_source_trust"],
                 "top_topic": top_title,
-                "story_mode": story_mode,
+                "story_mode": "original_fiction" if creative_seed and story_mode == "auto" else story_mode,
                 "story_angle": seed.get("story_angle") or "research-led story with a clear human hook",
                 "storytelling_potential": 0.85 if batch_key in ("A", "C") else 0.8,
                 "rights_cleared": True,
@@ -307,7 +377,7 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                 "render_mode": seed.get("render_mode") or cat_defaults["render_mode"],
                 "primary_engine": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
                 "code_engine": "shinyobjectz/raea",
-                "evidence": evidence,
+                "evidence": candidate_evidence,
             }
 
             with store._conn() as conn:
@@ -331,7 +401,7 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                         now,
                     ),
                 )
-                for ev in evidence[:5]:
+                for ev in candidate_evidence[:5]:
                     conn.execute(
                         """INSERT INTO trend_evidence
                         (id, candidate_id, source_url, platform, published_at, views, engagement, evidence_json, captured_at)
