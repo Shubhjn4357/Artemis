@@ -30,6 +30,7 @@ _cycle_wake = threading.Event()
 _next_cycle_at: Optional[str] = None
 _cycle_wait_reason = ""
 _MAX_DUPLICATE_TOPIC_RETRIES = 5
+_MAX_QUALITY_TOPIC_RETRIES = 5
 _runtime_instance_id = uuid.uuid4().hex[:12]
 _runtime_started_at = datetime.now(timezone.utc)
 _runtime_started_monotonic = time.monotonic()
@@ -43,6 +44,7 @@ def _run_cycle_bg(
 ) -> None:
     global _cycle_running, _next_cycle_at, _cycle_wait_reason
     duplicate_topic_retries = 0
+    quality_topic_retries = 0
     consecutive_failure_retries = 0
     with _cycle_lock:
         if _cycle_running:
@@ -78,8 +80,23 @@ def _run_cycle_bg(
                         "Repeated topics exhausted the bounded retry batch; the next normal research interval will refresh candidates.",
                         level="warning",
                     )
+                elif res.get("status") == "qa_failed" and continuous:
+                    quality_topic_retries += 1
+                    if quality_topic_retries <= _MAX_QUALITY_TOPIC_RETRIES:
+                        store.log_event(
+                            "QA_TOPIC_RETRY",
+                            f"Rendered artifact failed quality review; trying another queued topic ({quality_topic_retries}/{_MAX_QUALITY_TOPIC_RETRIES}).",
+                            level="warning",
+                        )
+                        continue
+                    store.log_event(
+                        "QA_TOPIC_RETRY_LIMIT",
+                        "The bounded batch of alternate topics also failed quality review; the next normal research interval will refresh candidates.",
+                        level="warning",
+                    )
                 elif res.get("status") == "completed":
                     duplicate_topic_retries = 0
+                    quality_topic_retries = 0
                     consecutive_failure_retries = 0
                 if res.get("status") == "quota_wait" and continuous:
                     now = datetime.now(timezone.utc)
@@ -124,6 +141,8 @@ def _run_cycle_bg(
                 break
             _cycle_wait_reason = ""
             _next_cycle_at = None
+            duplicate_topic_retries = 0
+            quality_topic_retries = 0
     finally:
         with _cycle_lock:
             _cycle_running = False

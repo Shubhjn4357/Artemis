@@ -614,10 +614,14 @@ def run_autopilot_cycle(
         if not qa["passed"]:
             _save_job(st, job_id, idem_key, "QUALITY_CHECK", "failed", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"], error_detail="; ".join(qa["failures"]))
             with st._conn() as conn:
+                # The artifact remains available for review, but the rejected topic
+                # must not be selected again as if it were still pending.
+                conn.execute("UPDATE content_opportunities SET status='superseded' WHERE id=?", (opp["id"],))
                 conn.execute(
                     "UPDATE research_cycles SET status='failed', summary_json=?, completed_at=? WHERE id=? AND status='running'",
-                    (json.dumps({"result": "qa_failed", "failures": qa["failures"]}), utc_now_iso(), cycle_id),
+                    (json.dumps({"result": "qa_failed", "failures": qa["failures"], "artifact_id": produced.get("artifact_id"), "topic": opp.get("topic")}), utc_now_iso(), cycle_id),
                 )
+            st.log_event("QA_TOPIC_ADVANCED", "Quality repair attempts were exhausted; the rejected artifact is retained for review and Autopilot will move on to another topic.", level="warning", job_id=job_id)
             return {"status": "qa_failed", "qa": qa, "job_id": job_id}
 
         # The master switch may be turned off while a long render is in progress.
