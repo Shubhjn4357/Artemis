@@ -458,6 +458,7 @@ def _try_llm_story(
         f"Variation seed: {variation_seed}"
     )
 
+    local_failure = ""
     try:
         from src.web_studio.hf_gpu_service import run_gpu_edit_plan, select_cached_story_model
         local_model = select_cached_story_model()
@@ -484,8 +485,14 @@ def _try_llm_story(
             plan = q_res.get("plan")
             if q_res.get("ok") and isinstance(plan, dict) and plan.get("scenes"):
                 return plan, f"local_hf:{local_model['model_id']}"
-    except Exception:
-        pass
+            if not q_res.get("ok"):
+                local_failure = f"{local_model['model_id']} inference failed: {q_res.get('error') or 'unknown runtime error'}"
+            else:
+                local_failure = f"{local_model['model_id']} returned no usable scene list"
+        else:
+            local_failure = "No complete local story model was selected from the verified cache"
+    except Exception as exc:
+        local_failure = f"Local story model raised {type(exc).__name__}: {str(exc)[:240]}"
 
     o_res = _call_ollama(sys_msg, user_msg)
     if o_res and o_res.get("scenes"):
@@ -506,7 +513,7 @@ def _try_llm_story(
         if c_res and c_res.get("scenes"):
             return c_res, c_name
 
-    return None, ""
+    return None, f"local_hf_attempt_failed:{local_failure}" if local_failure else ""
 
 
 def generate_validated_story(
@@ -533,8 +540,10 @@ def generate_validated_story(
         story_mode=story_mode,
         story_direction=story_direction,
     )
+    model_attempt_backend = backend
     chosen_scenes: List[Dict[str, Any]] = []
     hook = ""
+    model_quality_failures: List[str] = []
 
     if llm_data and isinstance(llm_data.get("scenes"), list):
         qc = validate_and_score_story(llm_data["scenes"], intent, truth, clean_facts)
@@ -542,6 +551,7 @@ def generate_validated_story(
             chosen_scenes = llm_data["scenes"]
             hook = str(llm_data.get("hook") or chosen_scenes[0].get("narration", "")).strip()
         else:
+            model_quality_failures.extend(qc["failures"])
             # One targeted local-model repair gets a chance to satisfy the
             # actual gate findings before the no-model fallback is considered.
             repair_direction = (
@@ -565,6 +575,10 @@ def generate_validated_story(
                     llm_data, backend, qc = repaired, repaired_backend or backend, repaired_qc
                     chosen_scenes = repaired["scenes"]
                     hook = str(repaired.get("hook") or chosen_scenes[0].get("narration", "")).strip()
+                else:
+                    model_quality_failures.extend(f"repair: {failure}" for failure in repaired_qc["failures"])
+            elif repaired_backend:
+                model_quality_failures.append(repaired_backend)
 
     if not chosen_scenes:
         synth = _spoken_beats_for_concept(intent, truth, clean_facts, intent.language, variation_seed)
@@ -583,7 +597,12 @@ def generate_validated_story(
         hook = _repair_opening_hook(intent.clean_topic, chosen_scenes)
         qc_final = validate_and_score_story(chosen_scenes, intent, truth, clean_facts)
     if not qc_final["passed"]:
-        raise RuntimeError("Story quality gate rejected the script before rendering: " + "; ".join(qc_final["failures"]))
+        details = [*qc_final["failures"]]
+        if model_quality_failures:
+            details.append("Local model story/repair failed its quality checks: " + "; ".join(dict.fromkeys(model_quality_failures))[:500])
+        elif model_attempt_backend.startswith("local_hf_attempt_failed:"):
+            details.append("Local model diagnostic: " + model_attempt_backend.removeprefix("local_hf_attempt_failed:")[:320])
+        raise RuntimeError("Story quality gate rejected the script before rendering: " + "; ".join(details))
     return {
         "intent": intent.model_dump(),
         "concept_truth": truth.model_dump(),
