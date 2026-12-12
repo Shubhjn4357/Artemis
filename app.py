@@ -33,6 +33,33 @@ if Path("/data").is_dir():
     os.environ.setdefault("WORKSPACE_DIR", "/data/workspace")
     os.environ.setdefault("OUTPUT_DIR", "/data/output")
 
+
+def _ensure_playwright_chromium() -> None:
+    """Install Playwright's headless Chromium shell when the Space image lacks it."""
+    browser_cache = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or (Path.home() / ".cache" / "ms-playwright"))
+    if any(browser_cache.glob("chromium_headless_shell-*/chrome-headless-shell-*/*")):
+        return
+    print("Playwright Chromium headless shell is missing; installing the local browser runtime.", flush=True)
+    try:
+        install = subprocess.run(
+            [sys.executable, "-m", "playwright", "install", "chromium", "--only-shell"],
+            capture_output=True,
+            text=True,
+            timeout=240,
+            check=False,
+        )
+        if install.returncode == 0 and any(browser_cache.glob("chromium_headless_shell-*/chrome-headless-shell-*/*")):
+            print("Playwright Chromium headless shell is ready.", flush=True)
+        else:
+            detail = (install.stderr or install.stdout or "installer exited without a browser binary").strip()
+            print(f"Playwright Chromium installation failed; 3D rendering will report the missing runtime: {detail[-1200:]}", flush=True)
+    except Exception as exc:
+        print(f"Playwright Chromium installation failed: {type(exc).__name__}: {exc}", flush=True)
+
+
+if os.getenv("SPACE_ID") or os.getenv("ARTEMIS_INSTALL_PLAYWRIGHT_ON_STARTUP", "").lower() in {"1", "true", "yes"}:
+    _ensure_playwright_chromium()
+
 try:
     import spaces  # noqa: F401 - ZeroGPU requires early import
     try:

@@ -221,7 +221,7 @@ def _spoken_beats_for_concept(
     seed = abs(int(variation_seed))
     names = ("Mira", "Nila", "Ari", "Dev", "Sana")
     name = names[seed % len(names)]
-    if any(word in topic_low for word in ("shadow", "midnight", "rule", "what if")):
+    if any(word in topic_low for word in ("shadow", "midnight", "what if")):
         hook = "At midnight, every shadow moves one minute ahead—except Mira’s. Why did hers stop?"
         rows = [
             ("hook", hook, "watches Mira's shadow move before she raises her hand", "rainy city crosswalk", ["streetlamp", "wet pavement"]),
@@ -229,6 +229,15 @@ def _spoken_beats_for_concept(
             ("clue", "Behind the gate, a child knocks from a maintenance tunnel marked for demolition at dawn.", "hears a knock and spots a small hand through a service grate", "sealed station tunnel", ["service grate", "demolition notice"]),
             ("turn", "Mira reaches for the lock, but her shadow jerks backward: a live rail is still powered.", "pulls her hand away as the rail flashes beneath the grate", "subway service tunnel", ["old key", "sparking rail"]),
             ("payoff", "She cuts the breaker, opens the gate, and the child walks free. Her shadow finally catches up.", "opens the safe gate and watches her shadow realign", "station entrance at dawn", ["breaker switch", "open gate"]),
+        ]
+    elif "rule" in topic_low or "sealed wall" in topic_low or "door opens once" in topic_low:
+        hook = "A hidden rule makes one ordinary choice final: every door opens once. Why is the supposed villain guarding one?"
+        rows = [
+            ("hook", hook, "studies the only sealed door while a child knocks from inside", "narrow stone passage", ["sealed door", "old key"]),
+            ("choice", "Courier Nila must decide whether to open it; the impossible choice cannot be undone.", "reaches for the key as the child knocks again", "sealed passage", ["brass key", "delivery satchel"]),
+            ("clue", "The supposed villain blocks her, pointing to a wet crack spreading under the frame.", "spots water widening under the door", "canal-side corridor", ["wet crack", "warning mark"]),
+            ("reveal", "A clue on the hinge reveals the room sits below a rising canal.", "reads the scratched hinge and looks toward the flood gauge", "underground floodgate", ["scratched hinge", "flood gauge"]),
+            ("payoff", "Nila opens the door, rescues the child, and diverts the canal into an empty storage vault.", "pulls the child clear as the water drains into the vault", "canal control room", ["control lever", "empty vault"]),
         ]
     elif any(word in topic_low for word in ("weather", "storm", "rain", "flood", "orlando")):
         subject = _concise_topic_anchor(topic, max_words=5)
@@ -331,7 +340,7 @@ def validate_and_score_story(
 
     # A valid JSON response is not automatically a usable story. Reject broad,
     # reusable hooks and scripts that drift away from their selected subject.
-    stop_words = {"what", "when", "where", "which", "with", "from", "into", "that", "this", "those", "these", "their", "they", "about", "story", "real", "true", "series", "video", "short", "all", "time", "the", "and", "for", "are", "was", "were", "has", "have", "how", "why"}
+    stop_words = {"what", "when", "where", "which", "with", "from", "into", "that", "this", "those", "these", "their", "they", "about", "story", "stories", "interesting", "real", "true", "series", "video", "short", "all", "time", "the", "and", "for", "are", "was", "were", "has", "have", "how", "why"}
     topic_terms = [w for w in re.findall(r"[a-z0-9]+", intent.clean_topic.lower()) if len(w) >= 4 and w not in stop_words and not w.isdigit()]
     topic_hits = {term for term in topic_terms if re.search(rf"\b{re.escape(term)}\b", full_text.lower())}
     if topic_terms and not topic_hits:

@@ -180,6 +180,8 @@ def _research_terms(text: str) -> set[str]:
 def _matches_research_seed(item: Dict[str, Any], seed: Dict[str, Any]) -> bool:
     """Reject feed results that only match generic words in broad creative queries."""
     title = str(item.get("topic_title") or item.get("title") or "")
+    if "interesting stories" in title.lower():
+        return False
     seed_terms = _research_terms(seed.get("query") or seed.get("story_angle") or "")
     if not seed_terms:
         return True
@@ -213,7 +215,7 @@ def _creative_seed_topic(seed: Dict[str, Any], cycle_id: str) -> str:
     elif "choice" in angle or "dilemma" in angle or "price" in angle:
         premise = "A mapmaker can save one of two islands from a rising sea, but the map is changing while she draws"
     else:
-        premise = f"A hidden rule in {category} turns an ordinary decision into an impossible choice"
+        premise = "In a city where doors open once, a courier hears a child knocking from inside a sealed wall"
 
     # Vary the story's central complication across cycles to avoid replaying a
     # fixed catalogue of premises when the user deliberately selects fiction.

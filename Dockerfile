@@ -22,7 +22,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt \
     requests python-dotenv google-api-python-client google-auth-oauthlib \
-    && (python -m playwright install chromium --with-deps || python -m playwright install chromium || true)
+    && python -m playwright install --with-deps chromium --only-shell
 
 COPY --chown=user:user src ./src
 COPY --chown=user:user utils ./utils
