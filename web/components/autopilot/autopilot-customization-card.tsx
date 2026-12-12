@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { AnimationRefSelector } from "@/components/video-studio/animation-ref-selector";
 import { CaptionStylePicker } from "@/components/video-studio/caption-style-picker";
-import { StyleRecipePicker } from "@/components/video-studio/style-recipe-picker";
+import { TemplateStyleShelf } from "@/components/video-studio/template-style-shelf";
 import { VoicePickerDialog } from "@/components/video-studio/voice-picker-dialog";
 import { useStudioRegistries } from "@/hooks/use-studio-registries";
 import { pickBestVoiceForLanguage } from "@/lib/voice-catalog-fallback";
@@ -88,7 +88,7 @@ export function AutopilotCustomizationCard({
     };
   }, [config, isDirty]);
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     setSaving(true);
     try {
       const res = await fetch("/api/automation/config", {
@@ -121,8 +121,10 @@ export function AutopilotCustomizationCard({
       setIsDirty(false);
       toast.success("Autopilot pipeline customization saved.");
       await onRefresh();
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save settings");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -131,7 +133,8 @@ export function AutopilotCustomizationCard({
   const handleRunOnce = async () => {
     setRunningOnce(true);
     try {
-      await handleSave();
+      const saved = await handleSave();
+      if (!saved) return;
       const res = await fetch("/api/automation/run-once", { method: "POST" });
       const data = (await res.json().catch(() => ({}))) as { status?: string; triggered?: boolean; error?: string };
       if (!res.ok) throw new Error(data.error || "Failed to trigger Autopilot cycle");
@@ -154,16 +157,35 @@ export function AutopilotCustomizationCard({
         <div>
           <h2 className="text-sm font-semibold flex items-center gap-2">
             <Sliders className="size-4 text-primary" />
-            Autopilot Model, Scripting &amp; Publishing Customization
+            Autopilot Settings
           </h2>
           <p className="text-xs text-muted-foreground">
-            Runs Qwen 2.5 + Research Discovery + Character Sheet + Wan 2.2 GGUF / 2D Character Animation + Edge TTS &amp; Auto-Publish.
+            Select your creative direction; Autopilot routes research, narration, rendering, quality checks, and publishing from your settings.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="text-[11px]">{language} · {durationSec}s · {videoFormat}</Badge>
         </div>
       </div>
+
+      <details className="group rounded-xl border border-border bg-background/40">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-semibold marker:hidden">
+          <span>Customize Autopilot</span>
+          <span className="text-[10px] font-normal text-muted-foreground group-open:hidden">Show settings</span>
+          <span className="hidden text-[10px] font-normal text-muted-foreground group-open:inline">Hide settings</span>
+        </summary>
+        <div className="space-y-4 border-t border-border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">Visual direction · {styles.length} styles</p>
+            <Button type="button" size="sm" variant={visualStyleId === "auto" ? "default" : "outline"} onClick={() => { setIsDirty(true); setVisualStyleId("auto"); }}>
+              Automatic style
+            </Button>
+          </div>
+          <TemplateStyleShelf
+            styles={styles}
+            selectedId={visualStyleId}
+            onSelect={(id) => { setIsDirty(true); setVisualStyleId(id); }}
+          />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onChange={() => setIsDirty(true)}>
         <div className="space-y-1.5">
@@ -223,19 +245,6 @@ export function AutopilotCustomizationCard({
               ))}
             </SelectContent>
           </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Visual Style ({styles.length} Animated Previews)</Label>
-          <StyleRecipePicker
-            styles={styles}
-            selectedId={visualStyleId}
-            includeAutoOption
-            onSelect={(id) => {
-              setIsDirty(true);
-              setVisualStyleId(id);
-            }}
-          />
         </div>
 
         <div className="space-y-1.5">
@@ -399,10 +408,12 @@ export function AutopilotCustomizationCard({
           </Button>
           <Button type="button" size="sm" disabled={runningOnce || cycleRunning} onClick={() => void handleRunOnce()}>
             <Play className="size-3.5 mr-1.5" />
-            {cycleRunning || runningOnce ? "Running Cycle..." : "Create & Post 1 Video Now"}
+            {cycleRunning || runningOnce ? "Running Cycle..." : "Run One Autopilot Cycle"}
           </Button>
         </div>
       </div>
+        </div>
+      </details>
     </StudioSurface>
   );
 }

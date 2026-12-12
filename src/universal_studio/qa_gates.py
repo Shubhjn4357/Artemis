@@ -6,9 +6,10 @@ Validates Story, Art, Animation, Audio, and Final Render (FFprobe when MP4 exist
 from __future__ import annotations
 
 import json
-import shutil
+import re
 import subprocess
 import tempfile
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -24,19 +25,21 @@ from src.universal_studio.schemas import (
 
 def _probe_video(mp4_path: Path) -> Dict[str, Any]:
     """Inspect rendered MP4 streams with ffprobe."""
-    if not mp4_path.exists() or shutil.which("ffprobe") is None:
+    if not mp4_path.exists():
         return {}
-    cmd = [
-        "ffprobe",
-        "-v",
-        "quiet",
-        "-print_format",
-        "json",
-        "-show_format",
-        "-show_streams",
-        str(mp4_path),
-    ]
-    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    try:
+        from src.config import get_ffmpeg_paths
+
+        _, ffprobe = get_ffmpeg_paths()
+        res = subprocess.run(
+            [ffprobe, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(mp4_path)],
+            capture_output=True,
+            text=True,
+            timeout=25,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError, RuntimeError):
+        return {}
     if res.returncode != 0:
         return {}
     try:
@@ -46,10 +49,13 @@ def _probe_video(mp4_path: Path) -> Dict[str, Any]:
 
 
 def _inspect_video_frames(mp4_path: Path) -> Dict[str, Any]:
-    """Decode beginning, midpoint, and ending frames and reject black/static exports."""
-    ffmpeg = shutil.which("ffmpeg")
-    if not ffmpeg:
-        return {"ok": False, "error": "ffmpeg is not available for frame inspection"}
+    """Decode representative frames and reject black, static, or content-free exports."""
+    try:
+        from src.config import get_ffmpeg_paths
+
+        ffmpeg, _ = get_ffmpeg_paths()
+    except (ImportError, RuntimeError, OSError):
+        return {"ok": False, "error": "FFmpeg is not available through the configured runtime"}
     probe = _probe_video(mp4_path)
     try:
         duration = float(probe.get("format", {}).get("duration", 0))
@@ -58,12 +64,20 @@ def _inspect_video_frames(mp4_path: Path) -> Dict[str, Any]:
     if duration <= 0:
         return {"ok": False, "error": "video duration is unavailable"}
     try:
-        from PIL import Image, ImageStat
+        from PIL import Image, ImageFilter, ImageStat
 
         signatures = []
         brightness = []
+        edge_detail = []
+        # Dense early samples catch renderers that emit their page background
+        # while WebGL initializes; evenly spaced samples cover later scene cuts.
+        timestamps = sorted({
+            min(max(0.05, duration - 0.05), value)
+            for value in (0.15, 0.65, 1.5, 2.5, 4.0, duration * 0.25,
+                          duration * 0.5, duration * 0.75, duration - 0.15)
+        })
         with tempfile.TemporaryDirectory(prefix="uavs-frame-qc-") as tmp:
-            for index, timestamp in enumerate((0.15, duration * 0.5, max(0.15, duration - 0.15))):
+            for index, timestamp in enumerate(timestamps):
                 frame = Path(tmp) / f"frame-{index}.png"
                 result = subprocess.run(
                     [ffmpeg, "-v", "error", "-ss", f"{timestamp:.3f}", "-i", str(mp4_path), "-frames:v", "1", str(frame)],
@@ -81,10 +95,65 @@ def _inspect_video_frames(mp4_path: Path) -> Dict[str, Any]:
                         return {"ok": False, "error": f"sample frame {index + 1} is nearly black", "mean_luma": round(mean, 2)}
                     brightness.append(round(mean, 2))
                     signatures.append(rgb.tobytes())
+                    # Ignore the lower caption band; measure edges in the
+                    # actual scene area so text alone cannot make an empty
+                    # gradient or background pass as rendered visual content.
+                    scene = im.convert("L").resize((128, 227)).crop((0, 0, 128, 165))
+                    edges = ImageStat.Stat(scene.filter(ImageFilter.FIND_EDGES)).mean[0]
+                    edge_detail.append(round(float(edges), 2))
         distinct = len(set(signatures))
-        return {"ok": distinct > 1, "sampled_frames": 3, "distinct_frames": distinct, "mean_rgb_luma": brightness, "error": "sampled frames are identical" if distinct <= 1 else ""}
+        low_detail = [idx for idx, score in enumerate(edge_detail) if score < 5.0]
+        repeated_empty = any(b == a + 1 for a, b in zip(low_detail, low_detail[1:]))
+        ok = distinct > 1 and not repeated_empty
+        return {
+            "ok": ok,
+            "sampled_frames": len(timestamps),
+            "distinct_frames": distinct,
+            "mean_rgb_luma": brightness,
+            "scene_edge_detail": edge_detail,
+            "low_detail_sample_indexes": low_detail,
+            "error": "consecutive sampled frames contain only a low-detail scene/background" if repeated_empty else "sampled frames are identical" if distinct <= 1 else "",
+        }
     except Exception as exc:
         return {"ok": False, "error": f"frame inspection failed: {type(exc).__name__}: {exc}"}
+
+
+def _real_story_research_status(brief: CreativeBrief, storyboard: UniversalStoryboard) -> tuple[bool, str]:
+    """Require traceable evidence before a real-person / true-story treatment can pass Gate A."""
+    plan = storyboard.production_plan if isinstance(storyboard.production_plan, dict) else {}
+    story_mode = str(storyboard.project.get("story_mode") or "auto").strip().lower()
+    identity = " ".join((brief.title, brief.genre, brief.narrative_structure, str(plan.get("niche_name") or ""))).lower()
+    fiction_mode = story_mode in {"original_fiction", "fantasy"}
+    real_story = not fiction_mode and (
+        story_mode == "real_story"
+        or re.search(r"\b(true story|real story|real person|real-life|real life|biograph(?:y|ical))\b", identity) is not None
+    )
+    if not real_story:
+        return True, "not a real-person / true-story treatment"
+
+    facts = plan.get("facts")
+    if not isinstance(facts, list):
+        research = plan.get("research") if isinstance(plan.get("research"), dict) else {}
+        facts = research.get("facts") if isinstance(research.get("facts"), list) else []
+    sources = plan.get("research_sources")
+    if not isinstance(sources, list):
+        research = plan.get("research") if isinstance(plan.get("research"), dict) else {}
+        sources = research.get("sources") if isinstance(research.get("sources"), list) else []
+
+    domains = set()
+    for source in sources:
+        text = str(source.get("url") or "") if isinstance(source, dict) else str(source or "")
+        for url in re.findall(r"https?://[^\s)\]}>,]+", text):
+            try:
+                domain = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+                if domain:
+                    domains.add(domain)
+            except ValueError:
+                continue
+
+    passed = len(facts) >= 3 and len(domains) >= 2
+    detail = f"real-story evidence: {len(facts)} fact candidates across {len(domains)} source domains; need at least 3 facts and 2 domains"
+    return passed, detail
 
 
 def run_quality_gates(
@@ -109,6 +178,10 @@ def run_quality_gates(
         "hides one mechanism that changes how you see the whole picture",
         "traces back to how energy and structure interact step by step",
         "isn't memorizing trivia — it's spotting the quiet rule",
+        "the collected material gives us no second verified detail",
+        "without another independent detail",
+        "follow the cited details, and keep the unanswered parts open",
+        "instead of filling them with guesswork",
     )
     is_creative_story = any(
         token in f"{brief.genre} {brief.narrative_structure} {brief.title}".lower()
@@ -121,7 +194,8 @@ def run_quality_gates(
     spoken_words = sum(len(line.split()) for line in narration_text)
     speech_budget = max(1.0, float(brief.target_duration_sec or 0.0)) * 3.0
     speech_fits = spoken_words <= speech_budget
-    story_status = "PASS" if (has_scenes and has_hook and not placeholder_story and not fiction_without_writer and speech_fits) else "FAIL"
+    research_ok, research_detail = _real_story_research_status(brief, storyboard)
+    story_status = "PASS" if (has_scenes and has_hook and not placeholder_story and not fiction_without_writer and speech_fits and research_ok) else "FAIL"
     gates.append(QualityGateItem(
         gate="A",
         name="Story Approval",
@@ -132,6 +206,7 @@ def run_quality_gates(
             f"Fallback placeholder prose absent: {not placeholder_story}",
             f"Story mode/backend: {story_mode} / {story_backend}; model-backed fiction: {not fiction_without_writer}",
             f"Spoken-word budget: {spoken_words} / {speech_budget:.0f} ({speech_fits})",
+            research_detail,
         ],
     ))
 

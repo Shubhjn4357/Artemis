@@ -107,7 +107,8 @@ def _fetch_news(clean_topic: str) -> tuple[List[str], List[str]]:
             title = str(item.get("title") or "").strip()
             if title and title not in facts:
                 facts.append(f"Recent coverage: {title}")
-                sources.append(title)
+                source_url = str(item.get("url") or "").strip()
+                sources.append(f"News: {title} ({source_url})" if source_url else title)
     except Exception:
         pass
     return facts, sources

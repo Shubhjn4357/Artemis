@@ -235,7 +235,7 @@ export function AutopilotDashboard() {
             </div>
             {st?.schedule?.next_run_at && (
               <div className="text-[11px] font-mono text-muted-foreground">
-                {st.schedule.reason === "quota" ? "Quota reset cycle" : "Next research cycle"}: {new Date(st.schedule.next_run_at).toLocaleString()}
+                {st.schedule.reason === "quota" ? "Quota reset cycle" : st.schedule.reason === "error_retry" ? "Automatic recovery retry" : "Next research cycle"}: {new Date(st.schedule.next_run_at).toLocaleString()}
               </div>
             )}
             {st?.live_pipeline && (
@@ -278,11 +278,26 @@ export function AutopilotDashboard() {
                       </p>
                     ) : null}
                     {st.live_pipeline.creative_plan.render_details ? (
-                      <p>
-                        Production: {st.live_pipeline.creative_plan.render_details.renderer || "auto route"} · {st.live_pipeline.creative_plan.render_details.model_usage === "none" ? "local code render; no generative video API" : "model routed"}
-                        {st.live_pipeline.creative_plan.render_details.synced_scenes ? ` · ${st.live_pipeline.creative_plan.render_details.synced_scenes} dialogue-synced scenes` : ""}
-                        {st.live_pipeline.creative_plan.render_details.visual_cue_count ? ` · ${st.live_pipeline.creative_plan.render_details.visual_cue_count} speech-timed visual cues` : ""}
-                      </p>
+                      <div className="space-y-2">
+                        <p>
+                          Production: {st.live_pipeline.creative_plan.render_details.renderer || "auto route"} · {st.live_pipeline.creative_plan.render_details.model_usage === "none" ? "local code render; no generative video API" : "model routed"}
+                          {st.live_pipeline.creative_plan.render_details.synced_scenes ? ` · ${st.live_pipeline.creative_plan.render_details.synced_scenes} dialogue-synced scenes` : ""}
+                          {st.live_pipeline.creative_plan.render_details.visual_cue_count ? ` · ${st.live_pipeline.creative_plan.render_details.visual_cue_count} speech-timed visual cues` : ""}
+                        </p>
+                        {st.live_pipeline.creative_plan.render_details.rendered_scene_plan?.length ? (
+                          <details className="rounded-md border px-3 py-2">
+                            <summary className="cursor-pointer text-sm font-medium">Rendered shot plan ({st.live_pipeline.creative_plan.render_details.rendered_scene_plan.length} scenes)</summary>
+                            <ol className="mt-2 space-y-1 pl-5 text-xs text-muted-foreground">
+                              {st.live_pipeline.creative_plan.render_details.rendered_scene_plan.map((scene) => (
+                                <li key={scene.scene_id}>
+                                  {scene.scene_id}: {scene.environment} · {scene.camera_preset}
+                                  {scene.props?.length ? ` · ${scene.props.map((prop) => `${prop.label} (${prop.type})`).join(", ")}` : ""}
+                                </li>
+                              ))}
+                            </ol>
+                          </details>
+                        ) : null}
+                      </div>
                     ) : null}
                     {st.live_pipeline.creative_plan.creative_brief ? (
                       <p>Creative plan: {st.live_pipeline.creative_plan.creative_brief.genre || "story"} · {st.live_pipeline.creative_plan.creative_brief.narrative_structure || "structure pending"} · Planned engine: {st.live_pipeline.creative_plan.planned_engine || st.live_pipeline.creative_plan.creative_brief.selected_engine || "auto"}</p>
@@ -290,11 +305,52 @@ export function AutopilotDashboard() {
                     {st.live_pipeline.creative_plan.planning_error ? (
                       <p className="text-amber-600">Universal planner: {st.live_pipeline.creative_plan.planning_error}</p>
                     ) : null}
+                    {st.live_pipeline.creative_plan.script_history ? (
+                      <p className={st.live_pipeline.creative_plan.script_history.recorded ? "text-muted-foreground" : "text-amber-600"}>
+                        Script uniqueness: {st.live_pipeline.creative_plan.script_history.status}
+                        {st.live_pipeline.creative_plan.script_history.reason ? ` · ${st.live_pipeline.creative_plan.script_history.reason}` : ""}
+                      </p>
+                    ) : null}
                     {st.live_pipeline.creative_plan.quality_status ? (
                       <div className="space-y-1">
                         <p>Quality gates: {st.live_pipeline.creative_plan.quality_status} · {st.live_pipeline.creative_plan.quality_score}/10</p>
                         <p className="text-muted-foreground">{st.live_pipeline.creative_plan.quality_gates?.map((gate) => `Gate ${gate.gate} ${gate.status}`).join(" · ")}</p>
                       </div>
+                    ) : null}
+                    {st.live_pipeline.creative_plan.quality_team ? (
+                      <details className="rounded-md border border-border/60 bg-background/50 p-2">
+                        <summary className="cursor-pointer text-[11px] font-semibold">
+                          Five-agent review: {st.live_pipeline.creative_plan.quality_team.status || "pending"}
+                          {st.live_pipeline.creative_plan.quality_team.attempt ? ` · attempt ${st.live_pipeline.creative_plan.quality_team.attempt}/3` : ""}
+                          {st.live_pipeline.creative_plan.quality_team.failed_roles?.length ? ` · needs repair: ${st.live_pipeline.creative_plan.quality_team.failed_roles.join(", ")}` : ""}
+                        </summary>
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {st.live_pipeline.creative_plan.quality_team.roles?.map((agent) => (
+                            <div key={agent.role} className="rounded border border-border/50 p-2">
+                              <p className="font-medium">{agent.status === "PASS" ? "✓" : "↻"} {agent.role} · {agent.status}</p>
+                              {agent.findings?.map((finding) => <p key={finding} className="mt-1 text-muted-foreground">{finding}</p>)}
+                            </div>
+                          ))}
+                        </div>
+                        {st.live_pipeline.creative_plan.quality_team.applied_repairs?.length ? (
+                          <p className="mt-2 text-muted-foreground">Repairs: {st.live_pipeline.creative_plan.quality_team.applied_repairs.join(" · ")}</p>
+                        ) : null}
+                        {st.live_pipeline.creative_plan.quality_team.local_coder_diagnosis ? (
+                          <p className="mt-1 text-muted-foreground">
+                            Local coder {st.live_pipeline.creative_plan.quality_team.local_coder_diagnosis.status || "not run"}
+                            {st.live_pipeline.creative_plan.quality_team.local_coder_diagnosis.model_id ? ` · ${st.live_pipeline.creative_plan.quality_team.local_coder_diagnosis.model_id}` : ""}
+                            {st.live_pipeline.creative_plan.quality_team.local_coder_diagnosis.reason ? ` · ${st.live_pipeline.creative_plan.quality_team.local_coder_diagnosis.reason}` : ""}
+                          </p>
+                        ) : null}
+                        <p className="mt-2 text-muted-foreground">Peer evidence checks: {st.live_pipeline.creative_plan.quality_team.peer_reviews?.filter((peer) => peer.status === "PASS").length ?? 0}/{st.live_pipeline.creative_plan.quality_team.peer_reviews?.length ?? 0} passed</p>
+                        {st.live_pipeline.creative_plan.quality_team.peer_reviews?.some((peer) => peer.status !== "PASS") ? (
+                          <div className="mt-1 space-y-1 text-amber-600">
+                            {st.live_pipeline.creative_plan.quality_team.peer_reviews.filter((peer) => peer.status !== "PASS").map((peer) => (
+                              <p key={`${peer.reviewer}-${peer.reviewed_role}`}>{peer.reviewer} challenged {peer.reviewed_role}: {peer.mismatches?.join(", ") || peer.evidence}</p>
+                            ))}
+                          </div>
+                        ) : null}
+                      </details>
                     ) : null}
                   </>
                 ) : (

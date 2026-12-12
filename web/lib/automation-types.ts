@@ -102,6 +102,17 @@ export interface AutomationStatusResponse {
       quality_status?: string;
       quality_score?: number;
       quality_gates?: Array<{ gate: string; name: string; status: string; details?: string[] }>;
+      quality_attempt?: number;
+      script_history?: { recorded: boolean; status: string; reason?: string };
+      quality_team?: {
+        status?: string;
+        attempt?: number;
+        failed_roles?: string[];
+        applied_repairs?: string[];
+        roles?: Array<{ role: string; status: string; findings?: string[]; repair_actions?: string[] }>;
+        peer_reviews?: Array<{ reviewer: string; reviewed_role: string; status: string; checks_verified?: number; mismatches?: string[]; evidence: string }>;
+        local_coder_diagnosis?: { status?: string; model_id?: string; reason?: string; diagnostic?: Record<string, unknown> };
+      };
       creative_brief?: { genre?: string; narrative_structure?: string; selected_engine?: string; engine_rationale?: string };
       planned_engine?: string;
       planning_error?: string;
@@ -122,6 +133,14 @@ export interface AutomationStatusResponse {
         preview_available?: boolean;
         synced_scenes?: number;
         visual_cue_count?: number;
+        rendered_scene_plan?: Array<{
+          scene_id: string;
+          environment: string;
+          camera_preset: string;
+          action?: string;
+          props?: Array<{ label: string; type: string }>;
+          duration_sec?: number;
+        }>;
       };
       render_progress?: {
         completed_scenes?: number;
@@ -136,7 +155,7 @@ export interface AutomationStatusResponse {
   } | null;
   latest_cycle: ResearchCycleRecord | null;
   latest_artifact?: LatestArtifactRecord | null;
-  schedule?: { next_run_at: string | null; reason: "quota" | "research_interval" | null };
+  schedule?: { next_run_at: string | null; reason: "quota" | "research_interval" | "error_retry" | null };
   telemetry?: {
     ram_used_pct?: number;
     available_ram_mb?: number;

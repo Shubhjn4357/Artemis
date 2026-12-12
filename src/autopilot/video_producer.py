@@ -169,6 +169,9 @@ def generate_scene_clips_with_continuity(
             or scene.get("caption_text")
             or ""
         ).strip()
+        quality_feedback = str(scene.get("quality_feedback") or "").strip()
+        if quality_feedback:
+            desc = f"{desc}. QA repair direction: {quality_feedback[:600]}"
         cam_obj = scene.get("camera") or {}
         cam = str((cam_obj.get("movement") if isinstance(cam_obj, dict) else "") or scene.get("camera_move") or "smooth dolly-in camera movement")
         prompt = f"{desc}, {prompt_style}, camera {cam}".strip(", ")
@@ -235,6 +238,7 @@ def _build_multiscene_visual_track(
     character_preset: str = "paper_billions_hero",
     negative_prompt_override: str = "",
     video_model: str = "auto",
+    render_seed: int = 42,
     render_telemetry: List[Dict[str, Any]] | None = None,
     progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Path | None:
@@ -275,6 +279,7 @@ def _build_multiscene_visual_track(
         animation_mode=animation_mode,
         negative_prompt_override=negative_prompt_override,
         video_model=video_model,
+        character_seed=render_seed,
         aspect_ratio=aspect_str,
         render_telemetry=render_telemetry,
     )
@@ -588,6 +593,7 @@ def produce_vertical_reel(
         character_preset=str(story_plan.get("character_preset") or "paper_billions_hero"),
         negative_prompt_override=str(story_plan.get("negative_prompt") or ""),
         video_model=str(story_plan.get("video_model") or "auto"),
+        render_seed=42 + int(story_plan.get("render_seed_offset") or 0),
         render_telemetry=render_telemetry,
         progress_callback=progress_callback,
     )
@@ -607,12 +613,17 @@ def produce_vertical_reel(
     music_enabled = story_plan.get("music_enabled", True) is not False
     video_chain = f"{video_base},subtitles='{ass_escaped}'[vout];" if subs_enabled else f"{video_base}[vout];"
     sfx_vol = "0.22" if music_enabled else "0.0"
+    try:
+        audio_gain_db = float(story_plan.get("audio_gain_db") or 0.0)
+    except (TypeError, ValueError):
+        audio_gain_db = 0.0
+    voice_volume = max(0.1, min(3.0, 0.95 * (10 ** (audio_gain_db / 20.0))))
 
     # Build fallback-safe video filter in case FFmpeg build lacks gradients source
     try:
         filter_complex = (
             f"{video_chain}"
-            f"[1:a]apad=whole_dur={total_dur:.2f},atrim=0:{total_dur:.2f},volume=0.95[voice];"
+            f"[1:a]apad=whole_dur={total_dur:.2f},atrim=0:{total_dur:.2f},volume={voice_volume:.4f}[voice];"
             f"[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume={sfx_vol}[sfx];"
             f"[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.89[aout]"
         )
@@ -671,7 +682,7 @@ def produce_vertical_reel(
                 "-i",
                 primary_sfx,
                 "-filter_complex",
-                f"[0:v]{universal_vf}[vout];[1:a]apad=whole_dur={total_dur:.2f},atrim=0:{total_dur:.2f},volume=0.95[v];[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume={sfx_vol}[s];[v][s]amix=inputs=2:duration=first,alimiter=limit=0.89[aout]",
+                f"[0:v]{universal_vf}[vout];[1:a]apad=whole_dur={total_dur:.2f},atrim=0:{total_dur:.2f},volume={voice_volume:.4f}[v];[2:a]aloop=loop=-1:size=44100,atrim=0:{total_dur:.2f},volume={sfx_vol}[s];[v][s]amix=inputs=2:duration=first,alimiter=limit=0.89[aout]",
                 "-map",
                 "[vout]",
                 "-map",

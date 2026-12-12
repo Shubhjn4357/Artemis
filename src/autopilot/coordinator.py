@@ -26,9 +26,15 @@ from src.autopilot.store import AutopilotStore, get_autopilot_store, utc_now_iso
 from src.autopilot.story_engine import build_story_plan
 from src.autopilot.tournament import run_three_stage_tournament
 from src.autopilot.video_producer import produce_vertical_reel
+from src.animation_studio.script_tracker import record_script_if_unique
 from src.universal_studio import classify_and_plan
 from src.universal_studio.schemas import EngineRenderResult, StudioProjectRequest
 from src.universal_studio.qa_gates import run_quality_gates
+from src.universal_studio.quality_team import (
+    apply_quality_repairs,
+    run_five_agent_review,
+    run_optional_local_coder_diagnosis,
+)
 
 STAGES = [
     "IDLE",
@@ -111,12 +117,14 @@ def _record_render_telemetry(creative_plan: Dict[str, Any], produced: Dict[str, 
     render_meta = produced.get("render_metadata") if isinstance(produced.get("render_metadata"), dict) else {}
     audio_sync = render_meta.get("scene_audio_sync") if isinstance(render_meta.get("scene_audio_sync"), dict) else {}
     sync_scenes = audio_sync.get("scenes") if isinstance(audio_sync.get("scenes"), list) else []
+    rendered_scene_plan = render_meta.get("rendered_scene_plan") if isinstance(render_meta.get("rendered_scene_plan"), list) else []
     creative_plan["render_details"] = {
         "renderer": str(render_meta.get("renderer") or (clean_rows[0]["engine"] if clean_rows else "unknown")),
         "model_usage": str(render_meta.get("model_usage") or "provider_routed"),
         "preview_available": bool(render_meta.get("preview_path") or produced.get("preview_path")),
         "synced_scenes": len(sync_scenes),
         "visual_cue_count": sum(len(scene.get("visual_cues") or []) for scene in sync_scenes if isinstance(scene, dict)),
+        "rendered_scene_plan": rendered_scene_plan,
     }
     progress = creative_plan.get("render_progress") if isinstance(creative_plan.get("render_progress"), dict) else {}
     creative_plan["render_progress"] = {
@@ -164,6 +172,7 @@ def run_autopilot_cycle(
     """Executes one full checkpointed Research -> Rank -> Story -> Render -> QA -> Metadata -> Publish cycle."""
     st = store or get_autopilot_store()
     cfg = st.get_config()
+    studio_request = None
     if not force_run and not cfg.get("enabled", False):
         return {"status": "paused", "message": "Autopilot Master Switch is OFF."}
 
@@ -411,59 +420,141 @@ def run_autopilot_cycle(
             }
             _persist_live_render_checkpoint(st, job_id, checkpoint)
 
-        produced = produce_vertical_reel(st, story_plan, job_id=job_id, progress_callback=on_render_progress)
-        checkpoint["artifact_id"] = produced["artifact_id"]
-        _record_render_telemetry(checkpoint["creative_plan"], produced)
-
-        # 4. QUALITY_CHECK + 9.5/10 Iterative Self-Healing Loop
-        _save_job(st, job_id, idem_key, "QUALITY_CHECK", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
-        qa = run_automated_qa(st, produced["file_path"], story_plan, produced["asset_ids"])
-        rubric_95 = inspect_video_frame_and_audio_95(produced["file_path"], story_plan, qa)
-        if not rubric_95["passed_95"]:
-            st.log_event("QA_REFINE", f"Score {rubric_95['overall_10']}/10 < 9.5; applying fixes {rubric_95['fixes_needed']}", job_id=job_id)
-            story_plan["max_words_per_beat"] = 2
-            checkpoint["creative_plan"]["actual_scene_engines"] = []
-            checkpoint["creative_plan"]["actual_engines"] = []
-            checkpoint["creative_plan"]["render_progress"] = {
-                "completed_scenes": 0,
-                "total_scenes": scene_count,
-                "current_scene_id": None,
-                "status": "refining_render",
-            }
-            _save_job(st, job_id, idem_key, "RENDER", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
+        # Five specialist agents review every render. A failed attempt is routed
+        # through safe targeted repairs and re-rendered; nothing advances to
+        # metadata or publishing until all reviews and Gates A-E pass.
+        produced: Dict[str, Any] = {}
+        qa: Dict[str, Any] = {}
+        rubric_95: Dict[str, Any] = {}
+        quality_attempts: List[Dict[str, Any]] = []
+        max_quality_attempts = 3
+        for quality_attempt in range(1, max_quality_attempts + 1):
+            if quality_attempt > 1:
+                checkpoint["creative_plan"]["actual_scene_engines"] = []
+                checkpoint["creative_plan"]["actual_engines"] = []
+                checkpoint["creative_plan"]["render_progress"] = {
+                    "completed_scenes": 0,
+                    "total_scenes": scene_count,
+                    "current_scene_id": None,
+                    "status": f"repair_render_{quality_attempt}_of_{max_quality_attempts}",
+                }
+                _save_job(st, job_id, idem_key, "RENDER", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
             produced = produce_vertical_reel(st, story_plan, job_id=job_id, progress_callback=on_render_progress)
-            checkpoint["artifact_id"] = produced["artifact_id"]
             _record_render_telemetry(checkpoint["creative_plan"], produced)
             _save_job(st, job_id, idem_key, "QUALITY_CHECK", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
             qa = run_automated_qa(st, produced["file_path"], story_plan, produced["asset_ids"])
             rubric_95 = inspect_video_frame_and_audio_95(produced["file_path"], story_plan, qa)
-        if universal_storyboard and creative_brief and visual_identity:
-            gate_report = run_quality_gates(
-                creative_brief,
-                visual_identity,
-                universal_storyboard,
-                EngineRenderResult(
-                    engine_name=", ".join(checkpoint["creative_plan"].get("actual_engines") or [creative_brief.selected_engine]),
-                    status="rendered",
-                    output_path=str(produced["file_path"]),
-                    duration_sec=float(produced.get("duration_seconds") or 0),
-                    width=int(produced.get("width") or 0),
-                    height=int(produced.get("height") or 0),
-                    fps=creative_brief.fps,
-                ),
+
+            serialized_gates: Dict[str, Any] | None = None
+            universal_pass = False
+            if universal_storyboard and creative_brief and visual_identity:
+                gate_report = run_quality_gates(
+                    creative_brief,
+                    visual_identity,
+                    universal_storyboard,
+                    EngineRenderResult(
+                        engine_name=", ".join(checkpoint["creative_plan"].get("actual_engines") or [creative_brief.selected_engine]),
+                        status="rendered",
+                        output_path=str(produced["file_path"]),
+                        duration_sec=float(produced.get("duration_seconds") or 0),
+                        width=int(produced.get("width") or 0),
+                        height=int(produced.get("height") or 0),
+                        fps=creative_brief.fps,
+                        metadata=produced.get("render_metadata") if isinstance(produced.get("render_metadata"), dict) else {},
+                    ),
+                )
+                serialized_gates = gate_report.to_dict()
+                universal_pass = gate_report.overall_status == "PASS"
+                checkpoint["creative_plan"]["quality_status"] = gate_report.overall_status
+                checkpoint["creative_plan"]["quality_score"] = gate_report.score
+                checkpoint["creative_plan"]["quality_gates"] = serialized_gates["gates"]
+                qa["universal_quality"] = serialized_gates
+            else:
+                checkpoint["creative_plan"]["quality_status"] = "FAIL"
+                checkpoint["creative_plan"]["planning_error"] = checkpoint["creative_plan"].get("planning_error") or "Universal creative plan is required for release."
+
+            render_metadata = produced.get("render_metadata") if isinstance(produced.get("render_metadata"), dict) else {}
+            review = run_five_agent_review(story_plan, produced["file_path"], qa, serialized_gates, render_metadata)
+            review["attempt"] = quality_attempt
+            if review["status"] != "PASS" and quality_attempt == 1:
+                review = run_optional_local_coder_diagnosis(review, story_plan, produced["file_path"])
+            quality_attempts.append(review)
+            checkpoint["creative_plan"]["quality_team"] = review
+            checkpoint["creative_plan"]["quality_attempt"] = quality_attempt
+            qa["quality_team"] = review
+            qa["rubric_95"] = rubric_95
+            qa["passed"] = bool(qa.get("passed")) and universal_pass and review["status"] == "PASS"
+            checkpoint["creative_plan"]["quality_attempts"] = quality_attempts
+            _persist_live_render_checkpoint(st, job_id, checkpoint)
+            if qa["passed"]:
+                break
+
+            if quality_attempt >= max_quality_attempts:
+                qa.setdefault("failures", []).append(
+                    f"Five-agent quality team did not pass after {max_quality_attempts} render attempts: {', '.join(review.get('failed_roles') or ['cross-review'])}."
+                )
+                break
+
+            repair_actions = apply_quality_repairs(story_plan, review)
+            review["applied_repairs"] = repair_actions
+            asset_rights_failed = any(
+                check.get("status") == "FAIL"
+                for role in review.get("roles", []) if role.get("role") == "Producer"
+                for key, check in (role.get("checks") or {}).items() if key == "licensed_assets"
             )
-            serialized_gates = gate_report.to_dict()
-            checkpoint["creative_plan"]["quality_status"] = gate_report.overall_status
-            checkpoint["creative_plan"]["quality_score"] = gate_report.score
-            checkpoint["creative_plan"]["quality_gates"] = serialized_gates["gates"]
-            qa["universal_quality"] = serialized_gates
-            if gate_report.overall_status != "PASS":
+            if not repair_actions or asset_rights_failed:
+                qa.setdefault("failures", []).append(
+                    "Quality team found no safe automatic repair for the blocking findings; publishing is stopped for manual correction."
+                    if not asset_rights_failed else "Asset licensing could not be verified; publishing is stopped and unlicensed assets will not be retried automatically."
+                )
+                break
+            st.log_event(
+                "QA_REFINE",
+                f"Review attempt {quality_attempt}/{max_quality_attempts} failed; repairs: {', '.join(repair_actions) or 'no safe automatic repair available'}. Re-rendering for independent review.",
+                level="warning",
+                job_id=job_id,
+                payload={"failed_roles": review.get("failed_roles"), "repair_queue": review.get("repair_queue"), "applied_repairs": repair_actions},
+            )
+            if universal_pass is False and studio_request is not None:
+                try:
+                    creative_brief, visual_identity, universal_storyboard = classify_and_plan(studio_request, prepared_plan=story_plan)
+                except Exception as exc:
+                    checkpoint["creative_plan"]["planning_error"] = f"Repair planning failed: {exc}"[:500]
+            old_path = str(produced.get("file_path") or "")
+            if old_path:
+                from pathlib import Path
+                try:
+                    Path(old_path).unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+        if qa.get("passed"):
+            unique, dedup_reason = record_script_if_unique(
+                episode_id=str(story_plan.get("id") or job_id),
+                mode="autopilot",
+                topic=str(story_plan.get("topic") or opp.get("topic") or ""),
+                lines=[
+                    str(scene.get("narration") or "")
+                    for scene in story_plan.get("scenes", [])
+                    if isinstance(scene, dict)
+                ],
+                allow_topic_reuse=True,
+            )
+            checkpoint["creative_plan"]["script_history"] = {
+                "recorded": unique,
+                "status": "recorded" if unique else "duplicate_blocked",
+                "reason": dedup_reason,
+            }
+            if not unique:
                 qa["passed"] = False
                 qa.setdefault("failures", []).append(
-                    f"Universal quality gates: {gate_report.overall_status} ({gate_report.score}/10)"
+                    f"A concurrent or previously completed run recorded a matching script before delivery: {dedup_reason}"
                 )
             _persist_live_render_checkpoint(st, job_id, checkpoint)
-        qa["rubric_95"] = rubric_95
+
+        checkpoint["artifact_id"] = produced.get("artifact_id")
+        checkpoint["creative_plan"]["quality_attempts"] = quality_attempts
+        checkpoint["creative_plan"]["quality_team"] = qa.get("quality_team")
         metadata = generate_platform_metadata(story_plan)
 
         with st._conn() as conn:

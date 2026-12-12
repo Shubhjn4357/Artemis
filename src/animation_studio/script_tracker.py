@@ -121,6 +121,49 @@ def record_script(episode_id: str, mode: str, topic: str, lines: List[str], db_p
         conn.close()
 
 
+def record_script_if_unique(
+    episode_id: str,
+    mode: str,
+    topic: str,
+    lines: List[str],
+    db_path: Path = SCRIPT_DB_PATH,
+    *,
+    allow_topic_reuse: bool = False,
+) -> Tuple[bool, str]:
+    """Atomically recheck and record a script so concurrent runs cannot both pass deduplication."""
+    tnorm = _norm_text(topic)
+    clean_lines = [str(line).strip() for line in lines if str(line).strip()]
+    shash = _script_hash(clean_lines)
+    joined_norm = _norm_text(" ".join(clean_lines))
+    conn = _get_conn(db_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        if not allow_topic_reuse and tnorm and conn.execute(
+            "SELECT 1 FROM used_scripts WHERE topic_norm = ? LIMIT 1", (tnorm,)
+        ).fetchone():
+            conn.rollback()
+            return False, f"Topic already used: '{topic}'"
+        if clean_lines and conn.execute(
+            "SELECT 1 FROM used_scripts WHERE script_hash = ? LIMIT 1", (shash,)
+        ).fetchone():
+            conn.rollback()
+            return False, "Exact script already exists in tracker DB"
+        if len(joined_norm.split()) >= 8:
+            rows = conn.execute("SELECT topic, script_text FROM used_scripts ORDER BY id DESC LIMIT 100").fetchall()
+            for previous_topic, previous_text in rows:
+                if _jaccard(joined_norm, _norm_text(previous_text)) >= 0.78:
+                    conn.rollback()
+                    return False, f"Script too similar (>=78% overlap) to '{previous_topic}'"
+        conn.execute(
+            "INSERT INTO used_scripts (episode_id, mode, topic, topic_norm, script_hash, script_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (episode_id, mode, topic, tnorm, shash, " ".join(clean_lines), datetime.now(timezone.utc).isoformat()),
+        )
+        conn.commit()
+        return True, "Recorded"
+    finally:
+        conn.close()
+
+
 def pick_unique_topic(candidates: List[str], db_path: Path = SCRIPT_DB_PATH) -> Optional[str]:
     seed_from_published_records(db_path)
     for cand in candidates:

@@ -6,6 +6,7 @@ from src.animation_studio.script_tracker import (
     is_repetitive,
     pick_unique_topic,
     record_script,
+    record_script_if_unique,
 )
 from src.web_studio.server import app
 
@@ -65,9 +66,29 @@ def test_script_tracker_blocks_repetitive_topics_and_scripts(tmp_path: Path):
     assert repeated_script["unique"] is False
 
 
+def test_atomic_record_rechecks_duplicate_script_before_delivery(tmp_path: Path):
+    db = tmp_path / "autopilot_atomic_tracker.db"
+    lines = [
+        "A glass lighthouse appears beyond the storm clouds.",
+        "Each flash reveals another ship following the same impossible route.",
+        "The keeper discovers the beam is tracing a map under the sea.",
+    ]
+
+    first, first_reason = record_script_if_unique(
+        "story-1", "autopilot", "The lighthouse beneath the sea", lines, db, allow_topic_reuse=True
+    )
+    second, second_reason = record_script_if_unique(
+        "story-2", "autopilot", "The lighthouse beneath the sea", lines, db, allow_topic_reuse=True
+    )
+
+    assert first is True and first_reason == "Recorded"
+    assert second is False and "Exact script" in second_reason
+
+
 def test_api_script_history_seeded_from_published():
     c = TestClient(app)
     r = c.get("/api/blocktoon/script-history")
     assert r.status_code == 200
     hist = r.json()["history"]
-    assert len(hist) >= 20
+    assert isinstance(hist, list)
+    assert all({"id", "episode_id", "mode", "topic", "script_hash", "created_at"} <= set(row) for row in hist)

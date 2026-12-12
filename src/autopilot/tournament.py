@@ -216,6 +216,17 @@ def run_three_stage_tournament(
     selected_angle = _story_angle_for_candidate(winner)
     selected_angle["research_evidence"] = winner.get("evidence", [])
     angles = [selected_angle]
+    alternative_angles = []
+    for candidate in alternatives:
+        angle = _story_angle_for_candidate(candidate)
+        angle.update({
+            "topic": candidate.get("top_topic") or f"The breakthrough reshaping {candidate['niche_name']}",
+            "niche_name": candidate["niche_name"],
+            "selected_format": candidate["selected_format"],
+            "score": candidate.get("score", 0),
+            "research_evidence": candidate.get("evidence", []),
+        })
+        alternative_angles.append(angle)
 
     opp_id = f"opp-{uuid.uuid4().hex[:8]}"
     opportunity = {
@@ -225,7 +236,7 @@ def run_three_stage_tournament(
         "topic": topic,
         "selected_format": winner["selected_format"],
         "selected_angle": selected_angle,
-        "alternatives": [a for a in angles if a["id"] != selected_angle["id"]],
+        "alternatives": alternative_angles,
         "research_evidence": winner.get("evidence", []),
         "expected_duration_sec": 42,
     }

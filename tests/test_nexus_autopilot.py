@@ -43,23 +43,44 @@ def test_discovery_and_three_stage_tournament(tmp_path: Path):
     assert len(t_res["opportunity"]["alternatives"]) == 2
 
 
-def test_published_topic_is_rejected_before_story_generation(tmp_path: Path, monkeypatch):
+def test_duplicate_story_is_rejected_before_rendering(tmp_path: Path, monkeypatch):
     store = AutopilotStore(db_path=tmp_path / "duplicate_story.db")
     tracker = __import__("src.animation_studio.script_tracker", fromlist=["script_tracker"])
+    from src.video_engine import orchestrator as video_orchestrator
     seeded = {"value": False}
 
     def seed_history():
         seeded["value"] = True
 
-    def repeated_topic(topic, lines):
+    def repeated_topic(topic, lines, **_kwargs):
         assert seeded["value"], "published history must be seeded before duplicate validation"
-        assert lines == []
-        return True, "Topic already published"
+        assert lines, "the generated narration must be checked before rendering"
+        return True, "Exact script already exists"
+
+    def fixture_blueprint(**kwargs):
+        return {
+            "topic": kwargs["prompt"],
+            "winning_hook": "A lighthouse moves inland while its shadow stays on the cliff.",
+            "generation_backend": "local_test_fixture",
+            "research_sources": [],
+            "scenes": [
+                {
+                    "purpose": f"beat_{idx}",
+                    "duration_sec": 6,
+                    "narration": f"A unique story beat number {idx} advances the lighthouse mystery.",
+                    "action": f"The keeper investigates clue {idx}",
+                    "location": f"coastal room {idx}",
+                    "props": [f"clue {idx}"],
+                }
+                for idx in range(5)
+            ],
+        }
 
     monkeypatch.setattr(tracker, "seed_from_published_records", seed_history)
     monkeypatch.setattr(tracker, "is_repetitive", repeated_topic)
+    monkeypatch.setattr(video_orchestrator, "prepare_production_blueprint", fixture_blueprint)
 
-    with pytest.raises(RuntimeError, match="before generation: Topic already published"):
+    with pytest.raises(RuntimeError, match="before rendering: Exact script already exists"):
         build_story_plan(
             store,
             {
@@ -102,7 +123,77 @@ def test_continuous_loop_retries_after_duplicate_topic(monkeypatch):
     assert any(stage == "DUPLICATE_RETRY" for stage, _ in store.events)
 
 
-def test_full_cycle_ffmpeg_render_ffprobe_qa_and_kill_switch(tmp_path: Path):
+def test_full_cycle_ffmpeg_render_ffprobe_qa_and_kill_switch(tmp_path: Path, monkeypatch):
+    # Keep this integration fixture focused on render/QA/kill-switch behavior.
+    # The story is explicitly original fantasy, so no fabricated research or
+    # source citations can accidentally make a true story appear verified.
+    from src.autopilot import coordinator as coordinator_module
+    from src.animation_studio import script_tracker
+
+    # The end-to-end fixture intentionally repeats the same authored script on
+    # repeated local runs. Give this test its own history DB so only production
+    # history, not a prior pytest invocation, controls duplicate protection.
+    tracker_db = tmp_path / "script-tracker.db"
+    monkeypatch.setattr(
+        coordinator_module,
+        "record_script_if_unique",
+        lambda *args, **kwargs: script_tracker.record_script_if_unique(
+            *args, **kwargs, db_path=tracker_db
+        ),
+    )
+
+    def fixture_fantasy_story(_store, opportunity, target_duration=42):
+        scenes = [
+            ("hook", "At midnight, the lighthouse moves inland, but its shadow stays on the cliff.", "The keeper spots the moving tower through a brass telescope", "storm cliff", ["lighthouse", "telescope"]),
+            ("clue", "Each flash lands on a different rock, while the keeper's map marks one fixed point.", "He compares the beacon sweep with a hand-drawn island map", "lamp room", ["beacon", "island map"]),
+            ("escalation", "He pins the stars above the map, and the coastline slips beneath every mark.", "He aligns a star chart over the shifting shoreline", "chart table", ["star chart", "compass"]),
+            ("reveal", "The island is drifting under the waves; the tower never left its foundation.", "He watches the island model slide while the lighthouse base stays anchored", "model workshop", ["island model", "foundation marker"]),
+            ("payoff", "At dawn, he redraws the coast, and the beam finds tomorrow's shore first.", "He updates the logbook as dawn reveals the new coastline", "lighthouse balcony", ["logbook", "coastline"]),
+        ]
+        duration = float(target_duration or 45) / len(scenes)
+        return {
+            "id": "fixture-original-fantasy-story",
+            "opportunity_id": opportunity["id"],
+            "topic": "The Lighthouse That Moved Inland",
+            "niche_name": "Original Fantasy",
+            "format_type": "hybrid_2d_3d_story",
+            "visual_style": "hybrid_2d_3d_story",
+            "production_mode": "character_driven_story",
+            "story_backend": "local_test_story_fixture",
+            "generation_backend": "local_test_story_fixture",
+            "story_mode": "fantasy",
+            "winning_hook": scenes[0][1],
+            "aspect_ratio": "9:16",
+            "language": "en",
+            "voice_id": "en-US-GuyNeural",
+            "caption_style_id": "kinetic_yellow_pop",
+            "character_profile": "A lighthouse keeper in a mustard raincoat, dark curly hair, and blue trousers.",
+            "character_preset": "paper_billions_hero",
+            "animation_mode": "auto_character_first",
+            "video_model": "auto",
+            "research_sources": [],
+            "facts": [],
+            "total_duration_sec": duration * len(scenes),
+            "scenes": [
+                {
+                    "scene_index": idx,
+                    "start_sec": duration * (idx - 1),
+                    "duration_sec": duration,
+                    "purpose": purpose,
+                    "narration": narration,
+                    "caption_text": narration,
+                    "action": action,
+                    "visual_direction": f"{action}; {location}; interact with {', '.join(props)}",
+                    "location": location,
+                    "props": props,
+                    "emotion": "curious",
+                    "camera": {"movement": "push_in" if idx == 1 else "tracking"},
+                }
+                for idx, (purpose, narration, action, location, props) in enumerate(scenes, start=1)
+            ],
+        }
+
+    monkeypatch.setattr(coordinator_module, "build_story_plan", fixture_fantasy_story)
     store = AutopilotStore(db_path=tmp_path / "autopilot_full.db")
 
     # 1. Kill switch blocks cycle when disabled unless forced

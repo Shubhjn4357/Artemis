@@ -153,6 +153,12 @@ def select_production_engine(prompt: str, direction: str, preferred_engine: str 
 def derive_visual_identity(direction: str, engine: str) -> VisualIdentity:
     """Build project-specific VisualIdentity without reusing hardcoded defaults."""
     palette = dict(PALETTE_PRESETS.get(direction, PALETTE_PRESETS["editorial_minimal"]))
+    # Keep style-specific palettes expressive while guaranteeing the semantic
+    # tokens required by storyboard and renderer consumers. Hybrid previously
+    # omitted these, causing an otherwise valid local render to fail Gate B.
+    palette.setdefault("primary", palette.get("accent") or palette.get("surface") or "#2563EB")
+    palette.setdefault("text_primary", palette.get("highlight") or "#F8FAFC")
+    palette.setdefault("text_secondary", palette.get("text_primary") or palette["primary"])
     typo_map = {
         "sci_fi_cosmos": ("Space Grotesk", "Inter", "JetBrains Mono"),
         "horror_anime": ("Cinzel", "Inter", "IBM Plex Mono"),

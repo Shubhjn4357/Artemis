@@ -43,6 +43,7 @@ def _run_cycle_bg(
 ) -> None:
     global _cycle_running, _next_cycle_at, _cycle_wait_reason
     duplicate_topic_retries = 0
+    consecutive_failure_retries = 0
     with _cycle_lock:
         if _cycle_running:
             return
@@ -79,6 +80,7 @@ def _run_cycle_bg(
                     )
                 elif res.get("status") == "completed":
                     duplicate_topic_retries = 0
+                    consecutive_failure_retries = 0
                 if res.get("status") == "quota_wait" and continuous:
                     now = datetime.now(timezone.utc)
                     next_reset = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
@@ -91,11 +93,23 @@ def _run_cycle_bg(
                     _cycle_wait_reason = ""
                     _next_cycle_at = None
                     continue
-                if res.get("status") not in ("completed", "duplicate_skipped", "no_fresh_topics", "story_generation_unavailable"):
+                if res.get("status") not in ("completed", "duplicate_skipped", "no_fresh_topics", "story_generation_unavailable", "qa_failed", "blocked_storage"):
                     break
             except Exception as exc:
-                store.log_event("LOOP_ERROR", f"Cycle stopped after failure; restart it when ready: {exc}", level="error")
-                break
+                store.log_event("LOOP_ERROR", f"Cycle failed; Autopilot will retry automatically: {exc}", level="error")
+                if not continuous or not store.get_config().get("enabled", False):
+                    break
+                consecutive_failure_retries += 1
+                retry_seconds = min(6 * 3600, 5 * 60 * (2 ** min(consecutive_failure_retries - 1, 6)))
+                retry_at = datetime.now(timezone.utc) + timedelta(seconds=retry_seconds)
+                _cycle_wait_reason = "error_retry"
+                _next_cycle_at = retry_at.isoformat()
+                store.log_event("SCHEDULE", f"Automatic recovery retry {consecutive_failure_retries} scheduled for {retry_at.isoformat()}.", level="warning")
+                if _cycle_wake.wait(timeout=retry_seconds):
+                    break
+                _cycle_wait_reason = ""
+                _next_cycle_at = None
+                continue
             if not continuous or _cycle_wake.is_set():
                 break
             try:
@@ -285,7 +299,11 @@ async def get_automation_status():
                 latest_artifact.get("asset_deleted_reason")
                 or "Automatically deleted after 48 hours for storage cleanup."
             )
-    ui_status = "Waiting for quota reset" if _cycle_wait_reason == "quota" else _derive_ui_status(bool(cfg.get("enabled")), latest_job)
+    ui_status = (
+        "Waiting for quota reset" if _cycle_wait_reason == "quota"
+        else "Retrying after error" if _cycle_wait_reason == "error_retry"
+        else _derive_ui_status(bool(cfg.get("enabled")), latest_job)
+    )
     from src.web_studio.service import get_system_telemetry
     return api_success(
         {

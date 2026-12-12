@@ -8,6 +8,7 @@ window.HybridDirector = (function () {
   let rainGeo, rainPoints, rainBasePositions, isAnimatic = false, studioPreset = "hybrid";
   let weatherFX = null, procWorldGroup = null, procWorldKey = "", vehicleGroup = null, lastMatKey = "";
   let glbCache = {};
+  const INDOOR_ENVS = new Set(["classroom", "house_interior", "bedroom", "kitchen", "restaurant", "office", "lighthouse_interior", "archive_room", "map_room", "workshop"]);
 
   function _registerGltf(key, gltf) {
     const model = gltf.scene;
@@ -148,6 +149,10 @@ window.HybridDirector = (function () {
 
     // Visual Physics & Weather (Rain, Snow, Water, Sun)
     WV.updateWeatherFX(weatherFX, shot.weather, localTime, lightRig);
+    // The procedural sun sprite is an outdoor background cue; indoors it read
+    // as a huge cropped prop at the top of the frame. Keep indoor locations
+    // lit by the scene rig without drawing the outdoor sun orb.
+    if (weatherFX?.sunOrb && INDOOR_ENVS.has(shot.env || "")) weatherFX.sunOrb.visible = false;
 
     // Spawned 3D Transport Vehicles & Context-Aware Story Props
     while (vehicleGroup.children.length > 0) vehicleGroup.remove(vehicleGroup.children[0]);

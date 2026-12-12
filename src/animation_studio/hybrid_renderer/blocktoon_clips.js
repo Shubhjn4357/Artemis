@@ -6,7 +6,7 @@ window.BlocktoonClips = (function () {
   const CLIP_LIST = [
     "idle", "walk", "run", "jump", "stop", "turn", "sit", "stand", "fall",
     "walk_toward", "walk_away", "point", "wave", "gesture", "arms_crossed",
-    "shrug", "head_tilt", "look_around", "nod", "shake_head", "hands_on_hips",
+    "shrug", "head_tilt", "look_around", "write", "nod", "shake_head", "hands_on_hips",
     "face_cover", "think", "happy", "sad", "angry", "surprised", "confused", "scared"
   ];
 
@@ -215,6 +215,16 @@ window.BlocktoonClips = (function () {
       case "think": {
         rig.armR.shoulder.rotation.x = -1.1; rig.armR.elbow.rotation.x = -1.1;
         rig.headPivot.rotation.z = 0.14;
+        break;
+      }
+      case "write": {
+        // Small alternating wrist/forearm strokes, held in front of the torso
+        // so a nearby notebook or map reads as the object being edited.
+        rig.armR.shoulder.rotation.x = -1.0;
+        rig.armR.shoulder.rotation.z = -0.12;
+        rig.armR.elbow.rotation.x = -0.72 + Math.sin(ts * 12.0) * 0.12;
+        rig.armR.elbow.rotation.z = 0.2 + Math.sin(ts * 12.0) * 0.08;
+        rig.headPivot.rotation.x = 0.08 + Math.sin(ts * 2.0) * 0.035;
         break;
       }
       case "happy": {

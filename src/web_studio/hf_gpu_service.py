@@ -61,7 +61,7 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "role": "code_repair_llm",
         "category": "Code repair & debugging",
         "size_gb": 3.1,
-        "description": "Optional cache-only local model for diagnosing generated scene and render failures. It returns a proposed minimal patch; it never edits application source files.",
+        "description": "Optional cache-only Coder reviewer for the five-agent QA team. Runs on first failed review when this snapshot is complete; it diagnoses generated scene/render output and never downloads weights or edits application source files. ZeroGPU use consumes your available quota.",
         "runtime_supported": True,
     },
     {

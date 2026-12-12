@@ -331,6 +331,102 @@ window.WorldVehiclesFX = (function () {
       screen.position.set(0, 1.06, 0.041); g.add(screen);
       const signal = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.025, 0.008), mat("#F2B35F", 0.25));
       signal.position.set(0, 1.16 + Math.sin(t * 4) * 0.04, 0.047); g.add(signal);
+    } else if (type === "lighthouse" || type === "telescope" || type === "map_table" || type === "model_city" || type === "island_model" || type === "coastline_map" || type === "foundation_marker" || type === "compass" || type === "key_object" || type === "evidence_token") {
+      if (type === "lighthouse") {
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 1.8, 10), mat("#F2EBDD"));
+        tower.position.y = 1.05; tower.castShadow = true; g.add(tower);
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.33, 0.38, 10), mat("#C84B3A"));
+        stripe.position.y = 1.1; g.add(stripe);
+        const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.52), new THREE.MeshStandardMaterial({ color: "#FDE68A", emissive: "#F59E0B", emissiveIntensity: 0.8, transparent: true, opacity: 0.88 }));
+        lantern.position.y = 2.05; g.add(lantern);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.32, 10), mat("#334155"));
+        roof.position.y = 2.38; g.add(roof);
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(1.05, 2.8, 12, 1, true), new THREE.MeshBasicMaterial({ color: "#FDE68A", transparent: true, opacity: 0.18, side: THREE.DoubleSide }));
+        beam.position.set(0, 2.05, -1.15); beam.rotation.x = Math.PI / 2; g.add(beam);
+      } else if (type === "telescope") {
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 1.35, 12), mat("#334155", 0.28, 0.55));
+        tube.position.y = 1.58; tube.rotation.z = -0.52; tube.castShadow = true; g.add(tube);
+        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.08, 16), mat("#38BDF8", 0.18, 0.4));
+        lens.position.set(0.34, 1.94, 0); lens.rotation.z = -0.52; g.add(lens);
+        const tripod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.05, 8), mat("#805333"));
+        tripod.position.set(-0.05, 0.58, 0); g.add(tripod);
+      } else if (type === "map_table") {
+        const table = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 1.05), mat("#805333"));
+        table.position.y = 0.94; table.castShadow = true; g.add(table);
+        const map = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.025, 0.82), mat("#E8DDBB"));
+        map.position.set(0, 1.03, 0); g.add(map);
+        const route = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 6, 18, Math.PI * 1.3), mat("#C84B3A"));
+        route.rotation.x = Math.PI / 2; route.position.set(0, 1.06, 0); g.add(route);
+        [ [-0.58,0.43], [0.58,0.43], [-0.58,-0.43], [0.58,-0.43] ].forEach(([x,z]) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.92, 0.1), mat("#805333"));
+          leg.position.set(x, 0.46, z); g.add(leg);
+        });
+      } else if (type === "coastline_map") {
+        const board = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.78, 0.09), mat("#805333"));
+        board.position.y = 1.2; board.castShadow = true; g.add(board);
+        const canvas = document.createElement("canvas"); canvas.width = 384; canvas.height = 256;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#E8DDBB"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#79B9C4"; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(384, 0); ctx.lineTo(384, 76);
+        ctx.bezierCurveTo(300, 95, 316, 143, 237, 137); ctx.bezierCurveTo(160, 129, 145, 205, 77, 181);
+        ctx.lineTo(0, 214); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#F2B35F"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(60, 214);
+        ctx.bezierCurveTo(120, 179, 160, 220, 215, 158); ctx.bezierCurveTo(260, 108, 306, 132, 330, 83); ctx.stroke();
+        ctx.fillStyle = "#C84B3A"; ctx.beginPath(); ctx.arc(330, 83, 12, 0, Math.PI * 2); ctx.fill();
+        const map = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.68), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), side: THREE.DoubleSide }));
+        map.position.set(0, 1.2, 0.052); g.add(map);
+      } else if (type === "foundation_marker") {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.82), mat("#64748B", 0.88));
+        base.position.y = 0.16; base.castShadow = true; g.add(base);
+        const foundation = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.34, 0.16, 12), mat("#D7C69A", 0.82));
+        foundation.position.set(0, 0.35, 0); g.add(foundation);
+        const marker = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.55, 8), mat("#F2EBDD", 0.58));
+        marker.position.set(0, 0.68, 0); g.add(marker);
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshStandardMaterial({ color: "#F2B35F", emissive: "#F59E0B", emissiveIntensity: 0.65 }));
+        beacon.position.set(0, 1.02, 0); g.add(beacon);
+      } else if (type === "island_model") {
+        const island = new THREE.Mesh(new THREE.DodecahedronGeometry(0.82, 1), mat("#486B4A"));
+        island.scale.set(1.0, 0.35, 0.76); island.position.y = 0.55; island.castShadow = true; g.add(island);
+        const water = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.12, 28), mat("#277C9B", 0.28, 0.18));
+        water.position.y = 0.22; g.add(water);
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, 0.48, 8), mat("#F2EBDD"));
+        tower.position.set(0.18, 0.88, -0.1); g.add(tower);
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), mat("#F59E0B", 0.3, 0.4));
+        beacon.position.set(0.18, 1.16, -0.1); g.add(beacon);
+      } else if (type === "compass") {
+        const caseMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.11, 24), mat("#C39342", 0.24, 0.72));
+        caseMesh.position.y = 0.52; caseMesh.castShadow = true; g.add(caseMesh);
+        const dial = new THREE.Mesh(new THREE.CircleGeometry(0.34, 24), mat("#F5EAD1", 0.52));
+        dial.rotation.x = -Math.PI / 2; dial.position.y = 0.585; g.add(dial);
+        const needle = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.42, 3), mat("#C84B3A", 0.3, 0.45));
+        needle.position.set(0, 0.64, 0); needle.rotation.z = Math.sin(t * 0.6) * 0.15; g.add(needle);
+      } else if (type === "model_city") {
+        [[-0.42,0.5,0.35], [0.02,0.78,0.42], [0.42,0.4,0.32], [-0.1,0.34,-0.35]].forEach(([x,h,z],i) => {
+          const building = new THREE.Mesh(new THREE.BoxGeometry(0.28,h,0.28), mat(["#38BDF8","#F59E0B","#34D399","#A78BFA"][i]));
+          building.position.set(x, h/2 + 0.35, z); building.castShadow = true; g.add(building);
+        });
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.12, 1.1), mat("#64748B"));
+        base.position.y = 0.27; g.add(base);
+      } else {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.11, 10, 20), mat("#E5B847", 0.25, 0.72));
+        ring.position.set(0, 1.02, 0); g.add(ring);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.46, 10), mat("#E5B847", 0.25, 0.72));
+        stem.position.set(0.28, 1.02, 0); g.add(stem);
+        const glow = new THREE.PointLight("#FBBF24", 0.35, 2.4); glow.position.set(0, 1.2, 0.3); g.add(glow);
+        if (type === "evidence_token" && spec.label) {
+          const canvas = document.createElement("canvas"); canvas.width = 384; canvas.height = 112;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#15243A"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.strokeStyle = "#F2B35F"; ctx.lineWidth = 8; ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+          ctx.fillStyle = "#FFF8E8"; ctx.font = "bold 27px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          const words = String(spec.label).toUpperCase().split(/\s+/); let line = ""; const lines = [];
+          words.forEach((word) => { const next = line ? line + " " + word : word; if (ctx.measureText(next).width > 340 && line) { lines.push(line); line = word; } else line = next; });
+          if (line) lines.push(line);
+          lines.slice(0, 2).forEach((text, index) => ctx.fillText(text, canvas.width / 2, canvas.height / 2 + (index - (Math.min(lines.length, 2) - 1) / 2) * 34));
+          const label = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), side: THREE.DoubleSide }));
+          label.position.set(0, 1.54, 0.04); g.add(label);
+        }
+      }
     } else if (type === "clock_face") {
       const caseMat = mat("#B58A49", 0.28, 0.58);
       const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.09, 32), caseMat);

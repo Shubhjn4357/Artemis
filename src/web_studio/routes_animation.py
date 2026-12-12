@@ -25,15 +25,23 @@ from src.animation_studio import (
 )
 from src.animation_studio.character_bible import load_locked_bible, lock_character_bible
 from src.animation_studio.film_assembler import RENDER_STATUS_FILE
+from src.animation_studio.script_tracker import list_script_history
 from src.animation_studio.screenplay_data import build_locked_screenplay, load_locked_screenplay
 
 animation_router = APIRouter(prefix="/api/animation", tags=["animation"])
+script_history_router = APIRouter(prefix="/api/blocktoon", tags=["animation"])
 RENDERER_DIR = Path(__file__).resolve().parent.parent / "animation_studio" / "hybrid_renderer"
 
 
 class RenderLaunchRequest(BaseModel):
     mode: str = "final"
     workers: int = 4
+
+
+@script_history_router.get("/script-history")
+async def api_get_script_history(limit: int = 50):
+    """Returns recent generated/published script fingerprints for duplicate review."""
+    return {"history": list_script_history(limit=max(1, min(200, limit)))}
 
 
 @animation_router.get("/bible")

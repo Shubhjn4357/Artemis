@@ -161,25 +161,44 @@ class ThreeJsEngine(BaseVideoEngine):
                 visual_text = " ".join(str(scene.visual.get(key) or "") for key in ("environment", "subject", "prompt_context"))
                 context_text = f"{scene.purpose} {visual_text}".lower()
                 camera_preset, camera_movement = _camera_options(scene.camera or {})
-                if hybrid_paper_cast:
-                    # Compose the world before cutting closer to story clues;
-                    # the generic planner's close-up defaults otherwise crop
-                    # the environment and make character/prop collisions look worse.
-                    purpose = str(scene.purpose or "").lower()
-                    if any(key in purpose for key in ("hook", "opening", "premise")):
-                        camera_preset = "establishing"
-                    elif any(key in purpose for key in ("context", "establish", "journey", "consequence", "payoff", "ending")):
-                        camera_preset = "wide"
-                    elif any(key in purpose for key in ("reveal", "detail", "clue", "turn")):
-                        camera_preset = "medium_close_up"
-                    else:
-                        camera_preset = "medium"
-                environment_id = _choose_environment(f"{context_text} {context}")
+                # These are character-led story shots, not talking-head portraits:
+                # keep the actor, story object, and setting in frame. The vertical
+                # close-up presets crop the actor and push props outside 9:16.
+                purpose = str(scene.purpose or "").lower()
+                camera_preset = "establishing" if any(key in purpose for key in ("hook", "opening", "premise")) else "wide"
+                # Choose the location from the explicit storyboard setting first.
+                # Narration/prompt text can mention a clue from another location
+                # and should not drag every shot into that clue's environment.
+                environment_id = _choose_environment(str(scene.visual.get("environment") or visual_identity.environment_design))
                 world_plan = reusable_world_plan(brief.project_id, environment_id)
                 action_text = str(scene.visual.get("action") or "").lower()
-                clip = "walk" if any(k in action_text for k in ("walk", "cross", "travel", "run")) else "point" if any(k in f"{context_text} {action_text}" for k in ("reveal", "discover", "show", "explain", "point", "hold")) else "think" if any(k in context_text for k in ("mystery", "question", "wonder")) else "gesture"
+                # Translate authored actions into visibly distinct character
+                # performance. The former keyword list missed verbs such as
+                # spots/compares/aligns/updates and reduced nearly every beat
+                # to the same generic two-arm gesture.
+                if any(k in action_text for k in ("walk", "cross", "travel", "run", "approach", "leave")):
+                    clip = "walk"
+                elif any(k in action_text for k in ("write", "redraw", "draw", "update", "logbook")):
+                    clip = "write"
+                elif any(k in action_text for k in ("spot", "watch", "observe", "notice", "compare", "align", "pin", "mark", "show", "point", "hold", "reveal", "discover")):
+                    clip = "point"
+                elif any(k in action_text for k in ("look", "search", "scan", "listen")):
+                    clip = "look_around"
+                elif any(k in context_text for k in ("mystery", "question", "wonder")):
+                    clip = "think"
+                else:
+                    clip = "gesture"
                 emotion = str(scene.visual.get("emotion") or "").lower() or ("surprised" if any(k in context_text for k in ("reveal", "twist", "shock")) else "curious" if any(k in context_text for k in ("mystery", "discover", "question")) else "happy")
                 prop_map = (
+                    ("lighthouse", ("lighthouse", "beacon tower", "beacon")),
+                    ("telescope", ("telescope", "spyglass")),
+                    ("map_table", ("map", "chart", "route")),
+                    ("island_model", ("island model", "miniature island")),
+                    ("model_city", ("miniature city", "model city", "scale model", "miniature model")),
+                    ("coastline_map", ("coastline", "shoreline", "coast map", "shore map")),
+                    ("foundation_marker", ("foundation marker", "foundation", "base marker")),
+                    ("compass", ("compass", "navigation instrument")),
+                    ("key_object", ("key", "artifact", "relic", "mysterious object", "strange object")),
                     ("station_sign", ("platform sign", "station sign", "arrival board", "platform number")),
                     ("timetable_board", ("timetable", "schedule", "departure board")),
                     ("signal_light", ("signal", "rail signal", "warning light")),
@@ -193,12 +212,19 @@ class ThreeJsEngine(BaseVideoEngine):
                 )
                 prop_labels = scene.visual.get("props") if isinstance(scene.visual.get("props"), list) else []
                 story_props = []
+                matched_props = []
                 for prop_index, label in enumerate(prop_labels[:2]):
                     label_low = str(label).lower()
-                    prop_type = next((kind for kind, terms in prop_map if any(term in label_low for term in terms)), "paper_letter" if any(term in label_low for term in ("paper", "letter", "document", "page", "note")) else "clock_face")
+                    prop_type = next((kind for kind, terms in prop_map if any(term in label_low for term in terms)), "paper_letter" if any(term in label_low for term in ("paper", "letter", "document", "page", "note")) else "evidence_token" if label_low.strip() else "")
+                    if not prop_type or prop_type in matched_props:
+                        continue
+                    matched_props.append(prop_type)
                     action_kind = "stop" if any(k in action_text for k in ("stop", "freeze", "halt")) else "start" if any(k in action_text for k in ("wind", "start", "set moving")) else "open" if any(k in action_text for k in ("open", "unlock", "lift")) else "light" if any(k in action_text for k in ("light", "illuminate", "switch on")) else "compare" if any(k in action_text for k in ("compare", "check", "read")) else "reveal"
                     prop_event = "light" if prop_type == "signal_light" else "open" if prop_type == "parcel_box" else action_kind
-                    story_props.append({"type": prop_type, "pos": [-0.62 + prop_index * 0.92, 0.0, -0.95], "scale": 0.52, "emphasis": prop_event, "event_kind": prop_event})
+                    # Keep narrative props in the actor's clear foreground, spaced
+                    # apart so neither the rig nor a second clue occludes them.
+                    x_pos = 0.62 if len(story_props) == 0 else -0.62
+                    story_props.append({"type": prop_type, "label": str(label)[:48], "pos": [x_pos, 0.0, 0.72], "scale": 0.52, "emphasis": prop_event, "event_kind": prop_event})
                 glb_assets = []
                 if forma_asset:
                     glb_assets.append({
@@ -217,7 +243,7 @@ class ThreeJsEngine(BaseVideoEngine):
                     "flat_character": hybrid_paper_cast,
                     "camera_preset": camera_preset,
                     "camera_movement": camera_movement,
-                    "focus": [round(sum(p["pos"][0] for p in story_props) / (2 * len(story_props)), 3), 0.0, -0.42] if story_props else [0.0, 0.0, 0.0],
+                    "focus": [round(sum(p["pos"][0] for p in story_props) / len(story_props) * 0.42, 3), 0.0, -0.05] if story_props else [0.0, 0.0, 0.0],
                     "action": action_text,
                     "dur": max(1.5, round(scene.end - scene.start, 2)),
                     "actors": [{"char": actor_id, "pos": [0.0, 0.0, 0.0], "clip": clip, "emotion": emotion}],
@@ -245,7 +271,28 @@ class ThreeJsEngine(BaseVideoEngine):
                 cover_path=str(preview_path) if preview_path.is_file() else "",
                 width=brief.width, height=brief.height, fps=brief.fps,
                 duration_sec=float(sum(scene["dur"] for scene in episode_scenes)),
-                metadata={**prep, "viewer_html": str(THREEJS_VIEWER_HTML), "renderer": "threejs_webgl_playwright_ffmpeg", "character_rendering": "flat-shaded thin paper-cutout rig" if hybrid_paper_cast else "stylized 3D rig", "forma_asset": forma_asset or {}, "forma_status": forma_note, "model_usage": "none", "preview_path": str(preview_path), "scene_audio_sync": sync_manifest},
+                metadata={
+                    **prep,
+                    "viewer_html": str(THREEJS_VIEWER_HTML),
+                    "renderer": "threejs_webgl_playwright_ffmpeg",
+                    "character_rendering": "flat-shaded thin paper-cutout rig" if hybrid_paper_cast else "stylized 3D rig",
+                    "forma_asset": forma_asset or {},
+                    "forma_status": forma_note,
+                    "model_usage": "none",
+                    "preview_path": str(preview_path),
+                    "scene_audio_sync": sync_manifest,
+                    "rendered_scene_plan": [
+                        {
+                            "scene_id": scene["id"],
+                            "environment": scene["env"],
+                            "camera_preset": scene["camera_preset"],
+                            "action": scene["action"],
+                            "props": [{"label": prop.get("label", ""), "type": prop["type"]} for prop in scene["story_props"]],
+                            "duration_sec": scene["dur"],
+                        }
+                        for scene in episode_scenes
+                    ],
+                },
             )
         except Exception as exc:
             debug: Dict[str, Any] = {
@@ -274,6 +321,11 @@ def _choose_environment(context: str) -> str:
     if any(_contains_term(context, word) for word in ("station", "platform", "railway", "train", "passenger")):
         return "train_station"
     choices = {
+        "coastal_cliff": ("coast", "coastal", "cliff", "shore", "ocean", "sea", "lighthouse balcony"),
+        "lighthouse_interior": ("lighthouse", "beacon tower", "lantern room", "lamp room"),
+        "archive_room": ("archive", "library", "records room", "old documents", "archive display", "historian"),
+        "map_room": ("map room", "chart room", "chart table", "navigation room", "route map"),
+        "workshop": ("workshop", "model workshop", "workbench", "invention"),
         "classroom": ("class", "school", "teacher", "student", "exam"),
         "playground": ("playground", "outside", "garden"),
         "house_interior": ("house", "home", "family", "living room"),

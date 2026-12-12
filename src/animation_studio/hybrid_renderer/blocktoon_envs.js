@@ -224,6 +224,84 @@ window.BlocktoonEnvs = (function () {
       envs.train_station = g;
     }
 
+    // Story-specific reusable locations prevent every unknown setting from
+    // collapsing into the default office set.
+    {
+      const g = new THREE.Group();
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 26), mat("#765B45"));
+      ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(30, 15), new THREE.MeshStandardMaterial({ color: "#176B87", roughness: 0.35, metalness: 0.12 }));
+      sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.02, -7); g.add(sea);
+      const cliff = new THREE.Mesh(new THREE.DodecahedronGeometry(5.8, 1), mat("#665047"));
+      // Keep the rock face behind the dialogue plane. Its former position at
+      // z=-1.5 put a wide, opaque boulder between the camera and protagonist,
+      // producing a full-frame brown shot in both coastal story beats.
+      // A single centered cliff read as a giant brown foreground mound and
+      // created a black horizon band. Place a smaller headland to one side so
+      // the keeper, sea and lighthouse remain the visual focus.
+      cliff.scale.set(0.62, 0.26, 0.38); cliff.position.set(-7.0, 1.2, -7.0); cliff.castShadow = false; g.add(cliff);
+      envs.coastal_cliff = g;
+    }
+    {
+      const g = new THREE.Group();
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), mat("#D8CDBB"));
+      floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
+      // A rear wall and lantern windows read as the inside of the tower. The
+      // former 10 m hollow cylinder wrapped around the camera and filled the
+      // top of the vertical frame with a cropped ceiling-like yellow shape.
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(10, 5.2, 0.25), mat("#E6E0D2"));
+      wall.position.set(0, 2.6, -4.0); wall.receiveShadow = true; g.add(wall);
+      [-2.5, 2.5].forEach((x) => {
+        const window = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.8, 0.08), mat("#527C91"));
+        window.position.set(x, 2.9, -3.84); g.add(window);
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.14, 0.3), mat("#263746", 0.4));
+        sill.position.set(x, 1.45, -3.72); g.add(sill);
+      });
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.9, 12), new THREE.MeshStandardMaterial({ color: "#FDE68A", emissive: "#F59E0B", emissiveIntensity: 0.7, transparent: true, opacity: 0.82 }));
+      lens.position.set(0, 2.8, -3.45); g.add(lens);
+      envs.lighthouse_interior = g;
+    }
+    {
+      const g = new THREE.Group();
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), mat("#594637"));
+      floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(16, 5.4, 0.3), mat("#334155"));
+      wall.position.set(0, 2.7, -4.1); g.add(wall);
+      [-4.5, 0, 4.5].forEach((x) => {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(2.7, 3.3, 0.55), mat("#70452D"));
+        shelf.position.set(x, 1.7, -3.65); g.add(shelf);
+        [0.6, 1.45, 2.3].forEach((y, row) => {
+          const books = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.62, 0.38), mat(["#8D3A32", "#355C68", "#A6783F"][row]));
+          books.position.set(x, y, -3.28); g.add(books);
+        });
+      });
+      envs.archive_room = g;
+    }
+    {
+      const g = new THREE.Group();
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), mat("#71624B"));
+      floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(14, 5.5, 0.28), mat("#374151"));
+      wall.position.set(0, 2.75, -4); g.add(wall);
+      const board = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.6, 0.15), mat("#D7C69A"));
+      board.position.set(0, 3.95, -3.8); g.add(board);
+      envs.map_room = g;
+    }
+    {
+      const g = new THREE.Group();
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), mat("#75624D"));
+      floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, 5.5, 0.25), mat("#46515A"));
+      backWall.position.set(0, 2.75, -4.8); backWall.receiveShadow = true; g.add(backWall);
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 0.8), mat("#805333"));
+      bench.position.set(0, 0.82, -3.6); bench.castShadow = true; g.add(bench);
+      const benchLegs = [-1.35, 1.35].map((x) => new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), mat("#59391F")));
+      benchLegs.forEach((leg, i) => { leg.position.set(i ? 1.35 : -1.35, 0.39, -3.6); g.add(leg); });
+      const pegboard = new THREE.Mesh(new THREE.BoxGeometry(3.7, 1.55, 0.12), mat("#B78B5F"));
+      pegboard.position.set(0, 2.55, -4.55); g.add(pegboard);
+      envs.workshop = g;
+    }
+
     Object.values(envs).forEach((grp) => { grp.visible = false; scene.add(grp); });
     return envs;
   }
