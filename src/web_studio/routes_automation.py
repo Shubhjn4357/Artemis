@@ -59,9 +59,16 @@ def _run_cycle_bg(
             if not store.get_config().get("enabled", False):
                 return
             delay_minutes = max(1, round(initial_delay_seconds / 60))
+            resume_at = datetime.now(timezone.utc) + timedelta(seconds=initial_delay_seconds)
+            _cycle_wait_reason = "research_interval"
+            _cycle_activity = f"Waiting for configured research interval ({delay_minutes} minute(s))"
+            _next_cycle_at = resume_at.isoformat()
             store.log_event("SCHEDULE", f"Autopilot resume delayed {delay_minutes} minute(s) to honor its research interval.")
             if _cycle_wake.wait(timeout=initial_delay_seconds):
                 return
+            _cycle_wait_reason = ""
+            _next_cycle_at = None
+            _cycle_activity = "Resuming Autopilot after its configured interval"
         while True:
             store = get_autopilot_store()
             cfg = store.get_config()

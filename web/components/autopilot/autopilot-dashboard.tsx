@@ -252,7 +252,7 @@ export function AutopilotDashboard() {
             {st?.live_pipeline && (
               <div className="rounded-lg border border-border/60 bg-background/50 p-3 space-y-1 text-[11px] text-muted-foreground">
                 <p className="font-semibold text-foreground">
-                  Run {st.live_pipeline.status} · {st.live_pipeline.stage}
+                  Run {st.live_pipeline.status === "running" && !st.cycle_processing ? "checkpoint idle" : st.live_pipeline.status} · {st.live_pipeline.stage}
                 </p>
                 {st.live_pipeline.creative_plan ? (
                   <>
