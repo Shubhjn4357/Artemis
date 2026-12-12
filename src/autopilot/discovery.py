@@ -137,7 +137,7 @@ def _build_category_seeds(category: str, story_mode: str = "auto") -> Dict[str, 
                 "category": cat_label,
                 "subreddit": "",
                 "rss": "",
-                "query": f"{cat} {angle}",
+                "query": angle if cat.lower() in {"interesting stories", "stories", "any topic", "general"} else f"{cat} {angle}",
                 "fallback_topic": f"{angle.title()} connected to {cat}",
                 "story_angle": angle,
                 "category_key": batch_key,
@@ -160,30 +160,58 @@ def _evidence_topic(item: Dict[str, Any]) -> str:
     return title[:180]
 
 
+_RESEARCH_STOPWORDS = {
+    "a", "about", "across", "against", "all", "an", "and", "are", "as", "at", "be", "before", "behind",
+    "but", "by", "can", "change", "changed", "consequence", "consequences", "documented", "extraordinary",
+    "for", "from", "hidden", "how", "in", "into", "is", "it", "its", "life", "mystery", "of", "on",
+    "or", "original", "people", "real", "story", "stories", "surprising", "the", "their", "this", "through",
+    "to", "true", "turning", "unusual", "verified", "was", "what", "when", "where", "which", "with", "world",
+}
+
+
+def _research_terms(text: str) -> set[str]:
+    return {
+        word.lower()
+        for word in re.findall(r"[\w’'-]+", str(text or ""), flags=re.UNICODE)
+        if len(word) >= 4 and word.lower() not in _RESEARCH_STOPWORDS
+    }
+
+
+def _matches_research_seed(item: Dict[str, Any], seed: Dict[str, Any]) -> bool:
+    """Reject feed results that only match generic words in broad creative queries."""
+    title = str(item.get("topic_title") or item.get("title") or "")
+    seed_terms = _research_terms(seed.get("query") or seed.get("story_angle") or "")
+    if not seed_terms:
+        return True
+    return bool(seed_terms & _research_terms(title))
+
+
 def _creative_seed_topic(seed: Dict[str, Any], cycle_id: str) -> str:
     """Turn a creative seed into an original-fiction premise, never a fake sourced event."""
-    category = str(seed.get("category") or "").removeprefix("Category:").strip() or "this world"
+    category = str(seed.get("category") or "").removeprefix("Category:").strip()
+    if category.lower() in {"interesting stories", "stories", "any topic", "general"}:
+        category = "a new world"
     angle = str(seed.get("story_angle") or "").lower()
     if "surprising discovery" in angle:
-        premise = f"The impossible discovery beneath {category} appeared in two places at once"
+        premise = "A night-shift archivist finds the same handwritten warning sealed inside two books donated a century apart"
     elif "character secret" in angle or "secret identity" in angle:
         premise = f"The secret keeping {category} safe was also slowly destroying it"
     elif "what if" in angle or "alternate history" in angle or "alternate mythology" in angle:
-        premise = f"What if {category} followed one rule that stopped working at midnight?"
+        premise = "At midnight, every shadow in the city begins moving one minute ahead of its owner"
     elif "mystery" in angle or "contradictory clues" in angle:
-        premise = f"Every clue in {category} pointed to a witness who had never existed"
-    elif "adventure" in angle or "survival" in angle or "impossible environment" in angle:
-        premise = f"The last unexplored corner of {category} had been hidden in plain sight"
+        premise = "A train arrives at an abandoned platform with every passenger's name written on its windows"
+    elif "adventure" in angle or "survival" in angle or "impossible environment" in angle or "rescue" in angle:
+        premise = "A flood traps a village on the wrong side of its only bridge, and the rescue rope is holding the bridge together"
     elif "hidden rules" in angle or "worldbuilding" in angle or "hidden rule" in angle:
-        premise = f"The unwritten rule holding {category} together was about to be broken"
+        premise = "In a city where every door opens only once, a courier hears a child knocking from inside a sealed wall"
     elif "myth" in angle or "folklore" in angle or "legend" in angle:
-        premise = f"The legend behind {category} changes when its missing witness tells their version"
+        premise = "A mountain village leaves one lantern burning for a guardian spirit, until the lantern answers with a second flame"
     elif "rival" in angle or "rivalry" in angle:
-        premise = f"Two rivals in {category} keep winning the same battle for opposite reasons"
+        premise = "Two rival lighthouse keepers guide the same ship toward safety from opposite sides of a storm"
     elif "invention" in angle or "future" in angle or "speculative" in angle:
-        premise = f"In {category}'s future, people can trade tomorrow—but one person is running out"
+        premise = "A village well runs dry before a wildfire cuts the road, so a young mechanic builds a pump from a broken bicycle"
     elif "choice" in angle or "dilemma" in angle or "price" in angle:
-        premise = f"The only person who could save {category} was ordered to erase it"
+        premise = "A mapmaker can save one of two islands from a rising sea, but the map is changing while she draws"
     else:
         premise = f"A hidden rule in {category} turns an ordinary decision into an impossible choice"
 
@@ -300,12 +328,21 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                     evidence.extend(fetch_rss_feed(seed["rss"], platform_label="rss", limit=2))
                 evidence.extend(fetch_gdelt_topics(seed["query"], limit=2))
                 evidence.extend(fetch_youtube_research(seed["query"], include_live=False, max_results=2))
-                trend_opt = fetch_google_trends_optional(research_category or seed["niche"])
+                trend_opt = fetch_google_trends_optional(research_category) if research_category else None
                 if trend_opt and trend_opt not in evidence:
                     evidence.append(trend_opt)
 
             if research_category:
                 evidence = [e for e in evidence if _is_relevant_to_category(str(e.get("title") or ""), research_category)]
+
+            # Search/RSS results can be weakly related or entirely unrelated to
+            # a broad prompt. Keep trends as discovery signals, never as a story
+            # subject, and remove results that share only generic "story" terms.
+            evidence = [
+                item for item in evidence
+                if _matches_research_seed(item, seed)
+                and str(item.get("source_platform") or "").lower() != "google_trends"
+            ]
 
             # Prefer recently surfaced web topics; Wikipedia remains factual context and supplies a clean
             # entity title only when no timely news/community/video result is available.
@@ -345,7 +382,15 @@ def discover_15_candidates(store: AutopilotStore, cycle_id: str, offline_mode: b
                 continue
             primary_url = picked["url"] if picked else ""
             source_platform = picked["source_platform"] if picked else "creative_seed"
-            candidate_evidence = evidence if picked else []
+            if picked:
+                subject_terms = _research_terms(picked_topic)
+                candidate_evidence = [
+                    item for item in evidence
+                    if item is picked
+                    or bool(subject_terms & _research_terms(item.get("topic_title") or item.get("title") or ""))
+                ]
+            else:
+                candidate_evidence = []
             top_title = picked_topic
             pub_ts = picked.get("published_at") if picked else None
 

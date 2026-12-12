@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import json
 import re
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -18,12 +19,16 @@ from src.video_engine.concept_validator import (
 from src.video_engine.schemas import ConceptTruth, StoryIntent
 
 
+_ZEROGPU_BACKOFF_UNTIL = 0.0
+
+
 def _spoken_beats_for_concept(
     intent: StoryIntent,
     truth: ConceptTruth,
     facts: List[str],
     language: str,
     variation_seed: int,
+    story_mode: str = "auto",
 ) -> Optional[Tuple[str, List[Dict[str, Any]]]]:
     """
     Constructs premise-true causal scenes with explicit physical actions & conversational narration
@@ -206,20 +211,57 @@ def _spoken_beats_for_concept(
             for i, (p, narr, act, loc, props) in enumerate(sec_beats)
         ]
 
-    # With no verified research, keep the output explicitly hypothetical instead
-    # of making up facts or requiring a paid model just to create a usable draft.
-    seed_word = ("one clue", "a small detail", "one unexpected trace", "a quiet signal", "one odd result")[abs(variation_seed) % 5]
-    hook = f"The notes on {topic} are blank, so we start with a question instead of pretending we know the answer."
-    fallback_beats = [
-        ("hook", hook, f"opens a field notebook labelled {topic} and circles the empty evidence column", "quiet research desk", ["field notebook", "pencil", "desk lamp"]),
-        ("investigation", f"This is a clearly fictional thought experiment: imagine following {topic} through a carefully built simulation.", f"walks into a small simulation lab and powers on a model labelled {topic}", "compact simulation lab", ["simulation model", "control panel"]),
-        ("clue", f"The investigator looks for {seed_word}, then checks whether the same pattern appears a second time.", "leans toward a monitor and compares two changing traces side by side", "dim analysis room", ["monitor", "two comparison charts"]),
-        ("turn", "A surprising result is only a question until someone can repeat it and verify what caused it.", "repeats the test and records the result in the notebook without filling the conclusion box", "test bench", ["repeat-test switch", "open notebook"]),
-        ("payoff", f"So the honest ending for {topic} is a mystery with a testable next step, not an invented real-world claim.", "closes the notebook beside the still-running model as the monitor holds on the unanswered trace", "blue-lit lab desk", ["closed notebook", "glowing monitor"]),
-    ]
+    # Do not invent a real-world account when research returned no verifiable
+    # facts. In auto mode, make the fallback an explicitly fictional, causal
+    # story so it can still move through production without claiming truth.
+    if (story_mode or "auto").lower() == "real_story":
+        return None
+
+    topic_low = topic.lower()
+    seed = abs(int(variation_seed))
+    names = ("Mira", "Nila", "Ari", "Dev", "Sana")
+    name = names[seed % len(names)]
+    if any(word in topic_low for word in ("shadow", "midnight", "rule", "what if")):
+        hook = "At midnight, every shadow moves one minute ahead—except Mira’s. Why did hers stop?"
+        rows = [
+            ("hook", hook, "watches Mira's shadow move before she raises her hand", "rainy city crosswalk", ["streetlamp", "wet pavement"]),
+            ("test", "She tests it under three streetlights; each shadow points toward the locked metro entrance.", "moves between streetlights and follows the shifting silhouettes", "empty metro steps", ["streetlights", "metro gate"]),
+            ("clue", "Behind the gate, a child knocks from a maintenance tunnel marked for demolition at dawn.", "hears a knock and spots a small hand through a service grate", "sealed station tunnel", ["service grate", "demolition notice"]),
+            ("turn", "Mira reaches for the lock, but her shadow jerks backward: a live rail is still powered.", "pulls her hand away as the rail flashes beneath the grate", "subway service tunnel", ["old key", "sparking rail"]),
+            ("payoff", "She cuts the breaker, opens the gate, and the child walks free. Her shadow finally catches up.", "opens the safe gate and watches her shadow realign", "station entrance at dawn", ["breaker switch", "open gate"]),
+        ]
+    elif any(word in topic_low for word in ("weather", "storm", "rain", "flood", "orlando")):
+        subject = _concise_topic_anchor(topic, max_words=5)
+        hook = f"{subject.title()} turns dangerous in minutes—but why is one house still dry?"
+        rows = [
+            ("hook", hook, "looks from rising street water to a single dry doorway", "storm-flooded street", ["rain gauge", "dry doorway"]),
+            ("setup", f"In this fictional storm story, {name} follows a trail of dry footprints toward the locked house.", "tracks footprints through the flooded block", "narrow residential street", ["footprints", "flashlight"]),
+            ("clue", "A basement vent breathes warm air, and someone taps three times from below.", "kneels at the vent and hears three deliberate knocks", "house basement window", ["metal vent", "dripping keys"]),
+            ("turn", "The front door is sealed by the flood; the only way in is through the rising basement stairwell.", "ties a rope to a railing before entering the water", "submerged stairwell", ["rescue rope", "handrail"]),
+            ("payoff", f"{name} reaches the trapped neighbor and signals the rescue crew. The dry house was a warning, not a miracle.", "guides the neighbor toward the rescue line as lights arrive", "street at first light", ["rescue line", "emergency beacon"]),
+        ]
+    elif any(word in topic_low for word in ("invention", "pump", "village", "odds")):
+        hook = "The village well runs dry before the wildfire arrives—can a broken bicycle save it?"
+        rows = [
+            ("hook", hook, "finds a dry well and smoke beyond the ridge", "village well", ["empty bucket", "smoke plume"]),
+            ("setup", f"In this fictional story, {name} strips a bicycle wheel and bolts it to the old hand pump.", "turns a bicycle frame into a temporary pump drive", "repair shed", ["broken bicycle", "wrench"]),
+            ("test", "The first turn only coughs dust; the pipe is cracked below the stone lip.", "watches dust rise, then finds the split pipe", "well edge", ["cracked pipe", "spare hose"]),
+            ("turn", "With the fire wind shifting, the villagers brace the hose while Mira seals the joint with a tire patch.", "presses a rubber patch over the leaking joint", "well under orange sky", ["tire patch", "hose clamp"]),
+            ("payoff", "Water reaches the bucket just as the first embers fall. The machine worked because everyone held one part.", "fills a bucket as neighbors pass water along the line", "village square", ["water bucket", "bicycle pump"]),
+        ]
+    else:
+        subject = _concise_topic_anchor(topic, max_words=7)
+        hook = f"{subject} appears on a sealed letter dated tomorrow—but who wrote it?"
+        rows = [
+            ("hook", hook, f"finds a sealed letter stamped with {subject}", "quiet archive room", ["sealed letter", "date stamp"]),
+            ("setup", f"This is an original fictional story: {name} opens it and finds a map to a place missing from every atlas.", "unfolds a hand-drawn map beside an atlas", "archive table", ["hand-drawn map", "old atlas"]),
+            ("clue", "A red mark moves each time the clock ticks, tracing a route through the closed city library.", "tracks the moving mark across the map", "dark library corridor", ["moving map", "wall clock"]),
+            ("turn", "At the last shelf, the route ends at a book carrying the same tomorrow date.", "pulls one marked book from a shadowed shelf", "sealed reading room", ["marked book", "dusty shelf"]),
+            ("payoff", f"Inside is {name}'s own unfinished map. The letter was a warning: choose what the next page leaves out.", "turns to a blank final page and draws a safer route", "library desk at sunrise", ["blank page", "pencil"]),
+        ]
     return hook, [
-        {"purpose": purpose, "narration": narration, "action": action, "location": location, "props": props, "emotion": "curious" if index < 3 else "reflective"}
-        for index, (purpose, narration, action, location, props) in enumerate(fallback_beats)
+        {"purpose": purpose, "narration": narration, "action": action, "location": location, "props": props, "emotion": "curious" if index < 3 else "resolute"}
+        for index, (purpose, narration, action, location, props) in enumerate(rows)
     ]
 
 
@@ -460,7 +502,7 @@ def _try_llm_story(
 
     local_failure = ""
     try:
-        from src.web_studio.hf_gpu_service import run_cpu_story_plan, run_gpu_edit_plan, select_cached_story_model
+        from src.web_studio.hf_gpu_service import run_gpu_edit_plan, select_cached_story_model
         local_model = select_cached_story_model()
         if local_model:
             effective_sys_msg = sys_msg
@@ -469,39 +511,29 @@ def _try_llm_story(
             # for this checkpoint; give it a short, explicit output contract.
             if local_model["model_id"] == "Qwen/Qwen2.5-1.5B-Instruct":
                 effective_sys_msg = (
-                    "Write a short, compelling animated story. Return ONLY valid JSON with keys: "
-                    "hook (string), title_variants (array of 4 strings), tags (array of strings), "
-                    "scenes (array of {purpose,narration,action,location,props,emotion,duration_sec}). "
-                    f"Write exactly {target_scenes} scenes in {intent.language}; total narration <= {target_words} words. "
-                    "Scene 1 opens with a concrete 5-18 word curiosity-gap hook. Each scene changes the situation, "
-                    "has a specific drawable action and a story-relevant prop, and causally follows the prior scene. "
+                    "Write a compelling short animated story. Return ONLY one compact valid JSON object: "
+                    "{\"hook\":string,\"scenes\":[{\"purpose\":string,\"narration\":string,\"action\":string,\"location\":string,\"props\":[string],\"emotion\":string}]}. "
+                    f"Write exactly {target_scenes} scenes in {intent.language}; narration total <= {target_words} words. "
+                    "No markdown, title variants, tags, comments, or extra keys. Each narration is one short spoken sentence. "
+                    "Scene 1 opens with a concrete 5-18 word curiosity-gap hook. Every scene changes the situation, "
+                    "shows a drawable action and a story-relevant prop, and causally follows the prior scene. "
                     "The last scene answers the opening question. Never use generic evidence-gap filler. "
                     f"Treatment rules: {mode_rules} "
                     f"Verified facts (the only source of factual claims): {json.dumps(facts, ensure_ascii=False)} "
                     f"Story direction: {story_direction or 'Choose one specific, visual narrative arc.'} "
                     f"Premise: {intent.clean_topic}. Character: {character_block}. Style: {intent.visual_style}."
                 )
-            try:
-                q_res = run_gpu_edit_plan(user_msg, model_id=local_model["model_id"], sys_prompt=effective_sys_msg)
-            except Exception as gpu_exc:
-                q_res = {"ok": False, "error": f"ZeroGPU inference failed: {type(gpu_exc).__name__}: {str(gpu_exc)[:180]}"}
-            if (
-                not q_res.get("ok")
-                and local_model["model_id"] == "Qwen/Qwen2.5-1.5B-Instruct"
-                and ("gpu" in str(q_res.get("error") or "").lower() or "zerogpu" in str(q_res.get("error") or "").lower())
-            ):
-                gpu_error = str(q_res.get("error") or "ZeroGPU allocation unavailable")
-                cpu_res = run_cpu_story_plan(
-                    user_msg,
-                    model_id=local_model["model_id"],
-                    sys_prompt=effective_sys_msg,
-                    max_new_tokens=min(600, max(320, target_words * 5)),
-                )
-                if cpu_res.get("ok"):
-                    q_res = cpu_res
-                    q_res["fallback_reason"] = gpu_error[:240]
-                else:
-                    local_failure = f"{gpu_error}; CPU fallback failed: {cpu_res.get('error') or 'unknown runtime error'}"
+            global _ZEROGPU_BACKOFF_UNTIL
+            if time.monotonic() < _ZEROGPU_BACKOFF_UNTIL:
+                q_res = {"ok": False, "error": "ZeroGPU temporarily unavailable after a recent queue timeout; using the validated local story fallback."}
+            else:
+                try:
+                    q_res = run_gpu_edit_plan(user_msg, model_id=local_model["model_id"], sys_prompt=effective_sys_msg)
+                except Exception as gpu_exc:
+                    gpu_error = f"{type(gpu_exc).__name__}: {str(gpu_exc)[:180]}"
+                    if "zerogpu" in gpu_error.lower() or "no gpu was available" in gpu_error.lower():
+                        _ZEROGPU_BACKOFF_UNTIL = time.monotonic() + 300
+                    q_res = {"ok": False, "error": f"ZeroGPU inference failed: {gpu_error}"}
             plan = q_res.get("plan")
             if q_res.get("ok") and isinstance(plan, dict) and plan.get("scenes"):
                 device_label = q_res.get("device") or "zerogpu"
@@ -510,7 +542,8 @@ def _try_llm_story(
                 if not local_failure:
                     local_failure = f"{local_model['model_id']} inference failed: {q_res.get('error') or 'unknown runtime error'}"
             else:
-                local_failure = f"{local_model['model_id']} returned no usable scene list"
+                preview = str(plan or "").replace("\n", " ")[:240]
+                local_failure = f"{local_model['model_id']} returned no usable scene list; output preview: {preview or '[empty]'}"
         else:
             local_failure = "No complete local story model was selected from the verified cache"
     except Exception as exc:
@@ -603,7 +636,7 @@ def generate_validated_story(
                 model_quality_failures.append(repaired_backend)
 
     if not chosen_scenes:
-        synth = _spoken_beats_for_concept(intent, truth, clean_facts, intent.language, variation_seed)
+        synth = _spoken_beats_for_concept(intent, truth, clean_facts, intent.language, variation_seed, normalized_mode)
         if synth is not None:
             hook, chosen_scenes = synth
             backend = "premise_story_architect"
