@@ -181,9 +181,33 @@ def resume_autopilot_if_enabled() -> bool:
         interval_hours = 6
     interval_hours = max(1, min(168, interval_hours))
     with store._conn() as conn:
-        last_job = conn.execute("SELECT updated_at FROM video_jobs ORDER BY updated_at DESC LIMIT 1").fetchone()
+        last_job = conn.execute(
+            "SELECT id, cycle_id, stage, status, updated_at FROM video_jobs ORDER BY updated_at DESC LIMIT 1"
+        ).fetchone()
     delay_seconds = 0.0
-    if last_job and last_job["updated_at"]:
+    if last_job and str(last_job["status"] or "").lower() == "running":
+        # A process restart destroys any in-memory renderer. Preserve its
+        # checkpoint for inspection, close the interrupted cycle, and start a
+        # fresh one now instead of treating the stale timestamp as a reason to
+        # sleep for the full research interval.
+        restarted_at = datetime.now(timezone.utc).isoformat()
+        with store._conn() as conn:
+            conn.execute(
+                "UPDATE video_jobs SET stage='PAUSED', status='paused', error_detail=COALESCE(error_detail, 'Backend restarted during this stage; checkpoint preserved and Autopilot will start a fresh cycle.'), updated_at=?, completed_at=? WHERE id=? AND status='running'",
+                (restarted_at, restarted_at, last_job["id"]),
+            )
+            if last_job["cycle_id"]:
+                conn.execute(
+                    "UPDATE research_cycles SET status='paused', completed_at=? WHERE id=? AND status='running'",
+                    (restarted_at, last_job["cycle_id"]),
+                )
+        store.log_event(
+            "RECOVERY_RESTART",
+            f"Backend restarted during {str(last_job['stage'] or 'an active stage')}; checkpoint preserved and a fresh Autopilot cycle will start immediately.",
+            level="warning",
+            job_id=str(last_job["id"]),
+        )
+    elif last_job and last_job["updated_at"]:
         try:
             last_attempt = datetime.fromisoformat(str(last_job["updated_at"]).replace("Z", "+00:00"))
             if last_attempt.tzinfo is None:
@@ -192,7 +216,10 @@ def resume_autopilot_if_enabled() -> bool:
             delay_seconds = max(0.0, interval_hours * 3600 - elapsed)
         except (TypeError, ValueError):
             delay_seconds = 0.0
-    store.log_event("SYSTEM", "Autopilot enabled on startup; resuming after its configured interval.")
+    if delay_seconds > 0:
+        store.log_event("SYSTEM", "Autopilot enabled on startup; resuming after its configured interval.")
+    elif not last_job or str(last_job["status"] or "").lower() != "running":
+        store.log_event("SYSTEM", "Autopilot enabled on startup; starting its next research cycle now.")
     t = threading.Thread(
         target=_run_cycle_bg,
         kwargs={"offline_research": False, "skip_publish": False, "initial_delay_seconds": delay_seconds},
@@ -300,6 +327,15 @@ async def get_automation_status():
     latest_job = dict(job_row) if job_row else None
     latest_cycle = dict(cycle_row) if cycle_row else None
     latest_artifact = dict(art_row) if art_row else None
+    interrupted_checkpoint = False
+    if latest_job and str(latest_job.get("status") or "").lower() == "running":
+        try:
+            job_updated = datetime.fromisoformat(str(latest_job.get("updated_at") or "").replace("Z", "+00:00"))
+            if job_updated.tzinfo is None:
+                job_updated = job_updated.replace(tzinfo=timezone.utc)
+            interrupted_checkpoint = job_updated < _runtime_started_at
+        except (TypeError, ValueError):
+            interrupted_checkpoint = True
     live_pipeline = None
     if latest_job:
         try:
@@ -341,6 +377,7 @@ async def get_automation_status():
         "Waiting for quota reset" if _cycle_wait_reason == "quota"
         else "Retrying after error" if _cycle_wait_reason == "error_retry"
         else "Waiting for research interval" if _cycle_wait_reason == "research_interval"
+        else "Recovering interrupted run" if interrupted_checkpoint
         else "Recovering" if _cycle_running and latest_job and latest_job.get("status") != "running"
         else _derive_ui_status(bool(cfg.get("enabled")), latest_job)
     )
@@ -350,10 +387,13 @@ async def get_automation_status():
             "config": cfg,
             "ui_status": ui_status,
             "cycle_running": _cycle_running,
-            "cycle_activity": _cycle_activity if _cycle_running else ("Idle until next scheduled run" if cfg.get("enabled") else "Paused"),
+            "cycle_activity": _cycle_activity if _cycle_running else (
+                "Recovering an interrupted checkpoint" if interrupted_checkpoint
+                else "Idle until next scheduled run" if cfg.get("enabled") else "Paused"
+            ),
             # A scheduler thread remains alive while sleeping for the next quota
             # reset/research interval. That is not an active video or publish job.
-            "cycle_processing": bool(_cycle_running and not _cycle_wait_reason),
+            "cycle_processing": bool(_cycle_running and not _cycle_wait_reason and not interrupted_checkpoint),
             "runtime": {
                 "instance_id": _runtime_instance_id,
                 "pid": os.getpid(),
