@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   Check,
   Clapperboard,
   CreditCard,
+  KeyRound,
   Loader2,
   Server,
   Share2,
@@ -190,7 +192,7 @@ export default function SettingsPage() {
           onDismiss={saveAction.clearReply}
         />
 
-        <div className="flex flex-wrap gap-1.5 rounded-xl bg-muted/40 p-1">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-muted/40 p-1">
           {[
             { id: "server", label: "Server & GPU" },
             { id: "publishing", label: "Publishing" },
@@ -209,6 +211,13 @@ export default function SettingsPage() {
               {tab.label}
             </button>
           ))}
+          <Link
+            href="/settings/api-keys"
+            className="ml-auto flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+          >
+            <KeyRound className="size-3.5" />
+            API Keys
+          </Link>
         </div>
 
         {activeTab === "server" && (
@@ -224,7 +233,7 @@ export default function SettingsPage() {
             <StudioSurface className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="size-4 text-emerald-500" />
+                  <Sparkles className="size-4 text-success" />
                   <h2 className="text-sm font-semibold">GPU Models &amp; /data Cache</h2>
                 </div>
                 <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-500">

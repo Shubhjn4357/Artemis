@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveBackendUrl } from "@/lib/backend-url";
+import { validateSessionToken } from "@/lib/db/repositories/auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -69,6 +70,56 @@ function pickProxyTimeoutMs(method: string, subPath: string): number {
   return 15_000;
 }
 
+const BACKEND_BRIDGE_JWT_TTL_SECONDS = 300;
+
+function base64UrlEncode(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
+ * Bridges the web's opaque D1 session token to the backend's HS256 JWT auth:
+ * the Python backend only accepts `Authorization: Bearer <HS256 JWT>` signed
+ * with the shared AUTH_SECRET, which the browser cannot mint. When the
+ * `artemis_session` cookie resolves to a real (D1-verified) session, mint a
+ * short-lived JWT for the proxied request. JWT-shaped cookies must never
+ * mint: validateSessionToken decodes them without signature verification.
+ * Uses Web Crypto (`crypto.subtle`) so it runs on Node.js and Cloudflare
+ * Workers runtimes alike. Returns null whenever bridging is not possible —
+ * proxied requests still go through unauthenticated.
+ */
+async function mintBackendBridgeJwt(req: NextRequest): Promise<string | null> {
+  const secret = process.env.AUTH_SECRET || process.env.JWT_SECRET;
+  if (!secret) return null;
+
+  const token = req.cookies.get("artemis_session")?.value;
+  if (!token || token.split(".").length === 3) return null;
+
+  const session = await validateSessionToken(token);
+  if (!session) return null;
+
+  const encoder = new TextEncoder();
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64UrlEncode(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const payload = base64UrlEncode(
+    encoder.encode(
+      JSON.stringify({ sub: session.user.id, iat: now, exp: now + BACKEND_BRIDGE_JWT_TTL_SECONDS }),
+    ),
+  );
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(`${header}.${payload}`));
+  return `${header}.${payload}.${base64UrlEncode(new Uint8Array(signature))}`;
+}
+
 /**
  * Robust API Proxy Route Handler.
  * Strips Cloudflare/hop-by-hop headers (preventing Worker -> HF Space loop errors),
@@ -89,6 +140,15 @@ async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ pa
       headers.set(key, value);
     }
   });
+
+  try {
+    const bridgeJwt = await mintBackendBridgeJwt(req);
+    if (bridgeJwt && !headers.has("authorization")) {
+      headers.set("authorization", `Bearer ${bridgeJwt}`);
+    }
+  } catch {
+    // Session bridging is best-effort and must never break proxying.
+  }
 
   const method = req.method;
   const isBodyAllowed = method !== "GET" && method !== "HEAD";

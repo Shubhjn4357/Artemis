@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAsyncAction } from "@/hooks/use-async-action";
 import { authClient, useSession } from "@/lib/auth-client";
+import { getBackendRequestHeaders } from "@/lib/backend-url-client";
 import { useCopyText } from "@/lib/copy-text";
 import { GITHUB_URL } from "@/lib/site";
 import { KeyClientSetup } from "@/components/mcp-setup";
@@ -62,6 +63,35 @@ function formatDate(value: string | null): string {
   return date.toLocaleString();
 }
 
+/**
+ * Turns a failed coder-bridge proxy response into an actionable message:
+ * 401/403 means the backend rejected the session (auth setup), while
+ * `offline: true` / 5xx means the backend itself was unreachable.
+ */
+async function describeCoderBridgeFailure(response: Response): Promise<string> {
+  let payload: { error?: unknown; detail?: unknown; offline?: unknown } = {};
+  try {
+    payload = await response.json();
+  } catch {
+    // non-JSON error body (e.g. an HTML error page)
+  }
+  const detail =
+    typeof payload.detail === "string"
+      ? payload.detail
+      : typeof payload.error === "string"
+        ? payload.error
+        : null;
+  if (response.status === 401 || response.status === 403) {
+    return "Backend rejected the session. Sign in and make sure AUTH_SECRET is the same on the web app and the backend.";
+  }
+  if (payload.offline === true || response.status >= 500) {
+    return detail
+      ? `Could not connect to the backend coder bridge: ${detail}`
+      : "Could not connect to the backend coder bridge.";
+  }
+  return detail || "Could not connect to the backend coder bridge.";
+}
+
 export default function ApiKeysPage() {
   const t = useTranslations("settings");
   const copyText = useCopyText();
@@ -97,12 +127,14 @@ export default function ApiKeysPage() {
   }, [t]);
 
   const loadCoderBridge = useCallback(async () => {
+    const headers = getBackendRequestHeaders();
     try {
       const [statusRes, keysRes] = await Promise.all([
-        fetch("/api/coder-bridge/status", { cache: "no-store" }),
-        fetch("/api/coder-bridge/keys", { cache: "no-store" }),
+        fetch("/api/coder-bridge/status", { cache: "no-store", headers }),
+        fetch("/api/coder-bridge/keys", { cache: "no-store", headers }),
       ]);
-      if (!statusRes.ok || !keysRes.ok) throw new Error("Could not connect to the backend coder bridge.");
+      if (!statusRes.ok) throw new Error(await describeCoderBridgeFailure(statusRes));
+      if (!keysRes.ok) throw new Error(await describeCoderBridgeFailure(keysRes));
       const status = await statusRes.json();
       const keyData = await keysRes.json();
       setCoderBridge(status);
@@ -120,13 +152,23 @@ export default function ApiKeysPage() {
     }
   }, [session?.user?.id, loadKeys, loadCoderBridge]);
 
+  // Re-probe the coder bridge when the user changes the backend URL in
+  // settings so this page reflects the new target immediately.
+  useEffect(() => {
+    const onBackendChanged = () => {
+      if (session?.user?.id) loadCoderBridge();
+    };
+    window.addEventListener("artemis:backend-changed", onBackendChanged);
+    return () => window.removeEventListener("artemis:backend-changed", onBackendChanged);
+  }, [session?.user?.id, loadCoderBridge]);
+
   const createCoderKey = async () => {
     setCoderKeyBusy(true);
     setNewCoderKey(null);
     try {
       const response = await fetch("/api/coder-bridge/keys", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getBackendRequestHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ name: "DeepSeek Harness local coder" }),
       });
       const data = await response.json();
@@ -143,7 +185,10 @@ export default function ApiKeysPage() {
   const revokeCoderKey = async (id: string) => {
     setCoderKeyBusy(true);
     try {
-      const response = await fetch(`/api/coder-bridge/keys/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const response = await fetch(`/api/coder-bridge/keys/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: getBackendRequestHeaders(),
+      });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || "Could not revoke coder API key.");
       if (newCoderKey) setNewCoderKey(null);
