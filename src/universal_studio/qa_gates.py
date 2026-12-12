@@ -192,7 +192,11 @@ def run_quality_gates(
     story_backend = str(storyboard.project.get("story_backend") or "unknown")
     fiction_without_writer = story_mode in {"original_fiction", "fantasy"} and story_backend == "premise_story_architect"
     spoken_words = sum(len(line.split()) for line in narration_text)
-    speech_budget = max(1.0, float(brief.target_duration_sec or 0.0)) * 3.0
+    # Keep the script budget aligned with the deterministic speech-duration
+    # estimate used during story validation. Three words/second allowed scripts
+    # to pass here while their synthesized narration ran far past the requested
+    # reel duration.
+    speech_budget = max(1.0, float(brief.target_duration_sec or 0.0)) * 2.4
     speech_fits = spoken_words <= speech_budget
     research_ok, research_detail = _real_story_research_status(brief, storyboard)
     story_status = "PASS" if (has_scenes and has_hook and not placeholder_story and not fiction_without_writer and speech_fits and research_ok) else "FAIL"

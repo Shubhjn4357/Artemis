@@ -303,6 +303,28 @@ def validate_and_score_story(
         if len(fact_hits) < min(3, max(2, len(fact_terms))):
             failures.append("Story does not use enough specific details from the supplied research; add verified context before rendering.")
 
+    # The deterministic architect is a last-resort safety net, not a substitute
+    # for a topic-specific story. Its former evidence-gap narration was passing
+    # script validation and consuming a full render before Gate A rejected it.
+    # Reject those reusable placeholders here so Autopilot can repair the script
+    # or advance to another topic before starting expensive voice/render work.
+    fallback_markers = (
+        "the notes on ",
+        "fictional thought experiment: imagine following ",
+        "the collected material gives us no second verified detail",
+        "without another independent detail, we cannot claim",
+        "follow the cited details, and keep the unanswered parts open",
+        "instead of filling them with guesswork",
+        "the honest ending for ",
+        "an honest ending for ",
+        "a testable next step, not an invented real-world claim",
+    )
+    found_fallback_marker = next((marker for marker in fallback_markers if marker in full_text.lower()), None)
+    if found_fallback_marker:
+        failures.append(
+            "Fallback placeholder prose is not a finished story; create a specific, evidence-led narrative or advance to another topic."
+        )
+
     hook = narrs[0] if narrs else ""
     hook_low = hook.lower()
     hook_words = hook.split()
@@ -348,6 +370,11 @@ def validate_and_score_story(
 
     words = full_text.split()
     avg_len = len(words) / max(1, len(narrs))
+    spoken_budget = max(1, int(intent.target_duration_sec * 2.4))
+    if len(words) > spoken_budget:
+        failures.append(
+            f"Narration has {len(words)} words for a {intent.target_duration_sec:.0f}s target; keep it under {spoken_budget} words so voice and video can finish on time."
+        )
     scores = {
         "topic_relevance": 1.0 if topic_hits and not any("topic" in f for f in failures) else 0.35,
         "logical_progression": 1.0 if len(narrs) >= 4 else 0.75,
