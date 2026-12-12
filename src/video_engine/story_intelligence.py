@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import json
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -461,7 +462,25 @@ def _try_llm_story(
         from src.web_studio.hf_gpu_service import run_gpu_edit_plan, select_cached_story_model
         local_model = select_cached_story_model()
         if local_model:
-            q_res = run_gpu_edit_plan(user_msg, model_id=local_model["model_id"], sys_prompt=sys_msg)
+            effective_sys_msg = sys_msg
+            # The cached 1.5B model is the practical ZeroGPU story writer. The
+            # full director prompt is useful for larger models but too diffuse
+            # for this checkpoint; give it a short, explicit output contract.
+            if local_model["model_id"] == "Qwen/Qwen2.5-1.5B-Instruct":
+                effective_sys_msg = (
+                    "Write a short, compelling animated story. Return ONLY valid JSON with keys: "
+                    "hook (string), title_variants (array of 4 strings), tags (array of strings), "
+                    "scenes (array of {purpose,narration,action,location,props,emotion,duration_sec}). "
+                    f"Write exactly {target_scenes} scenes in {intent.language}; total narration <= {target_words} words. "
+                    "Scene 1 opens with a concrete 5-18 word curiosity-gap hook. Each scene changes the situation, "
+                    "has a specific drawable action and a story-relevant prop, and causally follows the prior scene. "
+                    "The last scene answers the opening question. Never use generic evidence-gap filler. "
+                    f"Treatment rules: {mode_rules} "
+                    f"Verified facts (the only source of factual claims): {json.dumps(facts, ensure_ascii=False)} "
+                    f"Story direction: {story_direction or 'Choose one specific, visual narrative arc.'} "
+                    f"Premise: {intent.clean_topic}. Character: {character_block}. Style: {intent.visual_style}."
+                )
+            q_res = run_gpu_edit_plan(user_msg, model_id=local_model["model_id"], sys_prompt=effective_sys_msg)
             plan = q_res.get("plan")
             if q_res.get("ok") and isinstance(plan, dict) and plan.get("scenes"):
                 return plan, f"local_hf:{local_model['model_id']}"
@@ -522,6 +541,30 @@ def generate_validated_story(
         if qc["passed"]:
             chosen_scenes = llm_data["scenes"]
             hook = str(llm_data.get("hook") or chosen_scenes[0].get("narration", "")).strip()
+        else:
+            # One targeted local-model repair gets a chance to satisfy the
+            # actual gate findings before the no-model fallback is considered.
+            repair_direction = (
+                f"{story_direction}\nQuality review findings to fix exactly: "
+                f"{'; '.join(qc['failures'])}. Preserve verified facts, shorten narration to fit the duration, "
+                "and return a complete corrected JSON story."
+            ).strip()
+            repaired, repaired_backend = _try_llm_story(
+                intent,
+                truth,
+                clean_facts,
+                character_block,
+                variation_seed + 1,
+                interactive_chat,
+                story_mode=story_mode,
+                story_direction=repair_direction,
+            )
+            if repaired and isinstance(repaired.get("scenes"), list):
+                repaired_qc = validate_and_score_story(repaired["scenes"], intent, truth, clean_facts)
+                if repaired_qc["passed"]:
+                    llm_data, backend, qc = repaired, repaired_backend or backend, repaired_qc
+                    chosen_scenes = repaired["scenes"]
+                    hook = str(repaired.get("hook") or chosen_scenes[0].get("narration", "")).strip()
 
     if not chosen_scenes:
         synth = _spoken_beats_for_concept(intent, truth, clean_facts, intent.language, variation_seed)

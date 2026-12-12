@@ -70,6 +70,56 @@ def _loudness(path: Path) -> Dict[str, float | None]:
         return {"mean_db": None, "max_db": None}
 
 
+def _inspect_scene_visual_diversity(path: Path, scenes: List[Dict[str, Any]], duration: float) -> tuple[bool, str]:
+    """Sample each authored scene without captions and reject repeated backdrop-only renders."""
+    valid_scenes = [scene for scene in scenes if isinstance(scene, dict)]
+    if len(valid_scenes) < 3 or duration <= 0:
+        return False, f"authored scenes={len(valid_scenes)}; at least 3 timed scenes are required"
+    try:
+        import cv2
+        import numpy as np
+        from src.config import get_ffmpeg_paths
+
+        ffmpeg, _ = get_ffmpeg_paths()
+        planned = []
+        cursor = 0.0
+        for scene in valid_scenes:
+            try:
+                start = float(scene.get("start_sec", cursor))
+                span = float(scene.get("duration_sec") or scene.get("duration") or 0.0)
+            except (TypeError, ValueError):
+                start, span = cursor, 0.0
+            if span <= 0:
+                return False, "one or more authored scenes have no positive duration"
+            planned.append((start, span))
+            cursor = max(cursor, start + span)
+        scale = duration / max(cursor, 0.001)
+        samples = []
+        for start, span in planned:
+            stamp = min(duration - 0.05, max(0.05, (start + span * 0.5) * scale))
+            proc = subprocess.run(
+                [ffmpeg, "-v", "error", "-ss", f"{stamp:.3f}", "-i", str(path), "-frames:v", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "-"],
+                capture_output=True,
+                timeout=18,
+                check=False,
+            )
+            if proc.returncode != 0 or not proc.stdout:
+                return False, f"could not decode scene midpoint at {stamp:.2f}s"
+            frame = cv2.imdecode(np.frombuffer(proc.stdout, dtype=np.uint8), cv2.IMREAD_COLOR)
+            if frame is None:
+                return False, f"could not read scene midpoint at {stamp:.2f}s"
+            # Ignore subtitles: they can make an unchanged background appear different.
+            scene_area = frame[: max(1, int(frame.shape[0] * 0.78)), :]
+            samples.append(cv2.resize(cv2.cvtColor(scene_area, cv2.COLOR_BGR2GRAY), (64, 64), interpolation=cv2.INTER_AREA))
+        diffs = [float(np.abs(samples[i].astype(np.float32) - samples[i + 1].astype(np.float32)).mean()) for i in range(len(samples) - 1)]
+        changed = sum(value >= 1.5 for value in diffs)
+        required = max(1, int(np.ceil(len(diffs) * 0.8)))
+        ok = changed >= required
+        return ok, f"scene midpoint changes={changed}/{len(diffs)} (need {required}); caption-free grayscale differences={[round(value, 2) for value in diffs]}"
+    except Exception as exc:
+        return False, f"scene midpoint inspection failed: {type(exc).__name__}: {exc}"
+
+
 def _check(ok: bool, evidence: str, fix: str = "") -> Dict[str, Any]:
     return {"status": "PASS" if ok else "FAIL", "evidence": evidence, "fix": "" if ok else fix}
 
@@ -212,6 +262,7 @@ def run_five_agent_review(
     )
     renderer = str((render_metadata or {}).get("renderer") or "")
     scene_sync_ok, scene_sync_evidence = _scene_audio_sync(render_metadata, story_plan, renderer)
+    scene_diversity_ok, scene_diversity_evidence = _inspect_scene_visual_diversity(path, scenes, duration)
     rendered_scenes = (render_metadata or {}).get("rendered_scene_plan")
     rendered_scenes = rendered_scenes if isinstance(rendered_scenes, list) else []
     expected_visual_scenes = len(scenes)
@@ -267,6 +318,7 @@ def run_five_agent_review(
             "video_stream": _check(bool(video), f"video stream present={bool(video)}", "rerender_video_stream"),
             "frame_decode_and_motion": _check(bool(visual_report.get("ok")),
                 f"sampled frame inspection={visual_report}", "rerender_visual_track"),
+            "scene_visual_diversity": _check(scene_diversity_ok, scene_diversity_evidence, "repair_scene_visual_coverage"),
             "story_scene_visual_coverage": _check(*scene_visual_evidence, "repair_scene_visual_coverage"),
             "aspect_ratio": _check(ratio_ok,
                 f"requested {aspect}; rendered {video.get('width')}x{video.get('height')}", "repair_frame_composition"),
@@ -309,6 +361,7 @@ def run_five_agent_review(
         "Video Analyst": {
             "video_stream": bool(video),
             "frame_decode_and_motion": bool(visual_report.get("ok")),
+            "scene_visual_diversity": scene_diversity_ok,
             "story_scene_visual_coverage": scene_visual_evidence[0],
             "aspect_ratio": ratio_ok,
             "duration": duration >= 4.0 and duration <= 7200.0,
@@ -446,9 +499,9 @@ def apply_quality_repairs(story_plan: Dict[str, Any], review: Dict[str, Any]) ->
         delta = 3.0 if mean_db is not None and mean_db <= -20.0 else -2.0 if peak_db is not None and peak_db >= -0.1 else 1.0
         story_plan["audio_gain_db"] = round(max(-6.0, min(9.0, current_gain + delta)), 1)
         applied.append(f"remixed_audio_gain_to_{story_plan['audio_gain_db']}_dB")
-    if actions & {"rerender_artifact", "rerender_visual_track", "rerender_video_stream", "repair_frame_composition", "repair_technical_qa", "rerender_container", "repair_encode_settings", "repair_scene_audio_timing"}:
+    if actions & {"rerender_artifact", "rerender_visual_track", "rerender_video_stream", "repair_frame_composition", "repair_technical_qa", "rerender_container", "repair_encode_settings", "repair_scene_audio_timing", "repair_scene_visual_coverage"}:
         story_plan["render_seed_offset"] = int(story_plan.get("render_seed_offset") or 0) + 1009
-        applied.append("rerendered_visual_track_with_alternate_seed_and_composition_pass")
+        applied.append("rerendered_visual_track_with_alternate_seed_and_contextual_scene_composition")
     if actions & {"rerender_visual_track", "rerender_video_stream"}:
         if str(story_plan.get("animation_mode") or "") != "canvas_2d_character":
             story_plan["animation_mode"] = "canvas_2d_character"

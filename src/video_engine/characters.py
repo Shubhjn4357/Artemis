@@ -241,6 +241,107 @@ def generate_character_reference_pack(
     return pack
 
 
+def _draw_story_focal_prop(
+    draw: ImageDraw.ImageDraw,
+    width: int,
+    height: int,
+    shot: StructuredShotPlan,
+    progress: float,
+) -> None:
+    """Draw a concrete, scene-specific focal object instead of the old generic yellow oval."""
+    context = " ".join((
+        shot.character.action,
+        shot.visual_direction,
+        shot.narration,
+        shot.environment.location,
+        *shot.environment.props,
+    )).lower()
+    cx = int(width * (0.70 + 0.025 * math.sin(progress * math.pi)))
+    cy = int(height * 0.34)
+    scale = min(width, height)
+    card_w = int(scale * 0.34)
+    card_h = int(scale * 0.31)
+    x0, y0 = cx - card_w // 2, cy - card_h // 2
+
+    # A softly lit stage panel anchors the object and gives every generated
+    # action a readable foreground silhouette at vertical-video scale.
+    draw.rounded_rectangle(
+        [x0, y0, x0 + card_w, y0 + card_h],
+        radius=max(8, int(scale * 0.018)),
+        fill=(12, 18, 32, 238),
+        outline=(248, 196, 78, 230),
+        width=max(2, int(scale * 0.007)),
+    )
+    inset = max(8, int(scale * 0.025))
+    ix0, iy0 = x0 + inset, y0 + inset
+    iw, ih = card_w - inset * 2, card_h - inset * 2
+
+    if any(word in context for word in ("heart", "organ", "donor", "transplant", "patient", "hospital", "medical")):
+        # A clean, non-graphic medical monitor and organ tray read immediately
+        # as healthcare imagery without inventing medical claims in the art.
+        draw.rounded_rectangle([ix0, iy0, ix0 + iw, iy0 + int(ih * .48)], radius=5, fill=(15, 43, 54, 255), outline=(92, 210, 190, 255), width=2)
+        points = []
+        for i in range(41):
+            px = ix0 + int(iw * i / 40)
+            phase = i / 40
+            pulse = (0.30 if 0.43 < phase < 0.49 else (-0.18 if 0.49 <= phase < 0.54 else 0.0))
+            py = iy0 + int(ih * (.24 + pulse))
+            points.append((px, py))
+        draw.line(points, fill=(102, 255, 211, 255), width=max(2, int(scale * .008)))
+        tray_y = iy0 + int(ih * .60)
+        draw.rounded_rectangle([ix0 + int(iw * .17), tray_y, ix0 + int(iw * .83), iy0 + int(ih * .91)], radius=8, fill=(205, 222, 226, 255), outline=(90, 117, 130, 255), width=2)
+        hx, hy, r = cx, tray_y + int(ih * .12), int(scale * .045)
+        draw.ellipse([hx - r, hy - r // 2, hx, hy + r // 2], fill=(202, 66, 83, 255))
+        draw.ellipse([hx, hy - r // 2, hx + r, hy + r // 2], fill=(202, 66, 83, 255))
+        draw.polygon([(hx - r, hy), (hx + r, hy), (hx, hy + r)], fill=(202, 66, 83, 255))
+    elif any(word in context for word in ("source", "citation", "evidence", "document", "page", "archive", "notebook", "research", "book")):
+        # Layered source cards, highlighted lines, and a moving magnifier make
+        # research scenes visually distinct while keeping citations legible.
+        shift = int((progress - .5) * iw * .12)
+        for layer, color in enumerate(((219, 227, 236, 255), (247, 244, 229, 255), (255, 252, 241, 255))):
+            lx = ix0 + int(iw * (.18 + layer * .07)) + (shift if layer == 2 else 0)
+            ly = iy0 + int(ih * (.10 + layer * .08))
+            pw, ph = int(iw * .58), int(ih * .68)
+            draw.rounded_rectangle([lx, ly, lx + pw, ly + ph], radius=4, fill=color, outline=(76, 89, 108, 255), width=2)
+            for line in range(4):
+                yy = ly + int(ph * (.24 + line * .14))
+                end = lx + int(pw * (.82 if line != 2 else .60))
+                draw.line([(lx + int(pw * .14), yy), (end, yy)], fill=(74, 103, 139, 220), width=max(2, int(scale * .005)))
+            draw.line([(lx + int(pw * .13), ly + int(ph * .52)), (lx + int(pw * .62), ly + int(ph * .52))], fill=(238, 88, 83, 245), width=max(3, int(scale * .012)))
+        lens_x = ix0 + int(iw * (.76 - .06 * progress))
+        lens_y = iy0 + int(ih * .64)
+        lens_r = int(scale * .045)
+        draw.ellipse([lens_x - lens_r, lens_y - lens_r, lens_x + lens_r, lens_y + lens_r], fill=(145, 213, 231, 95), outline=(225, 244, 255, 255), width=max(2, int(scale * .009)))
+        draw.line([(lens_x + lens_r * .65, lens_y + lens_r * .65), (lens_x + lens_r * 1.5, lens_y + lens_r * 1.5)], fill=(225, 244, 255, 255), width=max(3, int(scale * .012)))
+    elif any(word in context for word in ("computer", "monitor", "screen", "server", "algorithm", "artificial intelligence", " ai ", "data", "keyboard", "code")):
+        draw.rounded_rectangle([ix0 + int(iw * .08), iy0 + int(ih * .06), ix0 + int(iw * .92), iy0 + int(ih * .72)], radius=7, fill=(26, 43, 65, 255), outline=(81, 184, 226, 255), width=3)
+        for row in range(4):
+            y = iy0 + int(ih * (.20 + row * .12))
+            bar = int(iw * (.3 + .12 * ((row + shot.scene_index) % 3)))
+            draw.rounded_rectangle([ix0 + int(iw * .16), y, ix0 + int(iw * .16) + bar, y + max(3, int(ih * .035))], radius=3, fill=((77, 211, 190, 255) if row == (shot.scene_index % 4) else (96, 128, 160, 220)))
+        draw.rectangle([cx - int(iw * .06), iy0 + int(ih * .72), cx + int(iw * .06), iy0 + int(ih * .87)], fill=(131, 151, 170, 255))
+        draw.rounded_rectangle([cx - int(iw * .22), iy0 + int(ih * .87), cx + int(iw * .22), iy0 + int(ih * .93)], radius=4, fill=(186, 199, 211, 255))
+    elif any(word in context for word in ("map", "route", "journey", "location", "city", "street")):
+        draw.rounded_rectangle([ix0 + int(iw * .08), iy0 + int(ih * .08), ix0 + int(iw * .92), iy0 + int(ih * .88)], radius=5, fill=(221, 229, 203, 255), outline=(91, 112, 82, 255), width=2)
+        for line in range(4):
+            y = iy0 + int(ih * (.24 + line * .15))
+            draw.line([(ix0 + int(iw * .14), y), (ix0 + int(iw * .84), y - int(ih * .08))], fill=(149, 165, 139, 255), width=max(2, int(scale * .006)))
+        route = [(ix0 + int(iw * .18), iy0 + int(ih * .72)), (ix0 + int(iw * .38), iy0 + int(ih * .54)), (ix0 + int(iw * .55), iy0 + int(ih * .63)), (ix0 + int(iw * (.82 - .12 * progress)), iy0 + int(ih * .30))]
+        draw.line(route, fill=(210, 69, 62, 255), width=max(3, int(scale * .012)), joint="curve")
+        mx, my = route[-1]
+        draw.ellipse([mx - 6, my - 6, mx + 6, my + 6], fill=(210, 69, 62, 255))
+    else:
+        # Generic scenes still get a tangible object with depth and a visible
+        # action beat, rather than an unexplained floating orb.
+        bob = int(math.sin(progress * math.pi * 2) * ih * .06)
+        obj_x = cx
+        obj_y = cy + bob
+        side = int(min(iw, ih) * .35)
+        draw.polygon([(obj_x - side, obj_y - side // 2), (obj_x, obj_y - side), (obj_x + side, obj_y - side // 2), (obj_x, obj_y)], fill=(76, 176, 173, 255), outline=(206, 244, 237, 255))
+        draw.polygon([(obj_x - side, obj_y - side // 2), (obj_x, obj_y), (obj_x, obj_y + side), (obj_x - side, obj_y + side // 2)], fill=(41, 126, 143, 255), outline=(206, 244, 237, 255))
+        draw.polygon([(obj_x, obj_y), (obj_x + side, obj_y - side // 2), (obj_x + side, obj_y + side // 2), (obj_x, obj_y + side)], fill=(27, 98, 126, 255), outline=(206, 244, 237, 255))
+
+
 def paint_scene_keyframe(
     bible: CharacterBible,
     shot: StructuredShotPlan,
@@ -340,9 +441,26 @@ def paint_scene_keyframe(
             t = y / max(1, height - 1)
             d.line([(0, y), (width, y)], fill=(int(24 + 28 * t), int(34 + 34 * t), int(54 + 42 * t), 255))
         d.rectangle([0, int(height * 0.70), width, height], fill=(44, 52, 68, 255))
-        d.ellipse([int(width * 0.65), int(height * 0.15), int(width * 0.82), int(height * 0.42)], fill=(250, 204, 21, 55))
         px = width * 0.42
         arm = 0.45
+
+    _draw_story_focal_prop(d, width, height, shot, progress_phase)
+
+    action_text = " ".join((shot.character.action, shot.animation.primary_action, shot.visual_direction)).lower()
+    if any(word in action_text for word in ("point", "present", "show", "reveal", "reach", "offer", "hold up")):
+        arm = 0.9
+        px += width * 0.035 * math.sin(progress_phase * math.pi)
+    elif any(word in action_text for word in ("grab", "catch", "lift", "pick up", "open")):
+        arm = 0.82
+    elif any(word in action_text for word in ("walk", "run", "cross", "rush", "move toward")):
+        arm = 0.58 + 0.16 * math.sin(progress_phase * math.pi * 2)
+        px += width * 0.045 * (progress_phase - 0.5)
+    elif any(word in action_text for word in ("hide", "lower", "turn away", "step back")):
+        arm = 0.18
+        px -= width * 0.025 * progress_phase
+    else:
+        arm = 0.35 + 0.12 * math.sin(progress_phase * math.pi * 2)
+    character_view = "side" if any(word in action_text for word in ("turns away", "profile", "walks past", "looks back")) else ("three_quarter" if shot.scene_index % 2 == 0 else "front")
 
     scale_hero = min(width, height) / 480.0
     draw_protagonist_figure(
@@ -350,7 +468,7 @@ def paint_scene_keyframe(
         cx=px,
         cy=height * 0.52,
         scale=scale_hero,
-        view="three_quarter" if shot.scene_index % 2 == 0 else "front",
+        view=character_view,
         emotion=emo,
         visibility_state=vis,
         mouth_open=mouth_open,
