@@ -175,6 +175,12 @@ def resume_autopilot_if_enabled() -> bool:
     cfg = store.get_config()
     if not cfg.get("enabled"):
         return False
+    # Startup recovery is scheduled asynchronously. A user can start a run-once
+    # before that timer fires; never mistake work created by this process for a
+    # checkpoint left behind by the previous process.
+    with _cycle_lock:
+        if _cycle_running:
+            return False
     try:
         interval_hours = int(cfg.get("research_interval_hours") or 6)
     except (TypeError, ValueError):
@@ -186,6 +192,16 @@ def resume_autopilot_if_enabled() -> bool:
         ).fetchone()
     delay_seconds = 0.0
     if last_job and str(last_job["status"] or "").lower() == "running":
+        try:
+            last_updated = datetime.fromisoformat(str(last_job["updated_at"] or "").replace("Z", "+00:00"))
+            if last_updated.tzinfo is None:
+                last_updated = last_updated.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            last_updated = datetime.min.replace(tzinfo=timezone.utc)
+        if last_updated >= _runtime_started_at:
+            # A job already belongs to this runtime. It is live work, not a
+            # stale checkpoint; leave it to its existing worker.
+            return False
         # A process restart destroys any in-memory renderer. Preserve its
         # checkpoint for inspection, close the interrupted cycle, and start a
         # fresh one now instead of treating the stale timestamp as a reason to
