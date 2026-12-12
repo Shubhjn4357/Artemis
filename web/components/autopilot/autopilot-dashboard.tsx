@@ -154,6 +154,11 @@ export function AutopilotDashboard() {
                 ? "Automatically discovers trends, creates verified 9:16 videos, and publishes on schedule."
                 : "Paused. No new research cycles or scheduled uploads will be submitted."}
             </p>
+            {enabled && st?.cycle_activity && (
+              <p className="text-[11px] text-muted-foreground" aria-live="polite">
+                Current activity: {st.cycle_activity}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-3">

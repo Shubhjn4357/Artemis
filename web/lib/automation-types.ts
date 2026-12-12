@@ -78,6 +78,7 @@ export interface AutomationStatusResponse {
   config: AutomationConfig;
   ui_status: string;
   cycle_running: boolean;
+  cycle_activity?: string;
   /** True only while a cycle is actively working, excluding scheduled quota/interval waits. */
   cycle_processing: boolean;
   runtime?: {

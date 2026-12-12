@@ -29,6 +29,7 @@ _cycle_running = False
 _cycle_wake = threading.Event()
 _next_cycle_at: Optional[str] = None
 _cycle_wait_reason = ""
+_cycle_activity = ""
 _MAX_DUPLICATE_TOPIC_RETRIES = 5
 _MAX_QUALITY_TOPIC_RETRIES = 5
 _runtime_instance_id = uuid.uuid4().hex[:12]
@@ -42,7 +43,7 @@ def _run_cycle_bg(
     continuous: bool = True,
     initial_delay_seconds: float = 0,
 ) -> None:
-    global _cycle_running, _next_cycle_at, _cycle_wait_reason
+    global _cycle_running, _next_cycle_at, _cycle_wait_reason, _cycle_activity
     duplicate_topic_retries = 0
     quality_topic_retries = 0
     consecutive_failure_retries = 0
@@ -51,6 +52,7 @@ def _run_cycle_bg(
             return
         _cycle_running = True
         _cycle_wake.clear()
+        _cycle_activity = "Starting Autopilot"
     try:
         if continuous and initial_delay_seconds > 0:
             store = get_autopilot_store()
@@ -66,10 +68,12 @@ def _run_cycle_bg(
             if continuous and not cfg.get("enabled", False):
                 break
             try:
+                _cycle_activity = "Running research and production cycle"
                 res = run_autopilot_cycle(store, offline_research=offline_research, skip_publish=skip_publish, force_run=(not continuous))
                 if res.get("status") == "duplicate_skipped" and continuous:
                     duplicate_topic_retries += 1
                     if duplicate_topic_retries <= _MAX_DUPLICATE_TOPIC_RETRIES:
+                        _cycle_activity = "Skipping duplicate and advancing to another topic"
                         store.log_event(
                             "DUPLICATE_RETRY",
                             f"A repeated topic was skipped; trying another queued opportunity ({duplicate_topic_retries}/{_MAX_DUPLICATE_TOPIC_RETRIES}).",
@@ -83,6 +87,7 @@ def _run_cycle_bg(
                 elif res.get("status") == "qa_failed" and continuous:
                     quality_topic_retries += 1
                     if quality_topic_retries <= _MAX_QUALITY_TOPIC_RETRIES:
+                        _cycle_activity = "Quality repair attempts exhausted; advancing to another topic"
                         store.log_event(
                             "QA_TOPIC_RETRY",
                             f"Rendered artifact failed quality review; trying another queued topic ({quality_topic_retries}/{_MAX_QUALITY_TOPIC_RETRIES}).",
@@ -95,6 +100,7 @@ def _run_cycle_bg(
                         level="warning",
                     )
                 elif res.get("status") == "completed":
+                    _cycle_activity = "Cycle complete"
                     duplicate_topic_retries = 0
                     quality_topic_retries = 0
                     consecutive_failure_retries = 0
@@ -103,6 +109,7 @@ def _run_cycle_bg(
                     next_reset = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
                     wait_seconds = max(1.0, (next_reset - now).total_seconds())
                     _cycle_wait_reason = "quota"
+                    _cycle_activity = "Waiting for publishing quota reset"
                     _next_cycle_at = next_reset.isoformat()
                     store.log_event("SCHEDULE", f"Daily publishing cap reached; next Autopilot cycle at {next_reset.isoformat()}.")
                     if _cycle_wake.wait(timeout=wait_seconds):
@@ -112,6 +119,8 @@ def _run_cycle_bg(
                     continue
                 if res.get("status") not in ("completed", "duplicate_skipped", "no_fresh_topics", "story_generation_unavailable", "story_topics_skipped", "qa_failed", "blocked_storage"):
                     break
+                if res.get("status") == "story_topics_skipped":
+                    _cycle_activity = "Story batch exhausted; waiting for the next research cycle"
             except Exception as exc:
                 store.log_event("LOOP_ERROR", f"Cycle failed; Autopilot will retry automatically: {exc}", level="error")
                 if not continuous or not store.get_config().get("enabled", False):
@@ -120,6 +129,7 @@ def _run_cycle_bg(
                 retry_seconds = min(6 * 3600, 5 * 60 * (2 ** min(consecutive_failure_retries - 1, 6)))
                 retry_at = datetime.now(timezone.utc) + timedelta(seconds=retry_seconds)
                 _cycle_wait_reason = "error_retry"
+                _cycle_activity = "Recovering from a cycle error"
                 _next_cycle_at = retry_at.isoformat()
                 store.log_event("SCHEDULE", f"Automatic recovery retry {consecutive_failure_retries} scheduled for {retry_at.isoformat()}.", level="warning")
                 if _cycle_wake.wait(timeout=retry_seconds):
@@ -136,6 +146,7 @@ def _run_cycle_bg(
             interval_hours = max(1, min(168, interval_hours))
             store.log_event("SCHEDULE", f"Next automatic research cycle in {interval_hours} hour(s).")
             _cycle_wait_reason = "research_interval"
+            _cycle_activity = "Waiting for configured research interval"
             _next_cycle_at = (datetime.now(timezone.utc) + timedelta(hours=interval_hours)).isoformat()
             if _cycle_wake.wait(timeout=interval_hours * 3600):
                 break
@@ -148,6 +159,7 @@ def _run_cycle_bg(
             _cycle_running = False
             _cycle_wait_reason = ""
             _next_cycle_at = None
+            _cycle_activity = "Cycle worker stopped"
 
 
 def resume_autopilot_if_enabled() -> bool:
@@ -321,6 +333,8 @@ async def get_automation_status():
     ui_status = (
         "Waiting for quota reset" if _cycle_wait_reason == "quota"
         else "Retrying after error" if _cycle_wait_reason == "error_retry"
+        else "Waiting for research interval" if _cycle_wait_reason == "research_interval"
+        else "Recovering" if _cycle_running and latest_job and latest_job.get("status") != "running"
         else _derive_ui_status(bool(cfg.get("enabled")), latest_job)
     )
     from src.web_studio.service import get_system_telemetry
@@ -329,6 +343,7 @@ async def get_automation_status():
             "config": cfg,
             "ui_status": ui_status,
             "cycle_running": _cycle_running,
+            "cycle_activity": _cycle_activity if _cycle_running else ("Idle until next scheduled run" if cfg.get("enabled") else "Paused"),
             # A scheduler thread remains alive while sleeping for the next quota
             # reset/research interval. That is not an active video or publish job.
             "cycle_processing": bool(_cycle_running and not _cycle_wait_reason),
