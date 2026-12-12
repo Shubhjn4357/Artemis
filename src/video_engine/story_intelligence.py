@@ -188,7 +188,8 @@ def _spoken_beats_for_concept(
         # A deterministic safety net should tell a small, honest source-led story,
         # not invent a generic mechanism or claim that disconnected facts cause one another.
         first = " ".join(clean_facts[0].split())[:150].rstrip(" ,;:")
-        hook = f"One detail in the record about {topic} changes the question. What does the evidence actually show?"
+        topic_anchor = _concise_topic_anchor(topic)
+        hook = f"One detail about {topic_anchor} changes the question. What does the evidence actually show?"
         fact_rows = clean_facts[:3]
         next_fact = f"A second verified detail adds context: {' '.join(fact_rows[1].split())[:150].rstrip(' ,;:')}." if len(fact_rows) > 1 else "The collected material gives us no second verified detail yet, so the story keeps that gap visible."
         final_fact = f"One more cited detail changes the timeline: {' '.join(fact_rows[2].split())[:150].rstrip(' ,;:')}." if len(fact_rows) > 2 else "Without another independent detail, we cannot claim the first fact proves a wider pattern."
@@ -219,6 +220,45 @@ def _spoken_beats_for_concept(
         {"purpose": purpose, "narration": narration, "action": action, "location": location, "props": props, "emotion": "curious" if index < 3 else "reflective"}
         for index, (purpose, narration, action, location, props) in enumerate(fallback_beats)
     ]
+
+
+def _concise_topic_anchor(topic: str, max_words: int = 8) -> str:
+    """Remove publisher suffixes and keep a short, recognizable subject label."""
+    value = re.split(r"\s+(?:[-–—|:]|\|)\s+", str(topic or ""), maxsplit=1)[0]
+    value = re.sub(r"\s+[-–—]\s+.*$", "", value).strip(" '’\".,:;-")
+    words = value.split()
+    if len(words) > max_words:
+        value = " ".join(words[:max_words]).rstrip(" ,;:-")
+    return value or "this subject"
+
+
+def _repair_opening_hook(topic: str, scenes: List[Dict[str, Any]]) -> str:
+    """Replace only a failed opener with a concise question grounded in the topic."""
+    headline = str(topic or "").split(" - ", 1)[0].strip()
+    collection_match = re.search(
+        r"^(.+?)\s+releases\s+.+?,\s+a collection of\s+(\d{1,3})\s+([^,]+)",
+        headline,
+        re.IGNORECASE,
+    )
+    if collection_match:
+        author, number, kind = collection_match.groups()
+        hook = f"{author.strip()}’s collection has {number} {kind.strip().lower()}—which premise raises the biggest question?"
+        if scenes:
+            scenes[0]["narration"] = hook
+            scenes[0]["purpose"] = scenes[0].get("purpose") or "hook"
+        return hook
+    title = _concise_topic_anchor(topic, max_words=10)
+    lowered = title.lower()
+    count_match = re.search(r"\b(\d{1,3})\s+(speculative tales|stories|essays|chapters|episodes)\b", lowered)
+    if count_match:
+        number, kind = count_match.groups()
+        hook = f"{title.split()[0]}’s collection has {number} {kind}—which premise raises the biggest question?"
+    else:
+        hook = f"What detail about {title} changes how this story looks?"
+    if scenes:
+        scenes[0]["narration"] = hook
+        scenes[0]["purpose"] = scenes[0].get("purpose") or "hook"
+    return hook
 
 
 def _count_language_violations(lines: List[str], language: str) -> int:
@@ -468,6 +508,10 @@ def generate_validated_story(
             )
 
     qc_final = validate_and_score_story(chosen_scenes, intent, truth, clean_facts)
+    hook_failure = "Opening hook is too generic or does not create a clear, concise curiosity gap."
+    if hook_failure in qc_final["failures"]:
+        hook = _repair_opening_hook(intent.clean_topic, chosen_scenes)
+        qc_final = validate_and_score_story(chosen_scenes, intent, truth, clean_facts)
     if not qc_final["passed"]:
         raise RuntimeError("Story quality gate rejected the script before rendering: " + "; ".join(qc_final["failures"]))
     return {

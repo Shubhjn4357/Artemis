@@ -296,40 +296,75 @@ def run_autopilot_cycle(
         }
         _save_job(st, job_id, idem_key, "GENERATE", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
         st.log_event("GENERATE", "Writing an original story from the selected research topic.", job_id=job_id)
-        try:
-            story_plan = build_story_plan(st, opp, target_duration=int(cfg.get("target_duration_seconds", 42)))
-        except RuntimeError as exc:
-            if "No configured language model produced a validated topic-specific story" in str(exc):
-                reason = str(exc)
-                with st._conn() as conn:
-                    conn.execute(
-                        "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=?",
-                        (winner_niche, json.dumps({"result": "story_generation_unavailable", "reason": reason}), utc_now_iso(), cycle_id),
+        story_plan = None
+        skipped_topics = []
+        recoverable_reason = ""
+        for topic_attempt in range(3):
+            # Give the same topic bounded, distinct attempts before advancing the queue.
+            for repair_attempt in range(2):
+                try:
+                    story_plan = build_story_plan(st, opp, target_duration=int(cfg.get("target_duration_seconds", 42)))
+                    break
+                except RuntimeError as exc:
+                    reason = str(exc)
+                    recoverable = (
+                        "Story quality gate rejected the script" in reason
+                        or "Duplicate protection blocked this story" in reason
+                        or "No configured language model produced a validated topic-specific story" in reason
                     )
-                _save_job(
-                    st, job_id, idem_key, "GENERATE", "skipped", checkpoint,
-                    cycle_id=cycle_id, opportunity_id=opp["id"], error_detail=reason, completed=True,
-                )
-                st.log_event("STORY_MODEL_UNAVAILABLE", reason, level="error", job_id=job_id)
-                return {"status": "story_generation_unavailable", "cycle_id": cycle_id, "job_id": job_id, "reason": reason}
-            if "Duplicate protection blocked this story" not in str(exc):
-                raise
-            reason = str(exc)
+                    if not recoverable:
+                        raise
+                    recoverable_reason = reason
+                    if repair_attempt == 0 and "Story quality gate rejected" in reason:
+                        angle = dict(opp.get("selected_angle") or {})
+                        angle["hook"] = "Rewrite the opening as a concrete, topic-specific 5–24 word curiosity gap. Avoid repeating the headline. Use only supplied evidence; make every later beat answer or deepen the opening question."
+                        angle["progression"] = "Repair the failed script while preserving its verified context; make the opening specific, concise, visual, and answerable by the ending."
+                        opp["selected_angle"] = angle
+                        st.log_event("STORY_REPAIR", f"Repair attempt for {opp['topic'][:90]}: {reason[:220]}", job_id=job_id)
+                        continue
+                    break
+            if story_plan:
+                break
+
+            failed_opp = opp
+            skipped_topics.append({"topic": failed_opp.get("topic"), "reason": recoverable_reason[:500]})
+            with st._conn() as conn:
+                conn.execute("UPDATE content_opportunities SET status='superseded' WHERE id=?", (failed_opp["id"],))
+                row = conn.execute(
+                    "SELECT * FROM content_opportunities WHERE status='queued' AND id<>? ORDER BY created_at ASC, rowid ASC LIMIT 1",
+                    (failed_opp["id"],),
+                ).fetchone()
+                if row:
+                    conn.execute("UPDATE content_opportunities SET status='selected' WHERE id=?", (row["id"],))
+            if not row:
+                break
+            opp = {
+                "id": row["id"], "cycle_id": row["cycle_id"], "niche_name": row["niche_name"],
+                "topic": row["topic"], "selected_format": row["selected_format"],
+                "selected_angle": json.loads(row["selected_angle_json"]),
+                "alternatives": json.loads(row["alternatives_json"]),
+                "expected_duration_sec": int(cfg.get("target_duration_seconds", 42)),
+            }
+            winner_niche = opp["niche_name"]
+            checkpoint.update({"winner_niche": winner_niche, "opportunity_id": opp["id"]})
+            checkpoint["creative_plan"].update({"topic": opp["topic"], "generation_status": "retrying_next_topic"})
+            _save_job(st, job_id, idem_key, "GENERATE", "running", checkpoint, cycle_id=cycle_id, opportunity_id=opp["id"])
+            st.log_event("STORY_TOPIC_ADVANCED", f"Skipped unusable topic and trying next queued story: {opp['topic'][:90]}", job_id=job_id)
+
+        if not story_plan:
+            reason = recoverable_reason or "No queued topic produced a valid story."
+            outcome = {"result": "story_topics_skipped", "skipped_topics": skipped_topics, "reason": reason}
             with st._conn() as conn:
                 conn.execute(
-                    "UPDATE content_opportunities SET status='superseded' WHERE id=?",
-                    (opp["id"],),
-                )
-                conn.execute(
                     "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=?",
-                    (winner_niche, json.dumps({"result": "duplicate_skipped", "reason": reason}), utc_now_iso(), cycle_id),
+                    (winner_niche, json.dumps(outcome), utc_now_iso(), cycle_id),
                 )
             _save_job(
                 st, job_id, idem_key, "GENERATE", "skipped", checkpoint,
                 cycle_id=cycle_id, opportunity_id=opp["id"], error_detail=reason, completed=True,
             )
-            st.log_event("DUPLICATE_SKIPPED", f"Skipped repeated topic; it will not render: {reason}", job_id=job_id)
-            return {"status": "duplicate_skipped", "cycle_id": cycle_id, "job_id": job_id, "reason": reason}
+            st.log_event("STORY_TOPICS_EXHAUSTED", f"Skipped {len(skipped_topics)} unusable story topic(s); Autopilot cycle completed and will continue next run.", job_id=job_id)
+            return {"status": "story_topics_skipped", "cycle_id": cycle_id, "job_id": job_id, "skipped_topics": skipped_topics}
         checkpoint["story_plan_id"] = story_plan["id"]
         model_plan = story_plan.get("model_plan") if isinstance(story_plan.get("model_plan"), list) else []
         scene_models = sorted({
