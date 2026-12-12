@@ -10,7 +10,7 @@ import uuid
 from typing import Any, Dict, Optional
 
 from src.autopilot.discovery import discover_15_candidates
-from src.autopilot.learning import get_niche_learning_weights, record_performance_snapshot
+from src.autopilot.learning import get_niche_learning_weights
 from src.autopilot.publisher import (
     has_deferred_publications,
     publish_artifact_idempotent,
@@ -691,14 +691,13 @@ def run_autopilot_cycle(
             job_id=job_id,
         )
 
-        # 6. LEARN + COMPLETE
-        record_performance_snapshot(
-            st,
-            niche_name=winner_niche,
-            hook_type="curiosity_gap",
-            video_format=opp["selected_format"],
-            platform="internal_baseline",
-            retention_pct=65.0,
+        # Learn only from observed audience data. A completed render is not
+        # evidence of 65% retention, so leave the model weights unchanged until
+        # platform analytics or a measured performance report arrives.
+        st.log_event(
+            "LEARN_WAITING_METRICS",
+            "Video completed; niche and style learning will update after observed audience metrics arrive.",
+            job_id=job_id,
         )
         _save_job(
             st,
@@ -715,7 +714,7 @@ def run_autopilot_cycle(
         with st._conn() as conn:
             conn.execute(
                 "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=? AND status='running'",
-                (winner_niche, json.dumps({"result": "completed", "job_id": job_id, "publish_outcome": publish_outcome}), utc_now_iso(), cycle_id),
+                (winner_niche, json.dumps({"result": "completed", "job_id": job_id, "publish_outcome": publish_outcome, "learning_status": "awaiting_observed_metrics"}), utc_now_iso(), cycle_id),
             )
         st.log_event("NEXT_CYCLE", f"Cycle completed for {winner_niche}", job_id=job_id)
         return {
