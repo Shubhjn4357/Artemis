@@ -93,7 +93,7 @@ def _run_cycle_bg(
                     _cycle_wait_reason = ""
                     _next_cycle_at = None
                     continue
-                if res.get("status") not in ("completed", "duplicate_skipped", "no_fresh_topics", "story_generation_unavailable", "qa_failed", "blocked_storage"):
+                if res.get("status") not in ("completed", "duplicate_skipped", "no_fresh_topics", "story_generation_unavailable", "story_topics_skipped", "qa_failed", "blocked_storage"):
                     break
             except Exception as exc:
                 store.log_event("LOOP_ERROR", f"Cycle failed; Autopilot will retry automatically: {exc}", level="error")
