@@ -65,6 +65,15 @@ RECOMMENDED_MODELS: List[Dict[str, Any]] = [
         "runtime_supported": True,
     },
     {
+        "id": "Qwen/Qwen2.5-Coder-7B-Instruct",
+        "name": "Qwen 2.5 Coder 7B Instruct (Local Agent API)",
+        "role": "code_repair_llm",
+        "category": "Code repair & debugging",
+        "size_gb": 15.2,
+        "description": "Higher-capability local coder for DeepSeek Harness and OpenAI-compatible coding agents. Download to the persistent model cache first; inference uses these local weights only and does not call a paid model API.",
+        "runtime_supported": True,
+    },
+    {
         "id": "Qwen/Qwen2.5-VL-3B-Instruct",
         "name": "Qwen 2.5 VL 3B (Vision)",
         "role": "vision_llm",
@@ -401,6 +410,26 @@ def get_configured_local_model(role: str) -> str | None:
     return None
 
 
+def select_cached_coder_model() -> Dict[str, Any] | None:
+    """Pick only a complete, locally cached coder model; never download or call a hosted provider."""
+    preferred = get_configured_local_model("code_repair_llm")
+    candidates = [preferred, "Qwen/Qwen2.5-Coder-7B-Instruct", "Qwen/Qwen2.5-Coder-1.5B-Instruct"]
+    seen: set[str] = set()
+    for model_id in candidates:
+        if not model_id or model_id in seen:
+            continue
+        seen.add(model_id)
+        integrity = inspect_cached_model(model_id)
+        if integrity.get("complete"):
+            if model_id.endswith("Coder-7B-Instruct") and not HAS_ZEROGPU:
+                from utils.hw_accel import fast_cuda_probe
+                cuda_available, vram_gb = fast_cuda_probe()
+                if not cuda_available or vram_gb < 18.0:
+                    continue
+            return {"model_id": model_id, "integrity": integrity, "selected_by": "configured" if model_id == preferred else "best_cached_fallback"}
+    return None
+
+
 def is_qwen_warm(model_id: str = "Qwen/Qwen2.5-1.5B-Instruct") -> bool:
     return model_id in _QWEN_CACHE
 
@@ -484,6 +513,120 @@ def run_gpu_edit_plan(
 
     peak_memory_mb = round(torch.cuda.max_memory_allocated() / (1024 * 1024), 1) if device == "cuda" else 0.0
     return {"ok": True, "device": device, "model_id": model_id, "plan": parsed, "load_sec": load_sec, "inference_sec": inference_sec, "peak_memory_mb": peak_memory_mb, "warm_model": cached is not None, "integrity": integrity}
+
+
+@spaces.GPU(duration=120)
+def run_local_coder_completion(
+    messages: List[Dict[str, Any]],
+    tools: List[Dict[str, Any]] | None = None,
+    max_new_tokens: int = 2048,
+    temperature: float = 0.2,
+    model_id: str | None = None,
+) -> Dict[str, Any]:
+    """Generate OpenAI-compatible chat content with a verified cached coder model only."""
+    selected = select_cached_coder_model()
+    model_id = str(model_id or (selected or {}).get("model_id") or "")
+    if not model_id or not selected or model_id != selected.get("model_id"):
+        return {"ok": False, "error": "No complete local coder model is selected or cached.", "model_id": model_id or None}
+    integrity = selected["integrity"]
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    cached = _CODE_MODEL_CACHE.get(model_id)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    load_started = time.perf_counter()
+    if cached:
+        tok, model = cached
+    else:
+        tok = AutoTokenizer.from_pretrained(integrity["path"], local_files_only=True)
+        model = AutoModelForCausalLM.from_pretrained(
+            integrity["path"],
+            torch_dtype=torch.bfloat16 if device == "cuda" else torch.float32,
+            device_map="auto" if device == "cuda" else None,
+            local_files_only=True,
+        )
+        if device == "cpu":
+            model.to("cpu")
+        model.eval()
+        _CODE_MODEL_CACHE[model_id] = (tok, model)
+
+    tool_specs = []
+    for item in (tools or [])[:32]:
+        if not isinstance(item, dict):
+            continue
+        function = item.get("function")
+        if item.get("type") == "function" and isinstance(function, dict) and function.get("name"):
+            tool_specs.append({
+                "name": str(function["name"])[:120],
+                "description": str(function.get("description") or "")[:1000],
+                "parameters": function.get("parameters") if isinstance(function.get("parameters"), dict) else {"type": "object", "properties": {}},
+            })
+    system_extra = (
+        "You are the local Artemis coding model. Follow the user's coding request directly. "
+        "Use supplied tool schemas only when a tool is needed; never invent tool names. "
+        "If calling a tool, output exactly one JSON object with key tool_calls; each item must have id, type='function', and function={name, arguments}, where arguments is a JSON string. Otherwise answer normally."
+    )
+    if tool_specs:
+        system_extra += "\nAvailable tool schemas:\n" + json.dumps(tool_specs, ensure_ascii=False)[:16000]
+    clean_messages: List[Dict[str, str]] = [{"role": "system", "content": system_extra}]
+    for item in messages:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "").strip().lower()
+        if role not in {"system", "developer", "user", "assistant", "tool"}:
+            continue
+        content = item.get("content")
+        if content is None:
+            content = ""
+        if isinstance(content, list):
+            text_parts = [str(part.get("text") or "") for part in content if isinstance(part, dict) and part.get("type") in {"text", "input_text"}]
+            if len(text_parts) != len(content):
+                return {"ok": False, "error": "The selected local coder model accepts text messages only; image or other multimodal content was supplied.", "model_id": model_id}
+            content = "\n".join(text_parts)
+        role = "system" if role == "developer" else ("user" if role == "tool" else role)
+        if item.get("tool_calls") and role == "assistant":
+            content = (str(content or "") + "\nPrevious tool calls: " + json.dumps(item["tool_calls"], ensure_ascii=False))
+        if item.get("role") == "tool":
+            content = f"Tool result ({item.get('name') or item.get('tool_call_id') or 'tool'}): {content}"
+        clean_messages.append({"role": role, "content": str(content)[:120000]})
+
+    prompt = tok.apply_chat_template(clean_messages, tokenize=False, add_generation_prompt=True)
+    inputs = tok(prompt, return_tensors="pt")
+    model_device = next(model.parameters()).device
+    inputs = {key: value.to(model_device) for key, value in inputs.items()}
+    context_limit = min(int(getattr(model.config, "max_position_embeddings", 32768) or 32768), 32768)
+    if inputs["input_ids"].shape[-1] + int(max_new_tokens) > context_limit:
+        return {
+            "ok": False,
+            "error": f"Request is too long for the selected local model context ({context_limit} tokens). Shorten the messages or reduce max_tokens.",
+            "model_id": model_id,
+            "context_limit": context_limit,
+        }
+    max_new_tokens = max(1, min(int(max_new_tokens), 4096))
+    temperature = max(0.0, min(float(temperature), 1.5))
+    do_sample = temperature > 0
+    with torch.inference_mode():
+        output = model.generate(
+            **inputs,
+            max_new_tokens=max_new_tokens,
+            do_sample=do_sample,
+            **({"temperature": max(0.01, temperature), "top_p": 0.9} if do_sample else {}),
+            eos_token_id=tok.eos_token_id,
+            pad_token_id=tok.pad_token_id or tok.eos_token_id,
+        )
+    generated_ids = output[0][inputs["input_ids"].shape[-1]:]
+    text = tok.decode(generated_ids, skip_special_tokens=True).strip()
+    load_sec = round(time.perf_counter() - load_started, 3) if not cached else 0.0
+    return {
+        "ok": True,
+        "model_id": model_id,
+        "content": text,
+        "prompt_tokens": int(inputs["input_ids"].shape[-1]),
+        "completion_tokens": int(generated_ids.shape[-1]),
+        "load_sec": load_sec,
+        "warm_model": bool(cached),
+        "device": device,
+    }
 
 
 @spaces.GPU(duration=60)

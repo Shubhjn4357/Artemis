@@ -39,6 +39,22 @@ interface ApiKey {
   revoked: boolean;
 }
 
+interface CoderBridgeStatus {
+  base_url: string;
+  model: string | null;
+  model_cached: boolean;
+  key_count: number;
+  billing: string;
+}
+
+interface CoderBridgeKey {
+  id: string;
+  name: string;
+  key_prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
 function formatDate(value: string | null): string {
   if (!value) return "—";
   const date = new Date(value);
@@ -59,6 +75,11 @@ export default function ApiKeysPage() {
   const [copied, setCopied] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
+  const [coderBridge, setCoderBridge] = useState<CoderBridgeStatus | null>(null);
+  const [coderKeys, setCoderKeys] = useState<CoderBridgeKey[]>([]);
+  const [newCoderKey, setNewCoderKey] = useState<string | null>(null);
+  const [coderKeyBusy, setCoderKeyBusy] = useState(false);
+  const [coderBridgeError, setCoderBridgeError] = useState<string | null>(null);
   const emailVerified = session?.user?.emailVerified === true;
 
   const loadKeys = useCallback(async () => {
@@ -75,11 +96,68 @@ export default function ApiKeysPage() {
     }
   }, [t]);
 
+  const loadCoderBridge = useCallback(async () => {
+    try {
+      const [statusRes, keysRes] = await Promise.all([
+        fetch("/api/coder-bridge/status", { cache: "no-store" }),
+        fetch("/api/coder-bridge/keys", { cache: "no-store" }),
+      ]);
+      if (!statusRes.ok || !keysRes.ok) throw new Error("Could not connect to the backend coder bridge.");
+      const status = await statusRes.json();
+      const keyData = await keysRes.json();
+      setCoderBridge(status);
+      setCoderKeys(Array.isArray(keyData.api_keys) ? keyData.api_keys : []);
+      setCoderBridgeError(null);
+    } catch (err) {
+      setCoderBridgeError(err instanceof Error ? err.message : "Coder bridge is unavailable.");
+    }
+  }, []);
+
   useEffect(() => {
     if (session?.user?.id) {
       loadKeys();
+      loadCoderBridge();
     }
-  }, [session?.user?.id, loadKeys]);
+  }, [session?.user?.id, loadKeys, loadCoderBridge]);
+
+  const createCoderKey = async () => {
+    setCoderKeyBusy(true);
+    setNewCoderKey(null);
+    try {
+      const response = await fetch("/api/coder-bridge/keys", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "DeepSeek Harness local coder" }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Could not generate coder API key.");
+      setNewCoderKey(data.key);
+      await loadCoderBridge();
+    } catch (err) {
+      setCoderBridgeError(err instanceof Error ? err.message : "Could not generate coder API key.");
+    } finally {
+      setCoderKeyBusy(false);
+    }
+  };
+
+  const revokeCoderKey = async (id: string) => {
+    setCoderKeyBusy(true);
+    try {
+      const response = await fetch(`/api/coder-bridge/keys/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Could not revoke coder API key.");
+      if (newCoderKey) setNewCoderKey(null);
+      await loadCoderBridge();
+    } catch (err) {
+      setCoderBridgeError(err instanceof Error ? err.message : "Could not revoke coder API key.");
+    } finally {
+      setCoderKeyBusy(false);
+    }
+  };
+
+  const copyCoderValue = async (value: string) => {
+    await copyText(value);
+  };
 
   const verifyAction = useAsyncAction(
     async ({ setProgress }) => {
@@ -252,6 +330,82 @@ export default function ApiKeysPage() {
       )}
 
       <AssistantConnect />
+
+      <StudioSurface className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">Local Coder API · DeepSeek Harness</h2>
+            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+              Exposes your fully cached Qwen coder as an OpenAI Chat Completions endpoint. The model runs on this backend; Artemis does not forward prompts to a paid model provider.
+            </p>
+          </div>
+          <Button size="sm" onClick={() => void createCoderKey()} disabled={!emailVerified || coderKeyBusy}>
+            <Plus className="mr-1.5 size-4" />
+            {coderKeyBusy ? "Working…" : "Generate coder key"}
+          </Button>
+        </div>
+
+        {!emailVerified && (
+          <p className="text-xs text-amber-600">Verify your email before generating or revoking coder keys.</p>
+        )}
+        {coderBridgeError && <p role="status" className="text-xs text-destructive">{coderBridgeError}</p>}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-border/60 bg-background/50 p-3">
+            <p className="text-[11px] font-medium text-muted-foreground">OpenAI-compatible Base URL</p>
+            <div className="mt-1 flex gap-2">
+              <Input readOnly value={coderBridge?.base_url || "Connect to the Python backend to load its endpoint"} className="font-mono text-xs" />
+              {coderBridge?.base_url && <Button size="icon" variant="outline" aria-label="Copy coder API base URL" onClick={() => void copyCoderValue(coderBridge.base_url)}><Copy className="size-3.5" /></Button>}
+            </div>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-background/50 p-3">
+            <p className="text-[11px] font-medium text-muted-foreground">Active local model</p>
+            <p className="mt-2 break-all font-mono text-xs">
+              {coderBridge?.model_cached ? coderBridge.model : "No complete coder snapshot detected"}
+            </p>
+            {!coderBridge?.model_cached && <p className="mt-1 text-[11px] text-amber-600">Download Qwen 2.5 Coder under Settings → GPU Models &amp; /data Cache, then refresh this page.</p>}
+          </div>
+        </div>
+
+        {newCoderKey && (
+          <div className="rounded-xl border border-primary/40 bg-primary/5 p-3">
+            <p className="text-xs font-semibold">Copy this key now. It is shown only once.</p>
+            <div className="mt-2 flex gap-2">
+              <Input readOnly value={newCoderKey} className="font-mono text-xs" />
+              <Button size="icon" aria-label="Copy one-time coder API key" onClick={() => void copyCoderValue(newCoderKey)}><Copy className="size-3.5" /></Button>
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-xl bg-background/50 p-3 text-xs">
+          <p className="font-semibold">DeepSeek Harness setup</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
+            <li>Open Settings → Models → Custom model API.</li>
+            <li>Choose OpenAI Chat Completions and paste the Base URL and a generated coder key.</li>
+            <li>Select “Fetch available models”; choose the listed Qwen coder model and save.</li>
+          </ol>
+          <p className="mt-2 break-words text-[11px] text-muted-foreground">
+            Required routes: <code>GET /v1/models</code> and <code>POST /v1/chat/completions</code> (SSE responses and function tools supported; output begins after local inference completes). API keys authorize this bridge; they are not paid provider tokens. Compute still uses the backend host’s CPU/GPU resources.
+          </p>
+        </div>
+
+        {coderKeys.length > 0 && (
+          <ul className="space-y-2">
+            {coderKeys.map((key) => (
+              <li key={key.id} className="flex items-center gap-3 rounded-xl bg-background/60 px-3 py-2.5">
+                <KeyRound className="size-4 shrink-0 text-muted-foreground" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium">{key.name} <code className="ml-1 text-muted-foreground">{key.key_prefix}</code></p>
+                  <p className="text-[10px] text-muted-foreground">Created {formatDate(key.created_at)} · Last used {formatDate(key.last_used_at)}</p>
+                </div>
+                <Button size="sm" variant="ghost" disabled={coderKeyBusy} onClick={() => void revokeCoderKey(key.id)}>
+                  <Trash2 className="size-3.5" /><span className="sr-only">Revoke {key.name}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </StudioSurface>
 
       <StudioSurface className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

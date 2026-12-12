@@ -36,6 +36,7 @@ from src.web_studio.routes_social_hub import social_hub_router
 from src.web_studio.routes_universal_studio import universal_studio_router
 from src.web_studio.routes_agentic import agentic_router
 from src.web_studio.routes_auth import auth_router
+from src.web_studio.routes_coder_api import coder_settings_router, openai_compat_router
 from src.web_studio.routes_chatcut import chatcut_router
 from src.web_studio.routes_clips import clips_router
 from src.web_studio.routes_director import director_router
@@ -114,6 +115,8 @@ app.add_middleware(
 
 app.include_router(clips_router)
 app.include_router(auth_router)
+app.include_router(coder_settings_router)
+app.include_router(openai_compat_router)
 app.include_router(tasks_router)
 app.include_router(assets_router)
 app.include_router(media_router)

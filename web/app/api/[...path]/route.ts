@@ -49,6 +49,7 @@ function pickProxyTimeoutMs(method: string, subPath: string): number {
     return 300_000;
   }
   if (
+    low.startsWith("coder-bridge/") ||
     low.startsWith("gpu/") ||
     low.includes("video-models") ||
     low.startsWith("models/") ||

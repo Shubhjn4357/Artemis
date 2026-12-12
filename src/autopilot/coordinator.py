@@ -10,7 +10,7 @@ import uuid
 from typing import Any, Dict, Optional
 
 from src.autopilot.discovery import discover_15_candidates
-from src.autopilot.learning import get_niche_learning_weights
+from src.autopilot.learning import get_niche_learning_weights, sync_youtube_performance_snapshots
 from src.autopilot.publisher import (
     has_deferred_publications,
     publish_artifact_idempotent,
@@ -176,6 +176,22 @@ def run_autopilot_cycle(
     if not force_run and not cfg.get("enabled", False):
         return {"status": "paused", "message": "Autopilot Master Switch is OFF."}
 
+    performance_sync: Dict[str, Any] = {"status": "not_attempted", "checked": 0, "updated": 0, "errors": 0}
+    try:
+        performance_sync = sync_youtube_performance_snapshots(st)
+        if performance_sync.get("status") not in {"no_published_youtube_posts", "up_to_date"}:
+            st.log_event(
+                "LEARN_METRICS_SYNC",
+                f"YouTube performance sync: {performance_sync.get('status')} · {performance_sync.get('updated', 0)} updated · {performance_sync.get('errors', 0)} errors.",
+                level="warning" if performance_sync.get("errors") or performance_sync.get("status") == "connection_required" else "info",
+                payload=performance_sync,
+            )
+    except Exception as exc:
+        # Analytics are optional input to the director; an API outage must not
+        # block research, rendering, or publishing.
+        performance_sync = {"status": "sync_error", "checked": 0, "updated": 0, "errors": 1}
+        st.log_event("LEARN_METRICS_SYNC", f"YouTube analytics unavailable; continuing without new metrics: {exc}", level="warning")
+
     if not skip_publish and cfg.get("auto_publish", True):
         try:
             daily_limit = max(1, int(cfg.get("daily_publish_limit", 1)))
@@ -211,7 +227,7 @@ def run_autopilot_cycle(
             (cycle_id, "running", now),
         )
 
-    checkpoint: Dict[str, Any] = {"cycle_id": cycle_id}
+    checkpoint: Dict[str, Any] = {"cycle_id": cycle_id, "performance_sync": performance_sync}
 
     try:
         # 1. Check if a queued multi-branch opportunity matches current category focus
@@ -696,7 +712,7 @@ def run_autopilot_cycle(
         # platform analytics or a measured performance report arrives.
         st.log_event(
             "LEARN_WAITING_METRICS",
-            "Video completed; niche and style learning will update after observed audience metrics arrive.",
+            "Learning uses observed platform metrics only; new YouTube snapshots are polled at the next Autopilot cycle.",
             job_id=job_id,
         )
         _save_job(
