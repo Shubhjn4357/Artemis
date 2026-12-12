@@ -13,6 +13,8 @@ from src.video_studio.template_recipes import STYLE_TEMPLATES
 
 def recommend_styles_for_prompt(prompt: str) -> List[str]:
     low = prompt.lower()
+    if any(k in low for k in ("biography", "real person", "mystery", "what if", "folklore", "story", "character", "people")):
+        return ["hybrid_2d_3d_story", "history_chapter_doc", "paper_billions_comedy"]
     if any(k in low for k in ("map", "empire", "independence", "border", "colony", "war", "geopolitics")):
         return ["geoglobe_history_map", "oversimplified_satire", "history_chapter_doc"]
     if any(k in low for k in ("bhutan", "himalaya", "kingdom", "ancient", "documentary", "history", "biography")):

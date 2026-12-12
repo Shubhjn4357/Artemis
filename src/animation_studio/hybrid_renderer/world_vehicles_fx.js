@@ -249,7 +249,101 @@ window.WorldVehiclesFX = (function () {
 
   function buildStoryProp(type, t, spec = {}) {
     const g = new THREE.Group();
-    if (type === "earth_spin" || type === "earth_stop") {
+    if (type === "station_sign" || type === "timetable_board") {
+      const isTimetable = type === "timetable_board";
+      const boardW = isTimetable ? 1.05 : 1.25;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(boardW + 0.12, 0.82, 0.12), mat("#B58A49", 0.38, 0.48));
+      frame.position.y = 1.8; frame.castShadow = true; g.add(frame);
+      const face = new THREE.Mesh(new THREE.BoxGeometry(boardW, 0.7, 0.025), mat("#123B43", 0.64));
+      face.position.set(0, 1.8, 0.075); g.add(face);
+      if (isTimetable) {
+        for (let row = 0; row < 4; row++) {
+          const rowMat = mat(row === Math.floor((t * 1.4) % 4) ? "#F2B35F" : "#B8D7D2", 0.8);
+          const line = new THREE.Mesh(new THREE.BoxGeometry(0.64 + (row % 2) * 0.14, 0.035, 0.018), rowMat);
+          line.position.set(-0.04, 2.03 - row * 0.15, 0.096); g.add(line);
+        }
+      } else {
+        const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 128;
+        const cx = canvas.getContext("2d"); cx.fillStyle = "#123B43"; cx.fillRect(0, 0, 512, 128);
+        cx.fillStyle = "#F8F4EA"; cx.font = "bold 52px Arial"; cx.textAlign = "center"; cx.textBaseline = "middle";
+        cx.fillText("PLATFORM 3", 256, 64);
+        const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+        const text = new THREE.Mesh(new THREE.PlaneGeometry(boardW * 0.88, 0.42), new THREE.MeshBasicMaterial({ map: texture, transparent: false }));
+        text.position.set(0, 1.8, 0.093); g.add(text);
+      }
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.45, 0.09), mat("#475569", 0.55, 0.35));
+      post.position.y = 0.68; g.add(post);
+    } else if (type === "parcel_box") {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.62, 0.68), mat("#A9653F", 0.8));
+      box.position.set(0, 0.48, 0); box.castShadow = true; box.receiveShadow = true; g.add(box);
+      const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.64, 0.7), mat("#F2B35F", 0.5));
+      ribbon.position.set(0, 0.49, 0.015); g.add(ribbon);
+      const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.8, -0.32); g.add(lidPivot);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.14, 0.72), mat("#8F4C32", 0.76));
+      lid.position.set(0, 0.02, 0.34); lid.castShadow = true; lidPivot.add(lid);
+      const openP = THREE.MathUtils.clamp((t - Number(spec.event_at_sec || 0)) / 0.45, 0, 1);
+      lidPivot.rotation.x = -1.25 * openP;
+    } else if (type === "signal_light") {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.15, 10), mat("#475569", 0.5, 0.5));
+      pole.position.y = 1.08; pole.castShadow = true; g.add(pole);
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.95, 0.32), mat("#202938", 0.42, 0.35));
+      housing.position.set(0, 1.9, 0.04); g.add(housing);
+      [[1.0, "#EF4444"], [1.9, "#22C55E"]].forEach(([y, colour], index) => {
+        const switched = t >= Number(spec.event_at_sec || 0);
+        const active = switched ? index === 1 : index === 0;
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: active ? 1.8 : 0.08, roughness: 0.25 }));
+        lamp.position.set(0, y, 0.22); g.add(lamp);
+      });
+    } else if (type === "paper_letter" || type === "hardcover_book" || type === "photo_frame") {
+      const isBook = type === "hardcover_book";
+      const isPhoto = type === "photo_frame";
+      const cover = mat(isBook ? "#A64B35" : isPhoto ? "#B58A49" : "#E8DFC9", isBook ? 0.78 : 0.9);
+      const page = mat("#F8F4EA", 0.95);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(isPhoto ? 0.95 : 0.68, isPhoto ? 0.74 : 0.92, isPhoto ? 0.08 : 0.12), cover);
+      body.position.y = 1.05; body.castShadow = true; body.receiveShadow = true; g.add(body);
+      if (!isPhoto) {
+        const pages = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.86, 0.1), page);
+        pages.position.set(0, 1.05, 0.075); pages.castShadow = true; g.add(pages);
+        for (let i = 0; i < 4; i++) {
+          const rule = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.012, 0.008), mat(i === 0 && spec.emphasis === "reveal" ? "#D97706" : "#7B8794", 0.95));
+          rule.position.set(0.02, 1.31 - i * 0.15, 0.13); g.add(rule);
+        }
+      } else {
+        const image = new THREE.Mesh(new THREE.PlaneGeometry(0.63, 0.46), mat("#4C8291", 0.8));
+        image.position.set(0, 1.05, 0.052); g.add(image);
+        const horizon = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.018, 0.01), mat("#F2B35F", 0.8));
+        horizon.position.set(0, 0.98, 0.062); g.add(horizon);
+      }
+      if (isBook) body.rotation.y = -0.12 + Math.sin(t * 1.5) * 0.035;
+    } else if (type === "coffee_mug") {
+      const ceramic = mat("#F4ECDD", 0.22, 0.05);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.5, 24), ceramic);
+      cup.position.y = 0.82; cup.castShadow = true; g.add(cup);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 10, 24, Math.PI), ceramic);
+      handle.position.set(0.25, 0.84, 0); handle.rotation.z = Math.PI / 2; g.add(handle);
+      const drink = new THREE.Mesh(new THREE.CircleGeometry(0.21, 20), mat("#6F432E", 0.25));
+      drink.rotation.x = -Math.PI / 2; drink.position.y = 1.075; g.add(drink);
+      cup.rotation.z = Math.sin(t * 1.8) * 0.045;
+    } else if (type === "phone_screen") {
+      const phone = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.88, 0.075), mat("#202938", 0.28, 0.45));
+      phone.position.y = 1.05; phone.rotation.z = Math.sin(t * 1.2) * 0.035; phone.castShadow = true; g.add(phone);
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.72), mat("#5BC0BE", 0.2, 0.1));
+      screen.position.set(0, 1.06, 0.041); g.add(screen);
+      const signal = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.025, 0.008), mat("#F2B35F", 0.25));
+      signal.position.set(0, 1.16 + Math.sin(t * 4) * 0.04, 0.047); g.add(signal);
+    } else if (type === "clock_face") {
+      const caseMat = mat("#B58A49", 0.28, 0.58);
+      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.09, 32), caseMat);
+      dial.rotation.x = Math.PI / 2; dial.position.y = 1.15; dial.castShadow = true; g.add(dial);
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.35, 32), mat("#F8F4EA", 0.5));
+      face.position.set(0, 1.15, 0.052); g.add(face);
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.23, 0.012), mat("#1F2937", 0.45));
+      const eventAt = Number(spec.event_at_sec || 0);
+      const handTime = spec.event_kind === "stop" ? Math.min(t, eventAt) : spec.event_kind === "start" ? Math.max(0, t - eventAt) : t;
+      hand.position.set(0, 1.25, 0.061); hand.rotation.z = -handTime * 2.4; g.add(hand);
+      const minuteHand = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.16, 0.012), mat("#A64B35", 0.45));
+      minuteHand.position.set(0.075, 1.15, 0.064); minuteHand.rotation.z = 0.85; g.add(minuteHand);
+    } else if (type === "earth_spin" || type === "earth_stop") {
       // Procedural Earth with ocean, continents & atmosphere glow
       const c = document.createElement("canvas");
       c.width = 256; c.height = 128;

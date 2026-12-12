@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import re
 import subprocess
 import time
 import uuid
@@ -216,6 +217,24 @@ def render_blocktoon_episode(episode: Dict[str, Any], width: int = 1080, height:
             if pcm.ndim > 1:
                 pcm = pcm.mean(axis=1)
             ldur = len(pcm) / float(sample_rate)
+        # Place each prop's state change near the word that refers to it, using
+        # the actual synthesized dialogue duration rather than a fixed scene delay.
+        spoken_words = [w.lower() for w in re.findall(r"[\w']+", str(dlg.get("text") or ""))]
+        action_words = {
+            "stop": ("stop", "stops", "stopped", "freeze", "freezes", "halt"),
+            "start": ("wind", "winds", "start", "starts", "moving", "move"),
+            "open": ("open", "opens", "opened", "unlock", "unlocks", "lift", "lifts"),
+            "light": ("light", "lights", "illuminate", "illuminates", "glow", "glows"),
+            "compare": ("compare", "compares", "check", "checks", "read", "reads", "timetable", "inside"),
+            "reveal": ("find", "finds", "hear", "hears", "follow", "follows", "reveal", "reveals"),
+        }
+        for prop in sc.get("story_props") or []:
+            kind = str(prop.get("event_kind") or "reveal")
+            triggers = action_words.get(kind, ())
+            word_index = next((i for i, word in enumerate(spoken_words) if word in triggers), None)
+            ratio = (word_index / max(1, len(spoken_words) - 1)) if word_index is not None else 0.42
+            cue_sec = dialogue_at + ldur * ratio
+            prop["event_at_sec"] = round(min(max(0.0, cue_sec), max(0.0, allocated_dur - 0.15)), 3)
         sc["dur"] = allocated_dur
         i0 = int((cursor + dialogue_at) * SR)
         needed = i0 + len(pcm)
@@ -238,6 +257,10 @@ def render_blocktoon_episode(episode: Dict[str, Any], width: int = 1080, height:
             "dialogue_end_sec": round(cursor + dialogue_at + ldur, 3),
             "audio_speed_factor": round(rate_factor, 3),
             "caption_text": dlg["text"],
+            "visual_cues": [
+                {"prop_type": str(prop.get("type") or ""), "event": str(prop.get("event_kind") or ""), "at_sec": float(prop.get("event_at_sec") or 0.0)}
+                for prop in (sc.get("story_props") or [])
+            ],
         })
         cursor += sc["dur"]
 

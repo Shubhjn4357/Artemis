@@ -78,6 +78,8 @@ export interface AutomationStatusResponse {
   config: AutomationConfig;
   ui_status: string;
   cycle_running: boolean;
+  /** True only while a cycle is actively working, excluding scheduled quota/interval waits. */
+  cycle_processing: boolean;
   runtime?: {
     instance_id: string;
     pid: number;
@@ -114,6 +116,13 @@ export interface AutomationStatusResponse {
         status?: string;
         fallback_history?: Array<{ provider?: string; error?: string; reason?: string }>;
       }>;
+      render_details?: {
+        renderer?: string;
+        model_usage?: string;
+        preview_available?: boolean;
+        synced_scenes?: number;
+        visual_cue_count?: number;
+      };
       render_progress?: {
         completed_scenes?: number;
         total_scenes?: number;

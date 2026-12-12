@@ -122,6 +122,13 @@ def render_canvas_story_track(
                     "duration_sec": dur,
                     "purpose": sc.get("purpose", "beat"),
                     "narration": sc.get("narration", sc.get("caption_text", "")),
+                    "action": sc.get("action", ""),
+                    "location": sc.get("location", ""),
+                    "props": sc.get("props", []),
+                    "emotion": sc.get("emotion", "curious"),
+                    "visual_direction": sc.get("visual_direction", ""),
+                    "motion_plan": sc.get("motion_plan", {}),
+                    "camera": sc.get("camera", {}),
                 }
                 for f_idx in range(n_frames):
                     lt = f_idx / float(fps)

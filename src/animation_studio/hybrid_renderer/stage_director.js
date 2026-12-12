@@ -202,6 +202,24 @@ window.HybridDirector = (function () {
     actors.forEach((a) => {
       const rig = blocktoonChars[a.char];
       if (!rig) return;
+      if (shot.flat_character) {
+        if (!rig.root.userData.paperCutoutReady) {
+          rig.root.traverse((node) => {
+            if (!node.isMesh || !node.material) return;
+            const source = Array.isArray(node.material) ? node.material[0] : node.material;
+            const color = source.color ? source.color.clone() : new THREE.Color("#e8dfd0");
+            const toon = new THREE.MeshToonMaterial({ color, side: THREE.DoubleSide });
+            node.material = Array.isArray(node.material) ? node.material.map(() => toon.clone()) : toon;
+            node.castShadow = false;
+          });
+          rig.root.userData.paperCutoutReady = true;
+        }
+        // A thin, flat-shaded rig keeps the cast visually illustrated while
+        // leaving the location, props, parallax and camera fully 3D.
+        rig.root.scale.set(1, 1, 0.09);
+      } else {
+        rig.root.scale.set(1, 1, 1);
+      }
       rig.root.visible = true;
       const pos = a.pos || [0, 0, 0];
       const toPos = a.to_pos || pos;

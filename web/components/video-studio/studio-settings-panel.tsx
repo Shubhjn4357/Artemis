@@ -7,7 +7,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { CaptionStylePicker } from "@/components/video-studio/caption-style-picker";
 import { AnimationRefSelector } from "@/components/video-studio/animation-ref-selector";
-import { StyleRecipePicker } from "@/components/video-studio/style-recipe-picker";
 import { VoicePickerDialog } from "@/components/video-studio/voice-picker-dialog";
 import { pickBestVoiceForLanguage } from "@/lib/voice-catalog-fallback";
 import type { CaptionStyleItem, StyleTemplateItem, VideoProductionConfig, VoiceOption } from "@/lib/video-studio-types";
@@ -156,15 +155,7 @@ export function StudioSettingsPanel({
         </div>
       </div>
 
-      {/* Style Template Preview */}
       <div className="space-y-2">
-        <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Visual Style Recipe</Label>
-        <StyleRecipePicker
-          styles={styles}
-          selectedId={config.visual_style.template_id}
-          disabled={disabled}
-          onSelect={(v) => onChange({ ...config, visual_style: { ...config.visual_style, template_id: v } })}
-        />
         {selectedStyle && (
           <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2.5">
             <p className="text-xs text-muted-foreground leading-relaxed">{selectedStyle.description}</p>

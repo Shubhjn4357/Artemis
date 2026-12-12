@@ -148,6 +148,9 @@ class ThreeJsEngine(BaseVideoEngine):
             except Exception as forma_exc:
                 forma_note = f"Forma prop export failed; native Three.js geometry will render instead ({type(forma_exc).__name__})."
 
+            from src.reusable_studio.world_catalog import reusable_world_plan
+
+            hybrid_paper_cast = visual_identity.art_direction.lower().replace(" ", "_") == "hybrid_2d_3d_story"
             episode_scenes = []
             for index, scene in enumerate(storyboard.scenes):
                 # Story reels represent one protagonist throughout the timeline.
@@ -158,8 +161,44 @@ class ThreeJsEngine(BaseVideoEngine):
                 visual_text = " ".join(str(scene.visual.get(key) or "") for key in ("environment", "subject", "prompt_context"))
                 context_text = f"{scene.purpose} {visual_text}".lower()
                 camera_preset, camera_movement = _camera_options(scene.camera or {})
-                clip = "wave" if index == 0 else "point" if any(k in context_text for k in ("reveal", "discover", "show", "explain")) else "think" if any(k in context_text for k in ("mystery", "question", "wonder")) else "gesture"
-                emotion = "surprised" if any(k in context_text for k in ("reveal", "twist", "shock")) else "curious" if any(k in context_text for k in ("mystery", "discover", "question")) else "happy"
+                if hybrid_paper_cast:
+                    # Compose the world before cutting closer to story clues;
+                    # the generic planner's close-up defaults otherwise crop
+                    # the environment and make character/prop collisions look worse.
+                    purpose = str(scene.purpose or "").lower()
+                    if any(key in purpose for key in ("hook", "opening", "premise")):
+                        camera_preset = "establishing"
+                    elif any(key in purpose for key in ("context", "establish", "journey", "consequence", "payoff", "ending")):
+                        camera_preset = "wide"
+                    elif any(key in purpose for key in ("reveal", "detail", "clue", "turn")):
+                        camera_preset = "medium_close_up"
+                    else:
+                        camera_preset = "medium"
+                environment_id = _choose_environment(f"{context_text} {context}")
+                world_plan = reusable_world_plan(brief.project_id, environment_id)
+                action_text = str(scene.visual.get("action") or "").lower()
+                clip = "walk" if any(k in action_text for k in ("walk", "cross", "travel", "run")) else "point" if any(k in f"{context_text} {action_text}" for k in ("reveal", "discover", "show", "explain", "point", "hold")) else "think" if any(k in context_text for k in ("mystery", "question", "wonder")) else "gesture"
+                emotion = str(scene.visual.get("emotion") or "").lower() or ("surprised" if any(k in context_text for k in ("reveal", "twist", "shock")) else "curious" if any(k in context_text for k in ("mystery", "discover", "question")) else "happy")
+                prop_map = (
+                    ("station_sign", ("platform sign", "station sign", "arrival board", "platform number")),
+                    ("timetable_board", ("timetable", "schedule", "departure board")),
+                    ("signal_light", ("signal", "rail signal", "warning light")),
+                    ("parcel_box", ("parcel", "package", "box")),
+                    ("paper_letter", ("letter", "document", "page", "note")),
+                    ("hardcover_book", ("book", "notebook", "journal")),
+                    ("photo_frame", ("photo", "picture", "portrait", "frame")),
+                    ("coffee_mug", ("mug", "cup", "coffee", "tea")),
+                    ("phone_screen", ("phone", "mobile", "smartphone", "screen")),
+                    ("clock_face", ("clock", "watch", "timer", "chronometer")),
+                )
+                prop_labels = scene.visual.get("props") if isinstance(scene.visual.get("props"), list) else []
+                story_props = []
+                for prop_index, label in enumerate(prop_labels[:2]):
+                    label_low = str(label).lower()
+                    prop_type = next((kind for kind, terms in prop_map if any(term in label_low for term in terms)), "paper_letter" if any(term in label_low for term in ("paper", "letter", "document", "page", "note")) else "clock_face")
+                    action_kind = "stop" if any(k in action_text for k in ("stop", "freeze", "halt")) else "start" if any(k in action_text for k in ("wind", "start", "set moving")) else "open" if any(k in action_text for k in ("open", "unlock", "lift")) else "light" if any(k in action_text for k in ("light", "illuminate", "switch on")) else "compare" if any(k in action_text for k in ("compare", "check", "read")) else "reveal"
+                    prop_event = "light" if prop_type == "signal_light" else "open" if prop_type == "parcel_box" else action_kind
+                    story_props.append({"type": prop_type, "pos": [-0.62 + prop_index * 0.92, 0.0, -0.95], "scale": 0.52, "emphasis": prop_event, "event_kind": prop_event})
                 glb_assets = []
                 if forma_asset:
                     glb_assets.append({
@@ -172,16 +211,20 @@ class ThreeJsEngine(BaseVideoEngine):
                     "id": scene.id,
                     # Keep a story's shared location and protagonist consistent
                     # even when an individual fallback beat omits the setting.
-                    "env": _choose_environment(f"{context_text} {context}"),
+                    "env": environment_id,
+                    **({"world": world_plan} if world_plan else {}),
                     "mood": "blocktoon_dusk" if visual_identity.lighting_model.startswith("dramatic") else "blocktoon_daylight",
+                    "flat_character": hybrid_paper_cast,
                     "camera_preset": camera_preset,
                     "camera_movement": camera_movement,
+                    "focus": [round(sum(p["pos"][0] for p in story_props) / (2 * len(story_props)), 3), 0.0, -0.42] if story_props else [0.0, 0.0, 0.0],
+                    "action": action_text,
                     "dur": max(1.5, round(scene.end - scene.start, 2)),
                     "actors": [{"char": actor_id, "pos": [0.0, 0.0, 0.0], "clip": clip, "emotion": emotion}],
                     "dialogue": [{"char": actor_id, "text": narration, "at": 0.2}],
                     "voice": cast_by_id[actor_id].get("voice", {}),
                     "glb_assets": glb_assets,
-                    "vehicles": [], "story_props": [],
+                    "vehicles": [], "story_props": story_props,
                     "sub_config": {"style": "tech_lime", "yRatio": 0.76, "maxWordsPerLine": 3, "sizeRatio": 0.027},
                 })
 
@@ -202,7 +245,7 @@ class ThreeJsEngine(BaseVideoEngine):
                 cover_path=str(preview_path) if preview_path.is_file() else "",
                 width=brief.width, height=brief.height, fps=brief.fps,
                 duration_sec=float(sum(scene["dur"] for scene in episode_scenes)),
-                metadata={**prep, "viewer_html": str(THREEJS_VIEWER_HTML), "renderer": "threejs_webgl_playwright_ffmpeg", "forma_asset": forma_asset or {}, "forma_status": forma_note, "model_usage": "none", "preview_path": str(preview_path), "scene_audio_sync": sync_manifest},
+                metadata={**prep, "viewer_html": str(THREEJS_VIEWER_HTML), "renderer": "threejs_webgl_playwright_ffmpeg", "character_rendering": "flat-shaded thin paper-cutout rig" if hybrid_paper_cast else "stylized 3D rig", "forma_asset": forma_asset or {}, "forma_status": forma_note, "model_usage": "none", "preview_path": str(preview_path), "scene_audio_sync": sync_manifest},
             )
         except Exception as exc:
             debug: Dict[str, Any] = {

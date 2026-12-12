@@ -292,6 +292,9 @@ async def get_automation_status():
             "config": cfg,
             "ui_status": ui_status,
             "cycle_running": _cycle_running,
+            # A scheduler thread remains alive while sleeping for the next quota
+            # reset/research interval. That is not an active video or publish job.
+            "cycle_processing": bool(_cycle_running and not _cycle_wait_reason),
             "runtime": {
                 "instance_id": _runtime_instance_id,
                 "pid": os.getpid(),

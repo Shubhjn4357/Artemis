@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ExportCenterDialog } from "@/components/video-studio/export-center-dialog";
 import { ProductionPlanCard } from "@/components/video-studio/production-plan-card";
 import { StudioSettingsPanel } from "@/components/video-studio/studio-settings-panel";
+import { TemplateStyleShelf } from "@/components/video-studio/template-style-shelf";
 import { getBackendRequestHeaders } from "@/lib/backend-url-client";
 import { pickBestVoiceForLanguage } from "@/lib/voice-catalog-fallback";
 import { Badge } from "@/components/ui/badge";
@@ -180,7 +181,11 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
       }
       if (sRes.ok) {
         const list = ((await sRes.json()) as { styles?: StyleTemplateItem[] }).styles ?? [];
-        if (list.length > 0) setStyles(list);
+        if (list.length > 0) {
+          const merged = new Map(DEFAULT_STYLES.map((style) => [style.template_id, style]));
+          for (const style of list) merged.set(style.template_id, { ...merged.get(style.template_id), ...style });
+          setStyles(Array.from(merged.values()));
+        }
       }
       if (cRes.ok) {
         const list = ((await cRes.json()) as { captions?: CaptionStyleItem[] }).captions ?? [];
@@ -579,6 +584,24 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
 
         {/* Scrollable Chat + Preview Feed */}
         <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-4 space-y-4 max-w-4xl w-full mx-auto">
+          <TemplateStyleShelf
+            styles={styles}
+            selectedId={draftConfig.visual_style.template_id}
+            disabled={busy || isGenerating}
+            onSelect={(templateId) => setDraftConfig((current) => ({
+              ...current,
+              visual_style: { ...current.visual_style, template_id: templateId },
+            }))}
+          />
+          <details className="group rounded-xl border border-border bg-card/50">
+            <summary className="cursor-pointer list-none px-4 py-3 text-xs font-semibold marker:hidden">
+              <span className="flex items-center justify-between">Customize selected template <span className="text-[10px] font-medium text-muted-foreground group-open:hidden">Show</span><span className="hidden text-[10px] font-medium text-muted-foreground group-open:inline">Hide</span></span>
+              <span className="mt-1 block text-[10px] font-normal text-muted-foreground">Voice, length, captions, camera and rendering options</span>
+            </summary>
+            <div className="border-t border-border p-4">
+              <StudioSettingsPanel config={draftConfig} voices={voices} styles={styles} captionStyles={captionStyles} onChange={handleConfigChange} disabled={busy || isGenerating} />
+            </div>
+          </details>
           {!activeProject && (
             <div className="py-10 space-y-6">
               <div className="space-y-2">
@@ -588,6 +611,11 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
                 <p className="text-sm text-muted-foreground max-w-xl">
                   Start with an idea, attach references if helpful, preview the script & storyboard, and iterate conversationally.
                 </p>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <span className="size-2 rounded-full bg-primary" />
+                Selected: <span className="font-semibold text-foreground">{styles.find((style) => style.template_id === draftConfig.visual_style.template_id)?.name ?? "Choose a style"}</span>
+                <span>· Add your topic below, then click the arrow to build its story and preview.</span>
               </div>
               <div className="grid gap-2.5 sm:grid-cols-3">
                 {QUICK_PROMPTS.map((q) => (
@@ -924,19 +952,22 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
 
       {/* Right Desktop Contextual Settings Drawer */}
       <aside className="hidden xl:flex w-80 shrink-0 flex-col border-l border-border bg-card/40 p-5 overflow-y-auto">
-        <div className="flex items-center justify-between pb-3 mb-3 border-b border-border">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Production Configuration
-          </h2>
-        </div>
-        <StudioSettingsPanel
-          config={draftConfig}
-          voices={voices}
-          styles={styles}
-          captionStyles={captionStyles}
-          onChange={handleConfigChange}
-          disabled={busy || isGenerating}
-        />
+        <details className="group">
+          <summary className="cursor-pointer list-none border-b border-border pb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground marker:hidden">
+            <span className="flex items-center justify-between">Customize video <span className="text-[10px] font-medium normal-case tracking-normal group-open:hidden">Show</span><span className="hidden text-[10px] font-medium normal-case tracking-normal group-open:inline">Hide</span></span>
+            <span className="mt-1 block text-[10px] font-normal normal-case tracking-normal">Voice, length, captions, camera and rendering options</span>
+          </summary>
+          <div className="pt-4">
+            <StudioSettingsPanel
+              config={draftConfig}
+              voices={voices}
+              styles={styles}
+              captionStyles={captionStyles}
+              onChange={handleConfigChange}
+              disabled={busy || isGenerating}
+            />
+          </div>
+        </details>
       </aside>
 
       {activeProject && activeVersion && (

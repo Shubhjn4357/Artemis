@@ -46,8 +46,9 @@ export async function GET(req: NextRequest) {
       }
 
       if (autoRes && autoRes.ok) {
-        const aData = (await autoRes.json()) as { latest_job?: Record<string, unknown> | null; cycle_running?: boolean };
-        if (aData.cycle_running || aData.latest_job?.status === "running") {
+        const aData = (await autoRes.json()) as { latest_job?: Record<string, unknown> | null; cycle_running?: boolean; cycle_processing?: boolean };
+        const autopilotProcessing = aData.cycle_processing ?? aData.latest_job?.status === "running";
+        if (autopilotProcessing || aData.latest_job?.status === "running") {
           activeCount += 1;
           const jobObj = {
             id: String(aData.latest_job?.id || "autopilot"),

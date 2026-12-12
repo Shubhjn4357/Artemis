@@ -108,7 +108,7 @@ export function AutopilotDashboard() {
   const st = data?.status;
   const enabled = Boolean(st?.config?.enabled);
   const uiStatus = bundleOffline || data?.offline ? "Backend Sleeping / Offline" : st?.ui_status || "Paused";
-  const isRunning = Boolean(st?.cycle_running || st?.latest_job?.status === "running");
+  const isRunning = Boolean(st?.cycle_processing ?? st?.latest_job?.status === "running");
   const candidates = data?.candidates ?? [];
   const nextOpp = data?.opportunities?.[0] ?? null;
 
@@ -275,6 +275,13 @@ export function AutopilotDashboard() {
                       <p>
                         Render: {st.live_pipeline.creative_plan.render_progress.completed_scenes ?? 0}/{st.live_pipeline.creative_plan.render_progress.total_scenes ?? st.live_pipeline.creative_plan.scene_count ?? 0} scenes · {st.live_pipeline.creative_plan.render_progress.status || "waiting"}
                         {st.live_pipeline.creative_plan.render_progress.current_scene_id ? ` · Current: ${st.live_pipeline.creative_plan.render_progress.current_scene_id}` : ""}
+                      </p>
+                    ) : null}
+                    {st.live_pipeline.creative_plan.render_details ? (
+                      <p>
+                        Production: {st.live_pipeline.creative_plan.render_details.renderer || "auto route"} · {st.live_pipeline.creative_plan.render_details.model_usage === "none" ? "local code render; no generative video API" : "model routed"}
+                        {st.live_pipeline.creative_plan.render_details.synced_scenes ? ` · ${st.live_pipeline.creative_plan.render_details.synced_scenes} dialogue-synced scenes` : ""}
+                        {st.live_pipeline.creative_plan.render_details.visual_cue_count ? ` · ${st.live_pipeline.creative_plan.render_details.visual_cue_count} speech-timed visual cues` : ""}
                       </p>
                     ) : null}
                     {st.live_pipeline.creative_plan.creative_brief ? (

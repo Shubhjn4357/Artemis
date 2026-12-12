@@ -71,6 +71,7 @@ def prepare_production_blueprint(
     variation_seed: int = 0,
     interactive_chat: bool = False,
     story_mode: str = "auto",
+    research_context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Executes Creative Production Intelligence before rendering:
@@ -89,6 +90,23 @@ def prepare_production_blueprint(
         aspect_ratio=aspect_ratio,
     )
     research = gather_live_research(intent.clean_topic)
+    context = research_context if isinstance(research_context, dict) else {}
+    evidence_rows = context.get("evidence") if isinstance(context.get("evidence"), list) else []
+    evidence_facts: List[str] = []
+    evidence_urls: List[str] = []
+    for item in evidence_rows[:8]:
+        if not isinstance(item, dict):
+            continue
+        title = " ".join(str(item.get("title") or "").split())
+        detail = " ".join(str(item.get("description") or item.get("summary") or item.get("snippet") or "").split())
+        fact = f"{title}: {detail}".strip(": ") if detail else title
+        if 24 <= len(fact) <= 300 and fact not in evidence_facts:
+            evidence_facts.append(fact)
+        url = str(item.get("url") or "").strip()
+        if url and url not in evidence_urls:
+            evidence_urls.append(url)
+    research["facts"] = (evidence_facts + [f for f in research.get("facts", []) if f not in evidence_facts])[:8]
+    research["sources"] = list(dict.fromkeys([*evidence_urls, *research.get("sources", [])]))[:8]
     d_store.log_agent_event(
         project_id=project_id,
         job_id=plan_job_id,
@@ -113,6 +131,7 @@ def prepare_production_blueprint(
         variation_seed=variation_seed,
         interactive_chat=interactive_chat,
         story_mode=story_mode,
+        story_direction=str(context.get("story_direction") or ""),
     )
     d_store.log_agent_event(
         project_id=project_id,

@@ -6,6 +6,7 @@ Implements exact 100-point rubric, hard copyright gate, penalties, and 3-angle c
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any, Dict, List
 
@@ -89,6 +90,61 @@ def _select_content_format(niche_name: str, batch: str) -> str:
     return "viral_explainer"
 
 
+def _story_angle_for_candidate(candidate: Dict[str, Any]) -> Dict[str, Any]:
+    """Choose a story frame from the source shape; never turn every title into a what-if."""
+    topic = str(candidate.get("top_topic") or candidate.get("topic") or candidate.get("niche_name") or "the subject").strip()
+    niche = str(candidate.get("niche_name") or "").lower()
+    category = str(candidate.get("category") or "").lower()
+    mode = str(candidate.get("story_mode") or "auto").lower()
+    evidence = candidate.get("evidence") if isinstance(candidate.get("evidence"), list) else []
+    evidence_details = []
+    for row in evidence:
+        if not isinstance(row, dict):
+            continue
+        detail = " ".join(str(row.get("description") or row.get("summary") or row.get("snippet") or row.get("title") or "").split())
+        if len(detail) >= 35 and detail not in evidence_details:
+            evidence_details.append(detail)
+    first_detail = evidence_details[0][:125].rstrip(" .,;:") if evidence_details else ""
+    list_like = bool(re.search(r"\b(?:top|best|greatest|worst|ranked|ranking|list|\d{1,3})\b", topic, re.I))
+    explicit_hypothetical = mode in {"fantasy", "original_fiction"} or bool(re.search(r"\b(?:what if|imagine|suppose)\b", topic, re.I))
+
+    if list_like:
+        return {
+            "id": "angle-list-reveal",
+            "title": "What the list reveals",
+            "hook": f"{topic}: what makes an entry earn its place, and what does the ranking leave out?",
+            "progression": "State the list's actual premise -> compare two sourced entries -> reveal the ranking criterion or tradeoff -> give a clear takeaway",
+            "score": 90,
+            "story_frame": "source_backed_list",
+        }
+    if explicit_hypothetical:
+        return {
+            "id": "angle-causal-what-if",
+            "title": "A consequence-driven what-if",
+            "hook": f"If {topic} happened tomorrow, what would break first?",
+            "progression": "Concrete first change -> test the rule -> escalating consequence -> evidence-based reveal -> payoff",
+            "score": 90,
+            "story_frame": "explicit_what_if",
+        }
+    if any(term in niche for term in ("biography", "real person", "human story", "community")) or "human" in category:
+        return {
+            "id": "angle-human-turning-point",
+            "title": "The sourced human story",
+            "hook": (f"{topic}: {first_detail}. What does the record show next?" if first_detail else f"What can verified sources establish about {topic}—and what remains unknown?"),
+            "progression": (f"Open on the sourced detail: {first_detail} -> connect only corroborated context -> identify the documented consequence -> close on what the evidence supports" if first_detail else "Establish only facts supported by available sources -> do not invent a turning point -> end by stating what needs corroboration"),
+            "score": 89,
+            "story_frame": "documented_human_story",
+        }
+    return {
+        "id": "angle-source-backed-reveal",
+        "title": "The source-backed reveal",
+            "hook": (f"{topic}: {first_detail}. What does that detail change?" if first_detail else f"What can the available sources actually establish about {topic}?"),
+            "progression": (f"Open with the source detail: {first_detail} -> add corroborating context -> trace only supported implications -> close on a concise takeaway" if first_detail else "Start with the available evidence -> separate confirmed facts from unanswered questions -> finish without inventing missing context"),
+        "score": 88,
+        "story_frame": "source_backed_reveal",
+    }
+
+
 def run_three_stage_tournament(
     store: AutopilotStore,
     cycle_id: str,
@@ -154,32 +210,12 @@ def run_three_stage_tournament(
                 (item["score"], stage_reached, item["id"]),
             )
 
-    # Generate 3 distinct story angles for the winning topic
+    # Select a source-shape-aware angle. A listicle or biography must not be
+    # rewritten as a fake physics hypothetical just because angle B scored 92.
     topic = winner.get("top_topic") or f"The breakthrough reshaping {winner['niche_name']}"
-    angles = [
-        {
-            "id": "angle-a",
-            "title": "40-Second Core Breakdown",
-            "hook": f"Nobody expected this {winner['niche_name']} shift to happen so fast.",
-            "progression": "Hook -> Discovery -> Why it matters -> Clear payoff",
-            "score": 88,
-        },
-        {
-            "id": "angle-b",
-            "title": "What-If Consequence Scenario",
-            "hook": f"What happens if {topic[:45]} scales everywhere tomorrow?",
-            "progression": "Question -> Visual simulation -> Escalation -> Conclusion",
-            "score": 92,
-        },
-        {
-            "id": "angle-c",
-            "title": "Hidden Detail Nobody Noticed",
-            "hook": f"3 overlooked truths inside {winner['niche_name']} right now.",
-            "progression": "Pattern interrupt -> 3 rapid reveals -> Loop back",
-            "score": 86,
-        },
-    ]
-    selected_angle = max(angles, key=lambda a: a["score"])
+    selected_angle = _story_angle_for_candidate(winner)
+    selected_angle["research_evidence"] = winner.get("evidence", [])
+    angles = [selected_angle]
 
     opp_id = f"opp-{uuid.uuid4().hex[:8]}"
     opportunity = {
@@ -190,6 +226,7 @@ def run_three_stage_tournament(
         "selected_format": winner["selected_format"],
         "selected_angle": selected_angle,
         "alternatives": [a for a in angles if a["id"] != selected_angle["id"]],
+        "research_evidence": winner.get("evidence", []),
         "expected_duration_sec": 42,
     }
     # Collect top winner from EACH branch (A, B, C) followed by all other eligible ranked topics (non-repetitive)
@@ -211,10 +248,9 @@ def run_three_stage_tournament(
             if idx > 0 and cand_topic.strip().lower() in recent_topics:
                 continue
             cand_opp_id = opp_id if idx == 0 else f"opp-{uuid.uuid4().hex[:8]}"
-            cand_angle = {
-                **selected_angle,
-                "hook": f"What happens if {cand_topic[:55]} changes everything?",
-            } if idx > 0 else selected_angle
+            cand_angle = selected_angle if idx == 0 else _story_angle_for_candidate(cand)
+            if idx > 0:
+                cand_angle["research_evidence"] = cand.get("evidence", [])
             cand_alts = opportunity["alternatives"] if idx == 0 else []
             cand_status = "selected" if idx == 0 else "queued"
             conn.execute(

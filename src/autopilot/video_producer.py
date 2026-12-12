@@ -438,6 +438,49 @@ def produce_vertical_reel(
     progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """Produces a template-styled 30fps H.264/AAC MP4 video locked to MasterTimeline & Character Bible."""
+    # The selected hybrid story recipe is an explicit code-rendering request:
+    # render its flat cast inside the reusable Three.js world rather than
+    # silently substituting the legacy 2D card track or a paid video model.
+    if str(story_plan.get("visual_style") or story_plan.get("format_type") or "").strip().lower() == "hybrid_2d_3d_story":
+        from src.universal_studio.engines.threejs_engine import ThreeJsEngine
+        from src.universal_studio.planner import classify_and_plan
+        from src.universal_studio.schemas import StudioProjectRequest
+
+        aspect_ratio = str(story_plan.get("aspect_ratio") or "9:16")
+        language = str(story_plan.get("language") or "en")
+        request = StudioProjectRequest(
+            prompt=f"{story_plan.get('topic') or story_plan.get('title') or 'Original animated story'}. Story mode: {story_plan.get('story_mode') or 'auto'}.",
+            title=str(story_plan.get("title") or story_plan.get("topic") or "Autopilot story"),
+            platform="youtube_shorts" if aspect_ratio == "9:16" else "youtube",
+            aspect_ratio=aspect_ratio,
+            duration_sec=int(story_plan.get("total_duration_sec") or 42),
+            language=language,
+            preferred_engine="threejs",
+            visual_style_id="hybrid_2d_3d_story",
+            character_preset=str(story_plan.get("character_preset") or "paper_billions_hero"),
+            character_guidance=str(story_plan.get("character_profile") or ""),
+            story_mode=str(story_plan.get("story_mode") or "auto"),
+            project_id=f"autopilot_{job_id}",
+        )
+        brief, visual_identity, storyboard = classify_and_plan(request, prepared_plan=story_plan)
+        engine = ThreeJsEngine()
+        if not engine.is_available():
+            raise RuntimeError("The selected 2D Cast · 3D World renderer is unavailable: " + ", ".join(engine.missing_dependencies()))
+        rendered = engine.render(engine_project_dir := (WORKSPACE_DIR / "studio_projects" / brief.project_id), brief, visual_identity, storyboard)
+        if rendered.status != "rendered" or not rendered.output_path:
+            detail = rendered.error or rendered.missing_dependency or rendered.metadata.get("auto_debug") or rendered.status
+            raise RuntimeError(f"Local Three.js story render failed: {detail}")
+        return {
+            "artifact_id": f"art-{uuid.uuid4().hex[:8]}",
+            "file_path": rendered.output_path,
+            "width": rendered.width or brief.width,
+            "height": rendered.height or brief.height,
+            "duration_seconds": rendered.duration_sec or brief.target_duration_sec,
+            "asset_ids": [],
+            "model_history": [{"scene_id": scene.id, "actual_engine": "threejs_webgl", "model_id": "local_procedural_world", "status": "rendered"} for scene in storyboard.scenes],
+            "render_metadata": rendered.metadata,
+        }
+
     # Route character-driven stories & Director blueprints through unified timeline orchestrator (no abstract stock fallback)
     if (
         story_plan.get("production_mode") == "character_driven_story"

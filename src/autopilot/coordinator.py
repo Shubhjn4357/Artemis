@@ -108,6 +108,16 @@ def _record_render_telemetry(creative_plan: Dict[str, Any], produced: Dict[str, 
     ]
     creative_plan["actual_scene_engines"] = clean_rows
     creative_plan["actual_engines"] = sorted({row["engine"] for row in clean_rows if row["status"] == "rendered"})
+    render_meta = produced.get("render_metadata") if isinstance(produced.get("render_metadata"), dict) else {}
+    audio_sync = render_meta.get("scene_audio_sync") if isinstance(render_meta.get("scene_audio_sync"), dict) else {}
+    sync_scenes = audio_sync.get("scenes") if isinstance(audio_sync.get("scenes"), list) else []
+    creative_plan["render_details"] = {
+        "renderer": str(render_meta.get("renderer") or (clean_rows[0]["engine"] if clean_rows else "unknown")),
+        "model_usage": str(render_meta.get("model_usage") or "provider_routed"),
+        "preview_available": bool(render_meta.get("preview_path") or produced.get("preview_path")),
+        "synced_scenes": len(sync_scenes),
+        "visual_cue_count": sum(len(scene.get("visual_cues") or []) for scene in sync_scenes if isinstance(scene, dict)),
+    }
     progress = creative_plan.get("render_progress") if isinstance(creative_plan.get("render_progress"), dict) else {}
     creative_plan["render_progress"] = {
         **progress,

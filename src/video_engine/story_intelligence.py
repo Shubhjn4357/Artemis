@@ -185,16 +185,19 @@ def _spoken_beats_for_concept(
         ]
 
     if clean_facts:
-        hook = f"{topic[:1].upper() + topic[1:]} hides one mechanism that changes how you see the whole picture."
+        # A deterministic safety net should tell a small, honest source-led story,
+        # not invent a generic mechanism or claim that disconnected facts cause one another.
+        first = " ".join(clean_facts[0].split())[:150].rstrip(" ,;:")
+        hook = f"One detail in the record about {topic} changes the question. What does the evidence actually show?"
+        fact_rows = clean_facts[:3]
+        next_fact = f"A second verified detail adds context: {' '.join(fact_rows[1].split())[:150].rstrip(' ,;:')}." if len(fact_rows) > 1 else "The collected material gives us no second verified detail yet, so the story keeps that gap visible."
+        final_fact = f"One more cited detail changes the timeline: {' '.join(fact_rows[2].split())[:150].rstrip(' ,;:')}." if len(fact_rows) > 2 else "Without another independent detail, we cannot claim the first fact proves a wider pattern."
         sec_beats = [
-            ("premise", hook, f"looks directly into lens inside bright workshop introducing {topic}", "bright creator study room", ["scale model", "desk lamp"]),
-            ("context", clean_facts[0], f"gestures calmly toward illuminated physical tabletop display of {topic}", "illuminated studio table", ["physical diagram", "scale model"]),
-            ("mechanism", clean_facts[1] if len(clean_facts) > 1 else f"Every visible effect in {topic} traces back to how energy and structure interact step by step.",
-             f"turns side-to-side examining three-dimensional working components of {topic}", "macro studio stage", ["cutaway prop", "directional rim light"]),
-            ("consequence", clean_facts[2] if len(clean_facts) > 2 else f"Once that subtle balance shifts, small changes multiply rapidly across the entire system.",
-             f"steps beside interactive cutaway showing cause-and-effect ripple", "bright analytical bay", ["moving indicator", "annotated frame"]),
-            ("payoff", f"Understanding {topic} isn't memorizing trivia — it's spotting the quiet rule driving every moment.",
-             f"nods warmly in medium portrait framing as key visuals settle behind", "clean studio backdrop", ["warm key light"]),
+            ("hook", hook, f"pulls the source page about {topic} into frame and marks the first concrete detail", "research desk", ["source page", "marker pen"]),
+            ("context", f"The first verified detail is this: {first}.", "pins the cited passage beside a labelled topic card", "document table", ["cited passage", "topic card"]),
+            ("evidence", next_fact, "sets the next cited detail beside the first and traces only what the sources share", "archive wall", ["source cards", "timeline cards"]),
+            ("turn", f"{final_fact} The gap stays visible instead of being filled with an invented link.", "moves the latest citation onto the timeline and leaves unsupported gaps visibly blank", "timeline board", ["citation card", "open timeline"]),
+            ("payoff", f"That is the useful takeaway about {topic}: follow the cited details, and keep the unanswered parts open instead of filling them with guesswork.", "steps back from the connected citations and points to the remaining open question", "source review room", ["connected citations", "open question card"]),
         ]
         return hook, [
             {"purpose": p, "narration": narr, "action": act, "location": loc, "props": props, "emotion": "curious" if i == 0 else "conversational"}
@@ -232,6 +235,7 @@ def validate_and_score_story(
     scenes: List[Dict[str, Any]],
     intent: StoryIntent,
     truth: ConceptTruth,
+    research_facts: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Scores script coherence, concept accuracy, spoken naturalness, visual producibility & originality."""
     narrs = [str(s.get("narration") or "").strip() for s in scenes if isinstance(s, dict) and s.get("narration")]
@@ -241,6 +245,37 @@ def validate_and_score_story(
     failures.extend(find_concept_confusions(full_text, truth))
     if len(narrs) < 3:
         failures.append("Story needs at least 3 coherent spoken scenes.")
+
+    # A valid JSON response is not automatically a usable story. Reject broad,
+    # reusable hooks and scripts that drift away from their selected subject.
+    stop_words = {"what", "when", "where", "which", "with", "from", "into", "that", "this", "those", "these", "their", "they", "about", "story", "real", "true", "series", "video", "short", "all", "time", "the", "and", "for", "are", "was", "were", "has", "have", "how", "why"}
+    topic_terms = [w for w in re.findall(r"[a-z0-9]+", intent.clean_topic.lower()) if len(w) >= 4 and w not in stop_words and not w.isdigit()]
+    topic_hits = {term for term in topic_terms if re.search(rf"\b{re.escape(term)}\b", full_text.lower())}
+    if topic_terms and not topic_hits:
+        failures.append("Story script does not mention or clearly anchor to the selected topic.")
+
+    if research_facts:
+        fact_terms = {
+            term for fact in research_facts for term in re.findall(r"[a-z0-9]+", str(fact).lower())
+            if len(term) >= 5 and term not in stop_words and not term.isdigit()
+        }
+        fact_hits = {term for term in fact_terms if re.search(rf"\b{re.escape(term)}\b", full_text.lower())}
+        if len(fact_hits) < min(3, max(2, len(fact_terms))):
+            failures.append("Story does not use enough specific details from the supplied research; add verified context before rendering.")
+
+    hook = narrs[0] if narrs else ""
+    hook_low = hook.lower()
+    hook_words = hook.split()
+    curiosity_markers = ("?", "but", "yet", "until", "why", "how", "what changed", "the moment", "the detail", "one clue", "turning point", "except", "despite", "because", "imagine", "first clue", "nobody", "the first")
+    if len(hook_words) < 5 or len(hook_words) > 28 or not any(marker in hook_low for marker in curiosity_markers):
+        failures.append("Opening hook is too generic or does not create a clear, concise curiosity gap.")
+    if "scales everywhere tomorrow" in hook_low and not any(term in intent.clean_topic.lower() for term in ("scale", "scales", "what if")):
+        failures.append("Generic 'scales everywhere tomorrow' what-if hook does not match this topic.")
+    purposes = [str(s.get("purpose") or "").lower() for s in scenes if isinstance(s, dict)]
+    if len(set(purposes)) < min(3, len(narrs)):
+        failures.append("Story beats do not have enough distinct narrative jobs.")
+    if purposes and not any(word in purposes[-1] for word in ("payoff", "reveal", "conclusion", "resolve", "ending", "answer")):
+        failures.append("Final scene does not resolve the story or deliver a clear payoff.")
 
     lang_viol = _count_language_violations(narrs, intent.language)
     if lang_viol > 0:
@@ -274,7 +309,7 @@ def validate_and_score_story(
     words = full_text.split()
     avg_len = len(words) / max(1, len(narrs))
     scores = {
-        "topic_relevance": 1.0 if not failures else 0.5,
+        "topic_relevance": 1.0 if topic_hits and not any("topic" in f for f in failures) else 0.35,
         "logical_progression": 1.0 if len(narrs) >= 4 else 0.75,
         "narrative_originality": rep_score,
         "spoken_naturalness": 1.0 if 6 <= avg_len <= 42 else 0.75,
@@ -298,6 +333,7 @@ def _try_llm_story(
     variation_seed: int,
     interactive_chat: bool,
     story_mode: str = "auto",
+    story_direction: str = "",
 ) -> Tuple[Optional[Dict[str, Any]], str]:
     from src.web_studio.llm_script_writer import _call_gemini, _call_ollama, _call_openai_compat, _call_openuncensored
     import os
@@ -337,6 +373,11 @@ def _try_llm_story(
         "- Keep ONE protagonist identity across ALL scenes with specific physical actions (mirror, sidewalk, cafe, rain, etc.), no abstract galaxy particles.\n"
         "- Build a topic-specific causal story, not a generic explainer: open on a concrete mystery or what-if, reveal clues in sequence, raise a consequence, and save the explanation for the final scene.\n"
         "- Make every scene add a new fact, action, or consequence tied to this premise. Avoid reusable hooks and claims unsupported by the cleaned facts.\n"
+        "- The opening must name a concrete subject/detail from the premise and open a real curiosity gap. Never make the whole topic 'scale everywhere tomorrow' unless the user explicitly asks for that what-if.\n"
+        "- Keep each spoken beat as a complete, understandable thought. Connect each new beat causally to the previous beat; do not turn a headline into unrelated generic science.\n"
+        "- Every action must be drawable, show a visible change, and use at least one prop or environment detail that advances this exact story.\n"
+        "- For real stories, use only the supplied source evidence; do not invent a person's motives, quotes, dates, or events. If the evidence is too thin, frame the video as a question or clearly label fiction.\n"
+        f"- Story angle / required progression: {story_direction or 'Choose the most specific source-backed narrative arc for this premise.'}\n"
         f"- Story mode: {mode_rules}\n"
         f"- Write strictly in {intent.language} (~{target_words} spoken words across {target_scenes} scenes) sounding like natural human storytelling."
     )
@@ -389,6 +430,7 @@ def generate_validated_story(
     variation_seed: int = 0,
     interactive_chat: bool = False,
     story_mode: str = "auto",
+    story_direction: str = "",
 ) -> Dict[str, Any]:
     """Generates and validates a concept-faithful, non-repetitive story for all downstream stages."""
     truth = validate_concept_truth(intent)
@@ -403,12 +445,13 @@ def generate_validated_story(
         variation_seed,
         interactive_chat,
         story_mode=story_mode,
+        story_direction=story_direction,
     )
     chosen_scenes: List[Dict[str, Any]] = []
     hook = ""
 
     if llm_data and isinstance(llm_data.get("scenes"), list):
-        qc = validate_and_score_story(llm_data["scenes"], intent, truth)
+        qc = validate_and_score_story(llm_data["scenes"], intent, truth, clean_facts)
         if qc["passed"]:
             chosen_scenes = llm_data["scenes"]
             hook = str(llm_data.get("hook") or chosen_scenes[0].get("narration", "")).strip()
@@ -424,7 +467,9 @@ def generate_validated_story(
                 "Refusing to substitute a generic script; connect an enabled text model and retry."
             )
 
-    qc_final = validate_and_score_story(chosen_scenes, intent, truth)
+    qc_final = validate_and_score_story(chosen_scenes, intent, truth, clean_facts)
+    if not qc_final["passed"]:
+        raise RuntimeError("Story quality gate rejected the script before rendering: " + "; ".join(qc_final["failures"]))
     return {
         "intent": intent.model_dump(),
         "concept_truth": truth.model_dump(),

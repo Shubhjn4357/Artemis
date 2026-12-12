@@ -438,9 +438,28 @@ def generate_real_video_script(
     variation_seed: int = 0,
     character_guidance: str = "",
     interactive_chat: bool = False,
+    research_context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Unified script generator backed by StoryIntent, ConceptTruth validation, and live web research."""
     research = gather_live_research(topic)
+    context = research_context if isinstance(research_context, dict) else {}
+    evidence_rows = context.get("evidence") if isinstance(context.get("evidence"), list) else []
+    context_facts: List[str] = []
+    context_sources: List[str] = []
+    for row in evidence_rows[:8]:
+        if not isinstance(row, dict):
+            continue
+        title = re.sub(r"\s+", " ", str(row.get("title") or "")).strip()
+        summary = re.sub(r"\s+", " ", str(row.get("description") or row.get("summary") or row.get("snippet") or "")).strip()
+        fact = f"{title}: {summary}".strip(": ") if summary else title
+        if 24 <= len(fact) <= 300 and fact not in context_facts:
+            context_facts.append(fact)
+        source = str(row.get("url") or "").strip()
+        if source and source not in context_sources:
+            context_sources.append(source)
+    existing_facts = list(research.get("facts") or [])
+    research["facts"] = (context_facts + [fact for fact in existing_facts if fact not in context_facts])[:8]
+    research["sources"] = list(dict.fromkeys([*context_sources, *(research.get("sources") or [])]))[:8]
     from src.video_engine.characters import build_character_bible
     from src.video_engine.concept_validator import parse_story_intent
     from src.video_engine.story_intelligence import generate_validated_story
@@ -459,6 +478,7 @@ def generate_real_video_script(
         raw_research=research,
         variation_seed=variation_seed,
         interactive_chat=interactive_chat,
+        story_direction=str(context.get("story_direction") or ""),
     )
     scenes = validated["scenes"]
     per_dur = round(max(3.0, duration_sec / max(1, len(scenes))), 1)

@@ -71,10 +71,7 @@ def _recipe(
         "recommended_categories": recommended_categories,
         "supported_ratios": supported_ratios,
         "preview_gradient": preview_gradient,
-        "preview_image_url": STYLE_PREVIEW_GIFS.get(
-            template_id,
-            "https://upload.wikimedia.org/wikipedia/commons/b/b5/Cartoon_character_talking.gif",
-        ),
+        "preview_image_url": STYLE_PREVIEW_GIFS.get(template_id, ""),
         "ffmpeg_fx": ffmpeg_fx,
         "prompt_style": prompt_style,
         "sample_caption": sample_caption,

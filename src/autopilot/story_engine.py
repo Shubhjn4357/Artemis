@@ -24,6 +24,10 @@ class StoryScene(BaseModel):
     duration_sec: float
     purpose: str
     narration: str
+    action: str = ""
+    location: str = ""
+    props: List[str] = Field(default_factory=list)
+    emotion: str = "curious"
     visual_direction: str
     caption_text: str
     sfx_cue: str = "whoosh"
@@ -34,6 +38,7 @@ class StoryScene(BaseModel):
     delivery: Dict[str, Any] = Field(default_factory=dict)
     audio_direction: Dict[str, Any] = Field(default_factory=dict)
     style_reference: Dict[str, Any] = Field(default_factory=dict)
+    motion_plan: Dict[str, Any] = Field(default_factory=dict)
 
 
 class StoryPlanSchema(BaseModel):
@@ -50,10 +55,16 @@ class StoryPlanSchema(BaseModel):
 CLICKBAIT_BLOCKLIST = {"you won't believe", "100% guaranteed", "miracle cure", "free money"}
 
 
-def _select_contextual_camera(purpose: str, text: str, idx: int) -> Dict[str, Any]:
+def _select_contextual_camera(purpose: str, text: str, idx: int, action: str = "") -> Dict[str, Any]:
     """Selects context-aware inline camera movement (orbit, zoom, pan, dolly) and inline animation."""
-    low = f"{purpose} {text}".lower()
-    if any(k in low for k in ("space", "planet", "black hole", "3d", "orbit", "sphere", "system", "model")):
+    low = f"{purpose} {text} {action}".lower()
+    if any(k in low for k in ("reveal", "discovers", "uncovers", "opens", "appears", "turning point")):
+        move, anim = ("push_in", "staged_reveal")
+    elif any(k in low for k in ("compare", "compares", "ranking", "versus", "side by side", "scale")):
+        move, anim = ("pan_right" if idx % 2 == 0 else "pan_left", "contrast_wipe")
+    elif any(k in low for k in ("walks", "runs", "crosses", "follows", "travels", "moves through")):
+        move, anim = ("tracking", "character_traverse")
+    elif any(k in low for k in ("space", "planet", "black hole", "3d", "orbit", "sphere", "system", "model")):
         move, anim = ("orbit", "orbit_ring_spin")
     elif any(k in low for k in ("map", "timeline", "history", "route", "across", "city", "journey")):
         move, anim = ("pan_right" if idx % 2 == 0 else "pan_left", "parallax_slide")
@@ -76,50 +87,30 @@ def _select_contextual_camera(purpose: str, text: str, idx: int) -> Dict[str, An
         "inline_animation": anim,
         "easing": "ease_in_out",
         "shot_type": "close_up" if move in ("zoom_in", "dolly_in") else ("medium" if "pan" in move else "establishing_wide"),
+        "beat_cue": str(purpose or "beat"),
     }
 
 
 def _split_into_2_3s_beats(scenes: List[StoryScene], max_beat_sec: float = 2.8) -> List[StoryScene]:
-    """Splits long scenes so visual framing, inline animation, and camera move every 2-3 seconds."""
+    """Keep spoken thoughts intact; animate visual sub-beats inside the shot instead of chopping sentences."""
     out: List[StoryScene] = []
     cursor = 0.0
     for sc in scenes:
-        if sc.duration_sec <= 3.2:
-            sc.start_sec = round(cursor, 2)
-            sc.scene_index = len(out) + 1
-            out.append(sc)
-            cursor += sc.duration_sec
-            continue
-        parts = max(2, int(round(sc.duration_sec / 2.5)))
-        words = sc.narration.split()
-        chunk_sz = max(1, (len(words) + parts - 1) // parts)
-        sub_dur = round(max(2.0, min(max_beat_sec, sc.duration_sec / parts)), 2)
-        for p in range(parts):
-            sub_words = words[p * chunk_sz : (p + 1) * chunk_sz]
-            sub_text = " ".join(sub_words).strip() or sc.narration
-            ctx_cam = _select_contextual_camera(sc.purpose, sub_text, len(out))
-            sub_cam = {**sc.camera, **ctx_cam, "inline_1to1_ref": (sc.style_reference or {}).get("ref_video", "animref/oversimplified_ref.mp4")}
-            zoom = "ken_burns" if ctx_cam["movement"] in ("orbit", "parallax_tilt") else ("punch_out" if "out" in ctx_cam["movement"] else "punch_in")
-            out.append(
-                StoryScene(
-                    scene_index=len(out) + 1,
-                    start_sec=round(cursor, 2),
-                    duration_sec=sub_dur,
-                    purpose=f"{sc.purpose}_beat_{p + 1}",
-                    narration=sub_text,
-                    visual_direction=f"{sc.visual_direction} [{ctx_cam['movement']} + {ctx_cam['inline_animation']}]",
-                    caption_text=sub_text,
-                    sfx_cue="whoosh" if p % 2 == 0 else "cinematic_hit",
-                    sfx_volume=0.45,
-                    zoom_mode=zoom,
-                    render_engine=sc.render_engine,
-                    camera=sub_cam,
-                    delivery=sc.delivery,
-                    audio_direction={**sc.audio_direction, "sfx_timing_sec": round(cursor, 2)},
-                    style_reference=sc.style_reference,
-                )
-            )
-            cursor += sub_dur
+        sc.start_sec = round(cursor, 2)
+        sc.scene_index = len(out) + 1
+        ctx_cam = _select_contextual_camera(sc.purpose, sc.narration, len(out), sc.action)
+        existing_camera = sc.camera if isinstance(sc.camera, dict) else {}
+        sc.camera = {**existing_camera, **ctx_cam}
+        sc.motion_plan = {
+            "camera_move": ctx_cam["movement"],
+            "character_action": sc.action or str(sc.motion_plan.get("character_action") or "").strip(),
+            "visual_change": ctx_cam["inline_animation"],
+            "beat_cue": sc.purpose,
+        }
+        sc.zoom_mode = "punch_out" if ctx_cam["movement"] == "pull_back" else "punch_in"
+        sc.audio_direction = {**sc.audio_direction, "sfx_timing_sec": round(cursor, 2)}
+        out.append(sc)
+        cursor += sc.duration_sec
     return out
 
 
@@ -155,10 +146,13 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
 
     configured_style = str(cfg.get("visual_style_id") or "auto")
     if configured_style in ("", "auto"):
-        rotation_pool = ["paper_billions_comedy", *[s for s in recommend_styles_for_prompt(topic) if s != "paper_billions_comedy"]]
+        recommended_styles = recommend_styles_for_prompt(topic)
+        rotation_pool = list(dict.fromkeys([*recommended_styles, "paper_billions_comedy"]))
         if len(rotation_pool) < 2:
             rotation_pool.append("geoglobe_history_map")
-        template_id = rotation_pool[prior_count % len(rotation_pool)]
+        # Auto mode follows the best content/style match; style variation is an
+        # explicit template choice, not a round-robin that can mismatch the story.
+        template_id = rotation_pool[0]
     else:
         template_id = configured_style
 
@@ -188,6 +182,19 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     char_guidance = str(cfg.get("character_guidance") or "").strip() or resolve_character_anchor_prompt(character_preset)
 
     plan_id = f"story-{uuid.uuid4().hex[:8]}"
+    selected_angle = opportunity.get("selected_angle") if isinstance(opportunity.get("selected_angle"), dict) else {}
+    research_evidence = opportunity.get("research_evidence")
+    if not isinstance(research_evidence, list):
+        research_evidence = selected_angle.get("research_evidence") if isinstance(selected_angle.get("research_evidence"), list) else []
+    story_direction = "\n".join(
+        f"{label}: {value}"
+        for label, value in (
+            ("Frame", selected_angle.get("title")),
+            ("Opening idea", selected_angle.get("hook")),
+            ("Causal progression", selected_angle.get("progression")),
+        )
+        if str(value or "").strip()
+    )
     blueprint = prepare_production_blueprint(
         project_id=plan_id,
         prompt=topic,
@@ -206,6 +213,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         variation_seed=uuid.uuid4().int % (2**31),
         interactive_chat=False,
         story_mode=story_mode,
+        research_context={"evidence": research_evidence, "story_direction": story_direction},
     )
 
     raw_scenes = blueprint.get("scenes") or []
@@ -236,10 +244,18 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
             d_val = float(m_d.group(0)) if m_d else 6.0
         seg_dur = round(max(3.0, d_val), 2)
         cam_spec = cameras[idx % len(cameras)] if cameras else None
-        ctx_cam = _select_contextual_camera(str(sc.get("purpose") or "beat"), narration, idx)
+        action = str(sc.get("action") or sc.get("visual_direction") or sc.get("visual") or "").strip()
+        location = str(sc.get("location") or (sc.get("environment") or {}).get("location") or "").strip()
+        props = sc.get("props") if isinstance(sc.get("props"), list) else []
+        emotion = str(sc.get("emotion") or (sc.get("delivery") or {}).get("emotion") or "curious")
+        ctx_cam = _select_contextual_camera(str(sc.get("purpose") or "beat"), narration, idx, action)
         cam_move = (sc.get("camera", {}) or {}).get("movement") if isinstance(sc.get("camera"), dict) else ctx_cam["movement"]
         zoom = "ken_burns" if cam_move in ("orbit", "parallax") else ("punch_out" if "out" in cam_move or cam_move == "pull_back" else "punch_in")
         sfx = str(sc.get("sfx_cue") or "whoosh")
+        visual_direction = str(sc.get("visual_direction") or "").strip()
+        if not visual_direction:
+            visual_direction = "; ".join(part for part in (action, f"at {location}" if location else "", f"interact with {', '.join(str(p) for p in props[:3])}" if props else "") if part)
+        visual_direction = visual_direction or narration
         style_ref = opportunity.get("style_reference") or {
             "ref_video": "animref/oversimplified_ref.mp4",
             "dimension": "2d_3d_hybrid",
@@ -261,16 +277,26 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
                 duration_sec=seg_dur,
                 purpose=str(sc.get("purpose") or ("hook" if idx == 0 else "beat")),
                 narration=narration,
-                visual_direction=str(sc.get("visual_direction") or sc.get("visual") or narration),
+                action=action,
+                location=location,
+                props=[str(p) for p in props if str(p).strip()],
+                emotion=emotion,
+                visual_direction=visual_direction,
                 caption_text=narration,
                 sfx_cue=sfx,
                 sfx_volume=0.55 if sfx == "cinematic_hit" else 0.4,
                 zoom_mode=zoom,
                 render_engine=render_eng,
                 camera=merged_cam,
-                delivery=sc.get("delivery") if isinstance(sc.get("delivery"), dict) else {"emotion": "curious" if idx == 0 else "conversational", "pace": "brisk", "energy": "high"},
+                delivery=sc.get("delivery") if isinstance(sc.get("delivery"), dict) else {"emotion": emotion, "pace": "brisk", "energy": "high"},
                 audio_direction={"sfx_cue": sfx, "sfx_timing_sec": round(cursor, 2), "bgm_mood": "energetic_synth", "native_audio": False},
                 style_reference=style_ref,
+                motion_plan={
+                    "camera_move": ctx_cam["movement"],
+                    "character_action": action,
+                    "visual_change": ctx_cam["inline_animation"],
+                    "beat_cue": str(sc.get("purpose") or "beat"),
+                },
             )
         )
         cursor += seg_dur

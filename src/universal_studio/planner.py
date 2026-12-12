@@ -30,6 +30,7 @@ PLATFORM_SPECS: Dict[str, Tuple[str, int, int, int]] = {
 }
 
 PALETTE_PRESETS: Dict[str, Dict[str, str]] = {
+    "hybrid_2d_3d_story": {"background": "#17243A", "surface": "#395B67", "accent": "#F2B35F", "highlight": "#F4ECDD"},
     "sci_fi_cosmos": {
         "background": "#05070F",
         "surface": "#0E1428",
@@ -127,12 +128,15 @@ def _detect_storytelling(prompt: str, direction: str) -> Tuple[str, str, str]:
     return ("educational_explainer", "High-Retention Explainer", "Curiosity, clarity, and aha-moment understanding")
 
 
-def select_production_engine(prompt: str, direction: str, preferred_engine: str = "auto") -> Tuple[str, str]:
+def select_production_engine(prompt: str, direction: str, preferred_engine: str = "auto", visual_style_id: str = "auto") -> Tuple[str, str]:
     """Select the most suitable engine adapter based on creative requirements and local tools."""
     valid = {"remotion", "blender", "threejs", "canvas", "ai_video", "hybrid"}
     pref = (preferred_engine or "auto").strip().lower()
     if pref in valid:
         return pref, f"Explicitly requested '{pref}' engine by user."
+
+    if str(visual_style_id or "").strip().lower() == "hybrid_2d_3d_story":
+        return "hybrid", "The selected 2D Cast · 3D World recipe routes to the local 3D stage with a synchronized 2D/Canvas overlay path."
 
     p = prompt.lower()
     if any(k in p for k in ("2d", "whiteboard", "diagram", "vector", "minimal", "math", "quantum")):
@@ -176,7 +180,7 @@ def derive_visual_identity(direction: str, engine: str) -> VisualIdentity:
         camera_language="slow_push_and_orbit" if engine in ("threejs", "blender", "hybrid") else "kinetic_pan_and_zoom",
         motion_language="spring_eased_purposeful",
         environment_design=f"{direction}_coherent_world",
-        character_design="story_aligned_silhouette_consistent",
+        character_design=("original flat illustrated 2D cast with stable silhouette, palette and rig identity" if direction == "hybrid_2d_3d_story" else "story_aligned_silhouette_consistent"),
         transition_language="match_cut_and_whip_dissolve",
         consistency_constraints=[
             "Maintain locked color tokens across every scene",
@@ -201,8 +205,11 @@ def classify_and_plan(
     fps = request.fps if request.fps > 0 else default_fps
     duration = request.duration_sec if request.duration_sec > 0 else (60 if aspect == "9:16" else 90)
     direction = _detect_direction(request.prompt)
+    selected_style = str(request.visual_style_id or "auto").strip().lower()
+    if selected_style == "hybrid_2d_3d_story":
+        direction = "hybrid_2d_3d_story"
     genre, structure, emotion = _detect_storytelling(request.prompt, direction)
-    engine, rationale = select_production_engine(request.prompt, direction, request.preferred_engine)
+    engine, rationale = select_production_engine(request.prompt, direction, request.preferred_engine, request.visual_style_id)
 
     pid = request.project_id or f"uavs_{hashlib.sha1(request.prompt.encode('utf-8')).hexdigest()[:8]}"
     title = request.title.strip() or re.sub(r"\s+", " ", request.prompt.strip())[:72]
@@ -343,6 +350,9 @@ def build_universal_storyboard(
                 "style": visual_identity.animation_category,
                 "environment": str(environment.get("location") or source.get("location") or visual_identity.environment_design),
                 "subject": str(character.get("action") or source.get("action") or source.get("visual_direction") or brief.project_id),
+                "action": str(source.get("action") or source.get("visual_direction") or "").strip(),
+                "props": [str(p) for p in (source.get("props") or []) if str(p).strip()] if isinstance(source.get("props"), list) else [],
+                "emotion": str(source.get("emotion") or "curious"),
                 "lighting": visual_identity.lighting_model,
                 "palette": visual_identity.color_tokens,
                 "prompt_context": str(source.get("visual_direction") or prompt)[:400],
