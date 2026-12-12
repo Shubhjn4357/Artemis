@@ -100,6 +100,10 @@ export interface AutomationStatusResponse {
       production_mode?: string;
       story_backend?: string;
       generation_status?: string;
+      publish_outcome?: {
+        status: string;
+        destinations?: Array<{ platform: string; status: string; error?: string | null; published_url?: string | null }>;
+      };
       quality_status?: string;
       quality_score?: number;
       quality_gates?: Array<{ gate: string; name: string; status: string; details?: string[] }>;

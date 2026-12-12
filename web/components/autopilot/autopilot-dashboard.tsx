@@ -257,6 +257,18 @@ export function AutopilotDashboard() {
                     {st.live_pipeline.creative_plan.generation_status && (
                       <p>Story generation: {st.live_pipeline.creative_plan.generation_status}</p>
                     )}
+                    {st.live_pipeline.creative_plan.publish_outcome && (
+                      <div className={/failed|partial|connection|required|deferred|publisher/i.test(st.live_pipeline.creative_plan.publish_outcome.status) ? "text-amber-600" : ""}>
+                        <p>Video production: complete · Publishing: {st.live_pipeline.creative_plan.publish_outcome.status.replaceAll("_", " ")}</p>
+                        {st.live_pipeline.creative_plan.publish_outcome.destinations?.map((destination) => (
+                          <p key={`${destination.platform}-${destination.status}`} className="break-words">
+                            {destination.platform}: {destination.status.replaceAll("_", " ")}
+                            {destination.published_url ? <> · <a href={destination.published_url} target="_blank" rel="noreferrer" className="underline">View post</a></> : ""}
+                            {destination.error ? ` · ${destination.error}` : ""}
+                          </p>
+                        ))}
+                      </div>
+                    )}
                     <p>
                       Planned providers: {st.live_pipeline.creative_plan.scene_models?.join(", ") || st.live_pipeline.creative_plan.requested_video_model || "not reported"} · Voice: {st.live_pipeline.creative_plan.voice_id || "not selected"}
                     </p>

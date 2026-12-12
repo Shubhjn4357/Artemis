@@ -648,6 +648,49 @@ def run_autopilot_cycle(
                 force_publish=force_run,
             )
 
+        if skip_publish:
+            publish_status = "skipped_by_request"
+        elif not cfg.get("auto_publish", True):
+            publish_status = "disabled"
+        elif not any(bool(value) for value in (cfg.get("platforms") or {}).values()):
+            publish_status = "no_destinations_enabled"
+        else:
+            destination_statuses = [str(item.get("status") or "unknown") for item in pub_results]
+            successful = sum(status == "published" for status in destination_statuses)
+            if destination_statuses and successful == len(destination_statuses):
+                publish_status = "published"
+            elif successful:
+                publish_status = "partial"
+            elif "deferred_quota" in destination_statuses:
+                publish_status = "deferred_quota"
+            elif any(status in {"skipped_not_connected", "not_connected"} for status in destination_statuses):
+                publish_status = "connection_required"
+            elif "unsupported_publish" in destination_statuses:
+                publish_status = "publisher_unavailable"
+            elif "error" in destination_statuses or "failed" in destination_statuses:
+                publish_status = "failed"
+            else:
+                publish_status = "no_publish_result"
+        publish_outcome = {
+            "status": publish_status,
+            "destinations": [
+                {
+                    "platform": str(item.get("platform") or "unknown"),
+                    "status": str(item.get("status") or "unknown"),
+                    "error": str(item.get("error") or "")[:240] or None,
+                    "published_url": item.get("published_url"),
+                }
+                for item in pub_results
+            ],
+        }
+        checkpoint["creative_plan"]["publish_outcome"] = publish_outcome
+        st.log_event(
+            "PUBLISH_RESULT",
+            f"Video production completed; publish outcome: {publish_status}.",
+            level="warning" if publish_status in {"failed", "partial", "connection_required", "deferred_quota"} else "info",
+            job_id=job_id,
+        )
+
         # 6. LEARN + COMPLETE
         record_performance_snapshot(
             st,
@@ -672,7 +715,7 @@ def run_autopilot_cycle(
         with st._conn() as conn:
             conn.execute(
                 "UPDATE research_cycles SET status='completed', winning_niche=?, summary_json=?, completed_at=? WHERE id=? AND status='running'",
-                (winner_niche, json.dumps({"result": "completed", "job_id": job_id}), utc_now_iso(), cycle_id),
+                (winner_niche, json.dumps({"result": "completed", "job_id": job_id, "publish_outcome": publish_outcome}), utc_now_iso(), cycle_id),
             )
         st.log_event("NEXT_CYCLE", f"Cycle completed for {winner_niche}", job_id=job_id)
         return {
@@ -685,6 +728,7 @@ def run_autopilot_cycle(
             "qa": qa,
             "metadata": metadata,
             "publishing": pub_results,
+            "publish_outcome": publish_outcome,
         }
     except Exception as exc:
         creative_plan = checkpoint.get("creative_plan")
