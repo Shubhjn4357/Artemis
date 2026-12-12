@@ -47,6 +47,8 @@ def plan_cinematic_shots(
     width: int = 1280,
     height: int = 720,
     render_keyframes: bool = True,
+    reference_style_direction: str = "",
+    reference_camera_cycle: List[Dict[str, Any]] | None = None,
 ) -> List[StructuredShotPlan]:
     """Converts validated story scenes into typed StructuredShotPlan objects with continuity & bespoke keyframes."""
     kf_dir = WORKSPACE_DIR / "studio_keyframes" / project_id
@@ -70,6 +72,16 @@ def plan_cinematic_shots(
         vis_state = _resolve_visibility_state(intent, purpose, idx)
 
         cam_tpl = _CAMERA_VOCAB[idx % len(_CAMERA_VOCAB)]
+        observed_camera = (reference_camera_cycle or [])[idx % len(reference_camera_cycle or [])] if reference_camera_cycle else {}
+        observed_movement = str(observed_camera.get("movement") or "").strip()
+        allowed_movements = {"dolly_in", "dolly_out", "tracking", "pan", "tilt", "orbit", "push_in", "pull_back", "parallax", "crane", "handheld", "static"}
+        if observed_movement in allowed_movements:
+            cam_tpl = {
+                **cam_tpl,
+                "movement": observed_movement,
+                "direction": f"reference-observed {observed_movement.replace('_', ' ')}",
+                "easing": str(observed_camera.get("easing") or cam_tpl["easing"]),
+            }
         camera = ShotCameraSpec(
             shot_type=cam_tpl["shot_type"],
             lens_look=cam_tpl["lens_look"],
@@ -130,6 +142,7 @@ def plan_cinematic_shots(
             visual_direction=(
                 f"{camera.shot_type.replace('_', ' ')} ({camera.lens_look}), {bible.name} ({vis_state}) {action} "
                 f"in {location}; props: {', '.join(props) or 'room fixtures'}; camera: {camera.movement.replace('_', ' ')} ({camera.direction})."
+                + (f" Reference style rules: {reference_style_direction[:1000]}" if reference_style_direction.strip() else "")
             ),
         )
         if render_keyframes:

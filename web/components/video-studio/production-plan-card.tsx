@@ -58,6 +58,30 @@ export function ProductionPlanCard({
         </div>
       </div>
 
+      {plan.reference_style_profile_id && (
+        <details className="group rounded-xl border border-border bg-muted/30">
+          <summary className="cursor-pointer list-none px-3 py-2.5 text-xs font-semibold marker:hidden">
+            <span className="flex items-center justify-between gap-2">
+              <span>Reference Style Bible · {plan.reference_style?.preview_label || "profile attached"}</span>
+              <span className="text-[10px] font-normal text-muted-foreground group-open:hidden">Show measurements</span>
+              <span className="hidden text-[10px] font-normal text-muted-foreground group-open:inline">Hide</span>
+            </span>
+          </summary>
+          <div className="space-y-2 border-t border-border px-3 py-2.5 text-[11px]">
+            {(plan.reference_style?.style_bible?.rules ?? []).length > 0 ? (
+              <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+                {plan.reference_style?.style_bible?.rules?.map((rule, idx) => <li key={idx}>{rule}</li>)}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">The reference did not provide measurable visual evidence. The selected base template remains the visual guide.</p>
+            )}
+            {(plan.reference_style?.style_bible?.unknowns ?? []).length > 0 && (
+              <p className="text-muted-foreground"><strong className="text-foreground">Not verified:</strong> {plan.reference_style?.style_bible?.unknowns?.join(" · ")}</p>
+            )}
+          </div>
+        </details>
+      )}
+
       {plan.story_truth?.definition && (
         <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs space-y-1">
           <p className="font-semibold text-foreground">

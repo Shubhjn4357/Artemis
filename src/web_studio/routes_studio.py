@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from src.reference_engine.reference_profile import build_and_save_reference_profile
+from src.reference_engine.template_generator import generate_reusable_template
 from src.video_studio.generation_and_export import (
     build_preview_storyboard,
     execute_project_version_render,
@@ -169,12 +170,16 @@ async def patch_project_settings(project_id: str, req: UpdateSettingsRequest, x_
     proj = store.get_project(project_id, user_id=_actor_id(x_user_id))
     if not proj:
         raise HTTPException(status_code=404, detail="Video project not found")
+    reference_profile_id = req.config.visual_style.reference_profile_id
+    if reference_profile_id and not any(ref.reference_profile_id == reference_profile_id for ref in proj.references):
+        raise HTTPException(status_code=400, detail="Selected style reference must be attached to this project.")
     dur_changed = req.config.duration.model_dump() != proj.config.duration.model_dump()
     style_changed = req.config.visual_style.template_id != proj.config.visual_style.template_id
+    reference_style_changed = req.config.visual_style.reference_profile_id != proj.config.visual_style.reference_profile_id
     lang_changed = req.config.voice.language != proj.config.voice.language
     updated = store.update_project(project_id, config=req.config, preview_plan=req.preview_plan) or proj
     if req.preview_plan is None:
-        if not proj.preview_plan or dur_changed or style_changed or lang_changed:
+        if not proj.preview_plan or dur_changed or style_changed or reference_style_changed or lang_changed:
             preview = await asyncio.to_thread(build_preview_storyboard, updated, 0, True)
         else:
             preview = dict(proj.preview_plan)
@@ -224,9 +229,23 @@ async def upload_project_reference(
     else:
         raise HTTPException(status_code=400, detail="Provide a reference file or URL")
 
-    updated = store.update_project(project_id, references=[*proj.references, att]) or proj
+    apply_visual_style = apply_mode in {"full_profile", "visual_only"}
+    updated_config = proj.config.model_copy(deep=True)
+    reusable_template = generate_reusable_template(prof)
+    att.reference_style_direction = reusable_template.get("style_direction")
+    att.reference_style_confidence = (reusable_template.get("style_bible") or {}).get("confidence", "limited")
+    if apply_visual_style:
+        updated_config.visual_style.reference_profile_id = prof.profile_id
+    updated = store.update_project(
+        project_id,
+        config=updated_config,
+        references=[*proj.references, att],
+    ) or proj
+    if apply_visual_style:
+        preview = await asyncio.to_thread(build_preview_storyboard, updated, 0, True)
+        updated = store.update_project(project_id, status="preview_ready", preview_plan=preview) or updated
     store.add_message(project_id, "system", f"Analyzed reference '{att.name}' ({apply_mode}).", attachments=[att])
-    return {"ok": True, "attachment": att.model_dump(), "profile": prof.model_dump(), "project": updated.model_dump()}
+    return {"ok": True, "attachment": att.model_dump(), "profile": prof.model_dump(), "reusable_style": reusable_template, "project": updated.model_dump()}
 
 
 @studio_router.post("/video-projects/{project_id}/generate")
@@ -240,7 +259,9 @@ async def approve_and_generate(
     proj = store.get_project(project_id, user_id=_actor_id(x_user_id))
     if not proj:
         raise HTTPException(status_code=404, detail="Video project not found")
-    plan = req.story_plan or proj.preview_plan or await asyncio.to_thread(build_preview_storyboard, proj, 0, True)
+    if not req.story_plan:
+        raise HTTPException(status_code=409, detail="Storyboard approval is required. Review the preview, then submit the approved story_plan.")
+    plan = req.story_plan
     ver = store.create_version(project_id, proj.config, plan, revision_note=req.revision_note, revision_scope="full_video")
     store.update_project(project_id, status="generating", preview_plan=plan)
     background_tasks.add_task(execute_project_version_render, store, project_id, ver.id, "full_video", req.revision_note, None)
@@ -259,7 +280,9 @@ async def generate_draft_checkpoint(
     proj = store.get_project(project_id, user_id=_actor_id(x_user_id))
     if not proj:
         raise HTTPException(status_code=404, detail="Video project not found")
-    plan = req.story_plan or proj.preview_plan or await asyncio.to_thread(build_preview_storyboard, proj, 0, True)
+    if not req.story_plan:
+        raise HTTPException(status_code=409, detail="Storyboard approval is required before creating a draft. Submit the reviewed story_plan.")
+    plan = req.story_plan
     ver = store.create_version(project_id, proj.config, plan, revision_note="480p Draft checkpoint", revision_scope="full_video")
     store.update_project(project_id, status="generating", preview_plan=plan)
     background_tasks.add_task(execute_project_version_render, store, project_id, ver.id, "full_video", "Draft generation", None, True)

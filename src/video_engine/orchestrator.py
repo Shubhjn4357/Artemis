@@ -72,6 +72,7 @@ def prepare_production_blueprint(
     interactive_chat: bool = False,
     story_mode: str = "auto",
     research_context: Optional[Dict[str, Any]] = None,
+    reference_style: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Executes Creative Production Intelligence before rendering:
@@ -143,6 +144,8 @@ def prepare_production_blueprint(
 
     d_store.upsert_run(job_id=plan_job_id, project_id=project_id, state="STORYBOARD_CREATION", active_agent="Storyboard Director")
     width, height = _resolve_dims(intent.aspect_ratio, quality)
+    reference_style = reference_style if isinstance(reference_style, dict) else {}
+    reference_direction = str(reference_style.get("style_direction") or "").strip()
     shots = plan_cinematic_shots(
         project_id=project_id,
         intent=intent,
@@ -151,6 +154,8 @@ def prepare_production_blueprint(
         width=width,
         height=height,
         render_keyframes=render_keyframes,
+        reference_style_direction=reference_direction,
+        reference_camera_cycle=reference_style.get("camera_cycle") if isinstance(reference_style.get("camera_cycle"), list) else None,
     )
     d_store.log_agent_event(
         project_id=project_id,
@@ -220,7 +225,7 @@ def prepare_production_blueprint(
         "script": {"hook": story["hook"], "language": intent.language, "backend": story["generation_backend"]},
         "characterBible": bible.model_dump(),
         "environmentBible": {"locations": [s.environment.location for s in shots]},
-        "artDirection": {"style": style_id, "visualStyle": bible.visual_style},
+        "artDirection": {"style": style_id, "visualStyle": bible.visual_style, "referenceStyle": reference_style.get("style_bible")},
         "shotList": scene_dicts,
         "continuityRules": bible.continuity_rules,
         "audioPlan": {"voice_id": voice_id, "language": intent.language, "caption_style_id": caption_style_id},
@@ -239,6 +244,8 @@ def prepare_production_blueprint(
         "niche_name": style_id.replace("_", " ").title(),
         "format_type": style_id,
         "visual_style": style_id,
+        "reference_style_profile_id": reference_style.get("source_profile_id"),
+        "reference_style": reference_style if reference_style else None,
         "aspect_ratio": intent.aspect_ratio,
         "quality": quality,
         "language": intent.language,

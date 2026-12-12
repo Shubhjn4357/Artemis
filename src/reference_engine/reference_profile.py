@@ -9,10 +9,11 @@ from typing import Any, Dict, List, Optional
 
 from src.config import WORKSPACE_DIR
 from src.reference_engine.analyzers import (
-    analyze_camera_direction,
     analyze_editing_and_animation,
     analyze_narration_and_audio,
     analyze_video_with_qwen_vl,
+    build_measured_style_bible,
+    extract_observed_camera_direction,
 )
 from src.reference_engine.reference_ingestion import DEFAULT_REFERENCE_URLS, ingest_reference_source
 from src.reference_engine.schemas import FidelityReport, ReferenceProfile, ScenePlan
@@ -40,9 +41,12 @@ def build_and_save_reference_profile(
     meta = ingested.get("metadata") or {}
 
     visual_bp = analyze_video_with_qwen_vl(media_path, meta)
-    cameras = analyze_camera_direction(visual_bp)
+    cameras = extract_observed_camera_direction(visual_bp)
     narration_prof = analyze_narration_and_audio(media_path, ingested.get("transcript_text") or "")
-    edit_prof = analyze_editing_and_animation(meta)
+    edit_prof = analyze_editing_and_animation(meta, visual_bp.get("observable_measurements"))
+    edit_prof["sound_design"]["measured_mean_volume_db"] = narration_prof.get("mean_volume_db")
+    edit_prof["sound_design"]["measured_peak_volume_db"] = narration_prof.get("max_volume_db")
+    visual_bp["style_bible"] = build_measured_style_bible(visual_bp, edit_prof, narration_prof)
 
     profile = ReferenceProfile(
         profile_id=ingested["profile_id"],
@@ -72,6 +76,17 @@ def list_saved_reference_profiles() -> List[ReferenceProfile]:
         except Exception:
             continue
     return profiles
+
+
+def get_saved_reference_profile(profile_id: str) -> Optional[ReferenceProfile]:
+    """Load only a validated profile identified by its opaque profile ID."""
+    if not profile_id or "/" in profile_id or "\\" in profile_id or not profile_id.startswith("ref-"):
+        return None
+    path = get_profiles_dir() / f"{profile_id}.json"
+    try:
+        return ReferenceProfile.model_validate_json(path.read_text(encoding="utf-8")) if path.is_file() else None
+    except Exception:
+        return None
 
 
 def ensure_default_references_analyzed() -> List[ReferenceProfile]:

@@ -26,6 +26,7 @@ export interface VoiceConfig {
 
 export interface VisualStyleConfig {
   template_id: string;
+  reference_profile_id?: string | null;
   custom_direction?: string | null;
   accent_color?: string | null;
   pacing_mode?: string | null;
@@ -61,6 +62,8 @@ export interface AttachmentRef {
   source_url?: string | null;
   local_path?: string | null;
   reference_profile_id?: string | null;
+  reference_style_direction?: string | null;
+  reference_style_confidence?: string | null;
   apply_mode: "full_profile" | "visual_only" | "narration_only" | "structure_only";
 }
 
@@ -113,6 +116,16 @@ export interface StoryPlanPreview {
   character_profile?: string;
   environment_context?: string;
   generation_backend?: string;
+  reference_style_profile_id?: string | null;
+  reference_style?: {
+    preview_label?: string;
+    style_bible?: {
+      confidence?: string;
+      rules?: string[];
+      unknowns?: string[];
+      sources?: Record<string, unknown>;
+    };
+  } | null;
   production_mode?: string;
   story_truth?: {
     concept_key?: string;
@@ -212,6 +225,7 @@ export interface StyleTemplateItem {
   preview_image_url?: string;
   prompt_style?: string;
   sample_caption?: string;
+  reference_profile_id?: string;
 }
 
 export interface ExportJobItem {

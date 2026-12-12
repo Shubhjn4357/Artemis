@@ -75,6 +75,13 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
     duration_sec = float(cfg.duration.seconds or max(28, round(target_mins * 60)))
     lang = (cfg.voice.language or "English").strip()
     char_dir = (cfg.visual_style.custom_direction or "").strip() or resolve_character_anchor_prompt(cfg.visual_style.character_preset)
+    reference_style = None
+    if cfg.visual_style.reference_profile_id:
+        from src.reference_engine.reference_profile import get_saved_reference_profile
+        from src.reference_engine.template_generator import generate_reusable_template
+        profile = get_saved_reference_profile(cfg.visual_style.reference_profile_id)
+        if profile:
+            reference_style = generate_reusable_template(profile)
 
     return prepare_production_blueprint(
         project_id=project.id,
@@ -93,6 +100,7 @@ def build_preview_storyboard(project: VideoProjectModel, variation_seed: int = 0
         animation_mode=cfg.visual_style.animation_mode or "auto_character_first",
         variation_seed=variation_seed,
         interactive_chat=interactive_chat,
+        reference_style=reference_style,
     )
 
 

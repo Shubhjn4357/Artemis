@@ -3,7 +3,7 @@
 import { Check, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { useRef } from "react";
 import { Badge } from "@/components/ui/badge";
-import type { StyleTemplateItem } from "@/lib/video-studio-types";
+import type { AttachmentRef, StyleTemplateItem } from "@/lib/video-studio-types";
 
 function PreviewArtwork({ id, colors }: { id: string; colors: string[] }) {
   const a = colors[2] ?? "#38bdf8";
@@ -31,14 +31,37 @@ export function TemplateStyleShelf({
   selectedId,
   disabled = false,
   onSelect,
+  referenceProfiles = [],
+  selectedReferenceProfileId,
+  onSelectReference,
 }: {
   styles: StyleTemplateItem[];
   selectedId: string;
   disabled?: boolean;
   onSelect: (id: string) => void;
+  referenceProfiles?: AttachmentRef[];
+  selectedReferenceProfileId?: string | null;
+  onSelectReference?: (id: string | null) => void;
 }) {
   const rail = useRef<HTMLDivElement>(null);
-  const allStyles = styles;
+  const referenceStyles: StyleTemplateItem[] = referenceProfiles
+    .filter((profile) => Boolean(profile.reference_profile_id))
+    .map((profile) => ({
+      template_id: `reference:${profile.reference_profile_id}`,
+      reference_profile_id: profile.reference_profile_id || undefined,
+      name: `Reference · ${profile.name}`,
+      category: profile.reference_style_confidence === "measured" ? "Measured reference" : "Limited reference",
+      description: profile.reference_style_direction || "Reference metadata is limited; choose a base template to guide the render.",
+      camera_movement: "Observed only when available",
+      animation_behavior: "Original animation using measured structure",
+      palette: [],
+      subtitle_treatment: "Keep original caption design",
+      recommended_categories: [],
+      supported_ratios: ["9:16", "16:9", "1:1", "4:5"],
+      preview_gradient: "linear-gradient(135deg,#10243a,#395b67 58%,#f2b35f)",
+      sample_caption: profile.reference_style_confidence === "measured" ? "MEASURED REFERENCE" : "LIMITED REFERENCE",
+    }));
+  const allStyles = [...styles, ...referenceStyles];
 
   if (!allStyles.length) return null;
 
@@ -60,7 +83,9 @@ export function TemplateStyleShelf({
 
       <div ref={rail} className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:thin]">
         {allStyles.map((style) => {
-          const active = style.template_id === selectedId;
+          const active = style.reference_profile_id
+            ? style.reference_profile_id === selectedReferenceProfileId
+            : style.template_id === selectedId && !selectedReferenceProfileId;
           const palette = style.palette?.length ? style.palette : ["#111827", "#334155", "#38bdf8", "#fff"];
           return (
             <button
@@ -68,7 +93,9 @@ export function TemplateStyleShelf({
               type="button"
               disabled={disabled}
               aria-pressed={active}
-              onClick={() => onSelect(style.template_id)}
+              onClick={() => style.reference_profile_id
+                ? onSelectReference?.(active ? null : style.reference_profile_id)
+                : onSelect(style.template_id)}
               className={`group w-[228px] shrink-0 snap-start overflow-hidden rounded-2xl border text-left transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50 sm:w-[250px] ${active ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/50"}`}
             >
               <div className="relative flex h-36 items-center justify-center overflow-hidden" style={{ background: style.preview_gradient || palette[0] }}>

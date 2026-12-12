@@ -587,11 +587,17 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
           <TemplateStyleShelf
             styles={styles}
             selectedId={draftConfig.visual_style.template_id}
+            selectedReferenceProfileId={draftConfig.visual_style.reference_profile_id}
+            referenceProfiles={activeProject?.references ?? []}
             disabled={busy || isGenerating}
-            onSelect={(templateId) => setDraftConfig((current) => ({
-              ...current,
-              visual_style: { ...current.visual_style, template_id: templateId },
-            }))}
+            onSelect={(templateId) => void handleConfigChange({
+              ...draftConfig,
+              visual_style: { ...draftConfig.visual_style, template_id: templateId, reference_profile_id: null },
+            })}
+            onSelectReference={(profileId) => void handleConfigChange({
+              ...draftConfig,
+              visual_style: { ...draftConfig.visual_style, reference_profile_id: profileId },
+            })}
           />
           <details className="group rounded-xl border border-border bg-card/50">
             <summary className="cursor-pointer list-none px-4 py-3 text-xs font-semibold marker:hidden">

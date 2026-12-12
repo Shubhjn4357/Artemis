@@ -34,6 +34,7 @@ class VoiceConfig(BaseModel):
 
 class VisualStyleConfig(BaseModel):
     template_id: str = "paper_billions_comedy"
+    reference_profile_id: Optional[str] = None
     custom_direction: Optional[str] = None
     accent_color: Optional[str] = None
     pacing_mode: Optional[str] = None
@@ -69,6 +70,8 @@ class AttachmentRef(BaseModel):
     source_url: Optional[str] = None
     local_path: Optional[str] = None
     reference_profile_id: Optional[str] = None
+    reference_style_direction: Optional[str] = None
+    reference_style_confidence: Optional[str] = None
     apply_mode: Literal["full_profile", "visual_only", "narration_only", "structure_only"] = "full_profile"
 
 
