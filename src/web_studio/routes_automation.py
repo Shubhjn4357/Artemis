@@ -42,13 +42,14 @@ def _run_cycle_bg(
     skip_publish: bool = False,
     continuous: bool = True,
     initial_delay_seconds: float = 0,
+    preclaimed: bool = False,
 ) -> None:
     global _cycle_running, _next_cycle_at, _cycle_wait_reason, _cycle_activity
     duplicate_topic_retries = 0
     quality_topic_retries = 0
     consecutive_failure_retries = 0
     with _cycle_lock:
-        if _cycle_running:
+        if _cycle_running and not preclaimed:
             return
         _cycle_running = True
         _cycle_wake.clear()
@@ -169,59 +170,70 @@ def _run_cycle_bg(
             _cycle_activity = "Cycle worker stopped"
 
 
+def _start_cycle_worker(**kwargs: Any) -> bool:
+    """Claim the singleton worker synchronously before scheduling its thread."""
+    global _cycle_running, _cycle_activity
+    with _cycle_lock:
+        if _cycle_running:
+            return False
+        _cycle_running = True
+        _cycle_activity = "Starting Autopilot"
+    try:
+        threading.Thread(
+            target=_run_cycle_bg,
+            kwargs={**kwargs, "preclaimed": True},
+            daemon=True,
+        ).start()
+        return True
+    except Exception:
+        with _cycle_lock:
+            _cycle_running = False
+            _cycle_activity = "Cycle worker failed to start"
+        raise
+
+
 def resume_autopilot_if_enabled() -> bool:
     """Automatically resume autopilot cycle on server startup/redeploy if automation is enabled."""
     store = get_autopilot_store()
     cfg = store.get_config()
     if not cfg.get("enabled"):
         return False
-    # Startup recovery is scheduled asynchronously. A user can start a run-once
-    # before that timer fires; never mistake work created by this process for a
-    # checkpoint left behind by the previous process.
-    with _cycle_lock:
-        if _cycle_running:
-            return False
     try:
         interval_hours = int(cfg.get("research_interval_hours") or 6)
     except (TypeError, ValueError):
         interval_hours = 6
     interval_hours = max(1, min(168, interval_hours))
-    with store._conn() as conn:
-        last_job = conn.execute(
-            "SELECT id, cycle_id, stage, status, updated_at FROM video_jobs ORDER BY updated_at DESC LIMIT 1"
-        ).fetchone()
-    delay_seconds = 0.0
-    if last_job and str(last_job["status"] or "").lower() == "running":
-        try:
-            last_updated = datetime.fromisoformat(str(last_job["updated_at"] or "").replace("Z", "+00:00"))
-            if last_updated.tzinfo is None:
-                last_updated = last_updated.replace(tzinfo=timezone.utc)
-        except (TypeError, ValueError):
-            last_updated = datetime.min.replace(tzinfo=timezone.utc)
-        if last_updated >= _runtime_started_at:
-            # A job already belongs to this runtime. It is live work, not a
-            # stale checkpoint; leave it to its existing worker.
+    recovered_job = None
+    # Serialize startup recovery with API-triggered run-once/enable requests.
+    # A running DB row without this process's claimed worker is stale.
+    with _cycle_lock:
+        if _cycle_running:
             return False
-        # A process restart destroys any in-memory renderer. Preserve its
-        # checkpoint for inspection, close the interrupted cycle, and start a
-        # fresh one now instead of treating the stale timestamp as a reason to
-        # sleep for the full research interval.
-        restarted_at = datetime.now(timezone.utc).isoformat()
         with store._conn() as conn:
-            conn.execute(
-                "UPDATE video_jobs SET stage='PAUSED', status='paused', error_detail=COALESCE(error_detail, 'Backend restarted during this stage; checkpoint preserved and Autopilot will start a fresh cycle.'), updated_at=?, completed_at=? WHERE id=? AND status='running'",
-                (restarted_at, restarted_at, last_job["id"]),
-            )
-            if last_job["cycle_id"]:
+            last_job = conn.execute(
+                "SELECT id, cycle_id, stage, status, updated_at FROM video_jobs ORDER BY updated_at DESC LIMIT 1"
+            ).fetchone()
+            if last_job and str(last_job["status"] or "").lower() == "running":
+                # A process restart destroys any in-memory renderer. Preserve
+                # its checkpoint before allowing a new API or startup worker.
+                restarted_at = datetime.now(timezone.utc).isoformat()
                 conn.execute(
-                    "UPDATE research_cycles SET status='paused', completed_at=? WHERE id=? AND status='running'",
-                    (restarted_at, last_job["cycle_id"]),
+                    "UPDATE video_jobs SET stage='PAUSED', status='paused', error_detail=COALESCE(error_detail, 'Backend restarted during this stage; checkpoint preserved and Autopilot will start a fresh cycle.'), updated_at=?, completed_at=? WHERE id=? AND status='running'",
+                    (restarted_at, restarted_at, last_job["id"]),
                 )
+                if last_job["cycle_id"]:
+                    conn.execute(
+                        "UPDATE research_cycles SET status='paused', completed_at=? WHERE id=? AND status='running'",
+                        (restarted_at, last_job["cycle_id"]),
+                    )
+                recovered_job = dict(last_job)
+    delay_seconds = 0.0
+    if recovered_job:
         store.log_event(
             "RECOVERY_RESTART",
-            f"Backend restarted during {str(last_job['stage'] or 'an active stage')}; checkpoint preserved and a fresh Autopilot cycle will start immediately.",
+            f"Backend restarted during {str(recovered_job['stage'] or 'an active stage')}; checkpoint preserved and a fresh Autopilot cycle will start immediately.",
             level="warning",
-            job_id=str(last_job["id"]),
+            job_id=str(recovered_job["id"]),
         )
     elif last_job and last_job["updated_at"]:
         try:
@@ -236,13 +248,7 @@ def resume_autopilot_if_enabled() -> bool:
         store.log_event("SYSTEM", "Autopilot enabled on startup; resuming after its configured interval.")
     elif not last_job or str(last_job["status"] or "").lower() != "running":
         store.log_event("SYSTEM", "Autopilot enabled on startup; starting its next research cycle now.")
-    t = threading.Thread(
-        target=_run_cycle_bg,
-        kwargs={"offline_research": False, "skip_publish": False, "initial_delay_seconds": delay_seconds},
-        daemon=True,
-    )
-    t.start()
-    return True
+    return _start_cycle_worker(offline_research=False, skip_publish=False, initial_delay_seconds=delay_seconds)
 
 
 class ConfigPatchRequest(BaseModel):
@@ -455,8 +461,7 @@ async def patch_automation_config(req: ConfigPatchRequest):
 async def post_enable_automation():
     store = get_autopilot_store()
     cfg = enable_autopilot(store)
-    if not _cycle_running:
-        threading.Thread(target=_run_cycle_bg, kwargs={"offline_research": False, "skip_publish": False}, daemon=True).start()
+    _start_cycle_worker(offline_research=False, skip_publish=False)
     return api_success({"config": cfg, "ui_status": "Researching", "cycle_started": True})
 
 
@@ -474,8 +479,7 @@ async def post_cron_tick():
     cfg = store.get_config()
     if not cfg.get("enabled", False):
         return api_success({"status": "paused", "ran": False})
-    if not _cycle_running:
-        threading.Thread(target=_run_cycle_bg, kwargs={"offline_research": False, "skip_publish": False}, daemon=True).start()
+    if _start_cycle_worker(offline_research=False, skip_publish=False):
         return api_success({"status": "triggered", "ran": True})
     return api_success({"status": "already_running", "ran": False})
 
@@ -483,9 +487,8 @@ async def post_cron_tick():
 @automation_router.post("/run-once")
 async def post_run_once_cycle():
     """Triggers a single end-to-end Research -> Character Script -> Render -> QA -> Publish cycle using current config."""
-    if _cycle_running:
+    if not _start_cycle_worker(offline_research=False, skip_publish=False, continuous=False):
         return api_success({"status": "already_running", "triggered": False})
-    threading.Thread(target=_run_cycle_bg, kwargs={"offline_research": False, "skip_publish": False, "continuous": False}, daemon=True).start()
     return api_success({"status": "triggered", "triggered": True})
 
 
