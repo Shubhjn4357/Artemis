@@ -460,7 +460,7 @@ def _try_llm_story(
 
     local_failure = ""
     try:
-        from src.web_studio.hf_gpu_service import run_gpu_edit_plan, select_cached_story_model
+        from src.web_studio.hf_gpu_service import run_cpu_story_plan, run_gpu_edit_plan, select_cached_story_model
         local_model = select_cached_story_model()
         if local_model:
             effective_sys_msg = sys_msg
@@ -481,12 +481,34 @@ def _try_llm_story(
                     f"Story direction: {story_direction or 'Choose one specific, visual narrative arc.'} "
                     f"Premise: {intent.clean_topic}. Character: {character_block}. Style: {intent.visual_style}."
                 )
-            q_res = run_gpu_edit_plan(user_msg, model_id=local_model["model_id"], sys_prompt=effective_sys_msg)
+            try:
+                q_res = run_gpu_edit_plan(user_msg, model_id=local_model["model_id"], sys_prompt=effective_sys_msg)
+            except Exception as gpu_exc:
+                q_res = {"ok": False, "error": f"ZeroGPU inference failed: {type(gpu_exc).__name__}: {str(gpu_exc)[:180]}"}
+            if (
+                not q_res.get("ok")
+                and local_model["model_id"] == "Qwen/Qwen2.5-1.5B-Instruct"
+                and ("gpu" in str(q_res.get("error") or "").lower() or "zerogpu" in str(q_res.get("error") or "").lower())
+            ):
+                gpu_error = str(q_res.get("error") or "ZeroGPU allocation unavailable")
+                cpu_res = run_cpu_story_plan(
+                    user_msg,
+                    model_id=local_model["model_id"],
+                    sys_prompt=effective_sys_msg,
+                    max_new_tokens=min(600, max(320, target_words * 5)),
+                )
+                if cpu_res.get("ok"):
+                    q_res = cpu_res
+                    q_res["fallback_reason"] = gpu_error[:240]
+                else:
+                    local_failure = f"{gpu_error}; CPU fallback failed: {cpu_res.get('error') or 'unknown runtime error'}"
             plan = q_res.get("plan")
             if q_res.get("ok") and isinstance(plan, dict) and plan.get("scenes"):
-                return plan, f"local_hf:{local_model['model_id']}"
+                device_label = q_res.get("device") or "zerogpu"
+                return plan, f"local_hf:{local_model['model_id']}:{device_label}"
             if not q_res.get("ok"):
-                local_failure = f"{local_model['model_id']} inference failed: {q_res.get('error') or 'unknown runtime error'}"
+                if not local_failure:
+                    local_failure = f"{local_model['model_id']} inference failed: {q_res.get('error') or 'unknown runtime error'}"
             else:
                 local_failure = f"{local_model['model_id']} returned no usable scene list"
         else:

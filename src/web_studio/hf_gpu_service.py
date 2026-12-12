@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List
@@ -389,6 +390,8 @@ def download_model_runtime(model_id: str) -> Dict[str, Any]:
 
 
 _QWEN_CACHE: Dict[str, Any] = {}
+_CPU_STORY_CACHE: Dict[str, Any] = {}
+_CPU_STORY_LOCK = threading.Lock()
 _CODE_MODEL_CACHE: Dict[str, Any] = {}
 _QWEN_VL_CACHE: Dict[str, Any] = {}
 _WAN_PIPE_CACHE: Dict[str, Any] = {}
@@ -513,6 +516,83 @@ def run_gpu_edit_plan(
 
     peak_memory_mb = round(torch.cuda.max_memory_allocated() / (1024 * 1024), 1) if device == "cuda" else 0.0
     return {"ok": True, "device": device, "model_id": model_id, "plan": parsed, "load_sec": load_sec, "inference_sec": inference_sec, "peak_memory_mb": peak_memory_mb, "warm_model": cached is not None, "integrity": integrity}
+
+
+def run_cpu_story_plan(
+    prompt: str,
+    model_id: str = "Qwen/Qwen2.5-1.5B-Instruct",
+    sys_prompt: str | None = None,
+    max_new_tokens: int = 600,
+) -> Dict[str, Any]:
+    """Run a short story generation against a verified local snapshot without ZeroGPU.
+
+    This is the availability fallback for Spaces when the ZeroGPU queue has no
+    allocation. It is intentionally limited to the 1.5B instruct model so that
+    it does not try to load the 7B checkpoint into CPU memory.
+    """
+    if model_id != "Qwen/Qwen2.5-1.5B-Instruct":
+        return {"ok": False, "model_id": model_id, "error": "CPU story fallback supports only Qwen2.5-1.5B-Instruct."}
+    integrity = inspect_cached_model(model_id)
+    if not integrity["complete"]:
+        return {"ok": False, "model_id": model_id, "error": "Model is not fully cached; CPU fallback will not download weights.", "integrity": integrity}
+
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    with _CPU_STORY_LOCK:
+        load_started = time.perf_counter()
+        cached = _CPU_STORY_CACHE.get(model_id)
+        if cached is None:
+            # Keep CPU use bounded on shared Space workers.
+            torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
+            tokenizer = AutoTokenizer.from_pretrained(integrity["path"], local_files_only=True)
+            model = AutoModelForCausalLM.from_pretrained(
+                integrity["path"],
+                torch_dtype=torch.float32,
+                low_cpu_mem_usage=True,
+                local_files_only=True,
+            )
+            model.to("cpu")
+            model.eval()
+            cached = (tokenizer, model)
+            _CPU_STORY_CACHE[model_id] = cached
+        tokenizer, model = cached
+        load_sec = round(time.perf_counter() - load_started, 3)
+        messages = [
+            {"role": "system", "content": sys_prompt or "Write an original, coherent short story. Return only valid JSON."},
+            {"role": "user", "content": prompt},
+        ]
+        rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        inputs = tokenizer(rendered, return_tensors="pt")
+        inference_started = time.perf_counter()
+        with torch.inference_mode():
+            output = model.generate(
+                **inputs,
+                max_new_tokens=max(128, min(int(max_new_tokens), 700)),
+                do_sample=True,
+                temperature=0.55,
+                top_p=0.9,
+                pad_token_id=tokenizer.eos_token_id,
+            )
+        inference_sec = round(time.perf_counter() - inference_started, 3)
+        generated = tokenizer.decode(output[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+        parsed: Any = generated
+        try:
+            start, end = generated.find("{"), generated.rfind("}")
+            if start >= 0 and end > start:
+                parsed = json.loads(generated[start:end + 1])
+        except (TypeError, ValueError):
+            pass
+        return {
+            "ok": True,
+            "device": "cpu",
+            "model_id": model_id,
+            "plan": parsed,
+            "load_sec": load_sec,
+            "inference_sec": inference_sec,
+            "warm_model": load_sec < 0.1,
+            "integrity": integrity,
+        }
 
 
 @spaces.GPU(duration=120)
