@@ -178,11 +178,13 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     character_preset = str(cfg.get("character_preset") or "paper_billions_hero")
     negative_prompt = str(cfg.get("negative_prompt") or "").strip()
     research_category = str(cfg.get("research_category") or "").strip()
-    story_mode = str(opportunity.get("story_mode") or cfg.get("story_mode") or "auto").strip().lower()
+    selected_angle = opportunity.get("selected_angle") if isinstance(opportunity.get("selected_angle"), dict) else {}
+    story_mode = str(
+        opportunity.get("story_mode") or selected_angle.get("story_mode") or cfg.get("story_mode") or "auto"
+    ).strip().lower()
     char_guidance = str(cfg.get("character_guidance") or "").strip() or resolve_character_anchor_prompt(character_preset)
 
     plan_id = f"story-{uuid.uuid4().hex[:8]}"
-    selected_angle = opportunity.get("selected_angle") if isinstance(opportunity.get("selected_angle"), dict) else {}
     research_evidence = opportunity.get("research_evidence")
     if not isinstance(research_evidence, list):
         research_evidence = selected_angle.get("research_evidence") if isinstance(selected_angle.get("research_evidence"), list) else []

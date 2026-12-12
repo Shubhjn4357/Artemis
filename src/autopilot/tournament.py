@@ -238,6 +238,8 @@ def run_three_stage_tournament(
         "cycle_id": cycle_id,
         "niche_name": winner["niche_name"],
         "topic": topic,
+        "story_mode": winner.get("story_mode") or "auto",
+        "source_platform": winner.get("source_platform") or "unknown",
         "selected_format": winner["selected_format"],
         "selected_angle": selected_angle,
         "alternatives": alternative_angles,
