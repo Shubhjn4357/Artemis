@@ -149,6 +149,14 @@ def _evidence_topic(item: Dict[str, Any]) -> str:
     title = str(item.get("topic_title") or item.get("title") or "")
     title = unescape(re.sub(r"<[^>]+>", " ", title))
     title = re.sub(r"\s+", " ", title).strip(" \t\r\n:—-|")
+    # Search and feed APIs sometimes return fragments such as "and" or "the".
+    # Those fragments were being ranked as full stories and reached GENERATE.
+    # Reject them here so discovery tries another evidence item or creates a
+    # clearly labeled creative seed (real_story mode simply skips the seed).
+    words = re.findall(r"[\w’'-]+", title, flags=re.UNICODE)
+    stop_only = {"a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "from", "in", "is", "it", "of", "on", "or", "the", "to", "was", "were", "with"}
+    if not title or (len(words) < 2 and (not words or words[0].lower() in stop_only or len(words[0]) < 4)):
+        return ""
     return title[:180]
 
 
