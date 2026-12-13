@@ -401,3 +401,19 @@ async def save_project_as_autopilot_profile(project_id: str, x_user_id: Optional
 @studio_router.get("/captions/registry")
 async def list_captions_registry():
     return {"ok": True, "captions": CAPTION_STYLES}
+
+
+@studio_router.get("/lumreels/templates")
+async def list_lumreels_templates_route(q: str = "", category: str = ""):
+    from src.video_studio.lumreels_catalog import list_lumreels_templates
+    items = list_lumreels_templates(q=q, category=category)
+    return {"ok": True, "count": len(items), "templates": items}
+
+
+@studio_router.get("/lumreels/templates/{template_id}")
+async def get_lumreels_template_route(template_id: str):
+    from src.video_studio.lumreels_catalog import get_lumreels_guidance, list_lumreels_templates
+    items = [item for item in list_lumreels_templates() if item.get("id") == template_id]
+    if not items:
+        raise HTTPException(status_code=404, detail="LumReels template not found")
+    return {"ok": True, "template": items[0], "guidance": get_lumreels_guidance(template_id)}

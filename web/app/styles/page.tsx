@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Camera, ExternalLink, Palette, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { StudioPageHeader, StudioSurface } from "@/components/studio/studio-surface";
+import { LumReelsStyleGallery } from "@/components/studio/lumreels-style-gallery";
+import { StickmanStylePicker } from "@/components/autopilot/stickman-style-picker";
 import { TemplateMotionPreview } from "@/components/video-studio/template-motion-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +16,9 @@ import type { StyleTemplateItem } from "@/lib/video-studio-types";
 export default function StylesGalleryPage() {
   const [styles, setStyles] = useState<StyleTemplateItem[]>(DEFAULT_STYLES);
   const [category, setCategory] = useState<string>("All");
+  const [activeTab, setActiveTab] = useState<"lumreels" | "stickman" | "recipes">("lumreels");
+  const [selectedLumReelsId, setSelectedLumReelsId] = useState<string[]>(["009"]);
+  const [selectedStickmanId, setSelectedStickmanId] = useState<string>("stickman_a1_classic_bw");
 
   useEffect(() => {
     fetch("/api/styles/registry", { cache: "no-store" })
@@ -45,7 +50,50 @@ export default function StylesGalleryPage() {
             }
           />
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant={activeTab === "lumreels" ? "default" : "outline"} onClick={() => setActiveTab("lumreels")}>
+                LumReels Gallery (163)
+              </Button>
+              <Button size="sm" variant={activeTab === "stickman" ? "default" : "outline"} onClick={() => setActiveTab("stickman")}>
+                Stickman Director (20)
+              </Button>
+              <Button size="sm" variant={activeTab === "recipes" ? "default" : "outline"} onClick={() => setActiveTab("recipes")}>
+                Motion Recipes ({styles.length})
+              </Button>
+            </div>
+            {activeTab === "lumreels" && selectedLumReelsId[0] && (
+              <Button asChild size="sm" variant="secondary">
+                <Link href={`/studio?style=lumreels_${encodeURIComponent(selectedLumReelsId[0])}`}>
+                  Use Style #{selectedLumReelsId[0]} in Studio <ArrowRight className="ml-1.5 size-3.5" />
+                </Link>
+              </Button>
+            )}
+          </div>
+
+          {activeTab === "lumreels" && (
+            <LumReelsStyleGallery
+              selectedIds={selectedLumReelsId}
+              onToggleSelect={(id) => setSelectedLumReelsId([id])}
+            />
+          )}
+
+          {activeTab === "stickman" && (
+            <StudioSurface className="space-y-4">
+              <StickmanStylePicker value={selectedStickmanId} onSelect={setSelectedStickmanId} />
+              <div className="flex justify-end">
+                <Button asChild size="sm">
+                  <Link href={`/studio?style=${encodeURIComponent(selectedStickmanId)}`}>
+                    Use {selectedStickmanId} in Studio <ArrowRight className="ml-1.5 size-3.5" />
+                  </Link>
+                </Button>
+              </div>
+            </StudioSurface>
+          )}
+
+          {activeTab === "recipes" && (
+            <>
+              <div className="flex flex-wrap gap-2">
             {categories.map((cat) => (
               <Button
                 key={cat}
@@ -102,7 +150,9 @@ export default function StylesGalleryPage() {
                 </div>
               </StudioSurface>
             ))}
-          </div>
+              </div>
+            </>
+          )}
         </div>
       </main>
     </AppShell>

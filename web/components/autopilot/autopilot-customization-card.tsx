@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LumReelsStyleGallery } from "@/components/studio/lumreels-style-gallery";
 import { StickmanStylePicker } from "@/components/autopilot/stickman-style-picker";
 import { Play, Save, Sliders } from "lucide-react";
 import { toast } from "sonner";
@@ -198,6 +199,7 @@ export function AutopilotCustomizationCard({
               className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
             >
               <option value="stickman-video-director">Stickman Video Director (Default · A1–A10 / B1–B10)</option>
+              <option value="lumreels">LumReels 163 Styles (AI-Coded Deterministic Scenes)</option>
               <option value="auto">Auto (Match story &amp; format)</option>
               <option value="breakdown">Breakdown (3D exploded-view device/object + labels)</option>
               <option value="graph">Graph (Minimal line-graph + live counting number)</option>
@@ -217,6 +219,18 @@ export function AutopilotCustomizationCard({
                 onSelect={(id) => {
                   setIsDirty(true);
                   setVisualStyleId(id);
+                }}
+              />
+            </div>
+          )}
+          {animationSkill === "lumreels" && (
+            <div className="mt-3 rounded-xl border border-border/60 bg-background/40 p-3">
+              <LumReelsStyleGallery
+                compact
+                selectedIds={[visualStyleId.replace(/^lumreels_/, "")]}
+                onToggleSelect={(id) => {
+                  setIsDirty(true);
+                  setVisualStyleId(`lumreels_${id}`);
                 }}
               />
             </div>
