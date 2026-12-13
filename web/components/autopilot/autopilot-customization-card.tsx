@@ -35,6 +35,7 @@ export function AutopilotCustomizationCard({
   const [videoFormat, setVideoFormat] = useState("16:9");
   const [durationSec, setDurationSec] = useState(45);
   const [visualStyleId, setVisualStyleId] = useState("paper_billions_comedy");
+  const [animationSkill, setAnimationSkill] = useState("auto");
   const [voiceId, setVoiceId] = useState("en-US-GuyNeural");
   const [captionStyleId, setCaptionStyleId] = useState("kinetic_yellow_pop");
   const [researchCategory, setResearchCategory] = useState("");
@@ -65,6 +66,7 @@ export function AutopilotCustomizationCard({
       setVideoFormat(config.video_format ?? "16:9");
       setDurationSec(Math.min(config.target_duration_seconds ?? 45, durationLimit));
       setVisualStyleId(config.visual_style_id ?? "auto");
+      setAnimationSkill((config as { animation_skill?: string }).animation_skill ?? "auto");
       setVoiceId(config.voice_id ?? "en-US-GuyNeural");
       setCaptionStyleId(config.caption_style_id ?? "kinetic_yellow_pop");
       setResearchCategory(config.research_category ?? "");
@@ -99,6 +101,7 @@ export function AutopilotCustomizationCard({
           video_format: videoFormat,
           target_duration_seconds: Math.max(15, Math.min(durationLimit, Number(durationSec) || 45)),
           visual_style_id: visualStyleId,
+          animation_skill: animationSkill,
           voice_id: voiceId,
           caption_style_id: captionStyleId,
           accent_color: accentColor,
@@ -186,6 +189,25 @@ export function AutopilotCustomizationCard({
             selectedId={visualStyleId}
             onSelect={(id) => { setIsDirty(true); setVisualStyleId(id); }}
           />
+          <div className="mt-3 space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">Claude Animation Skill (Anti-Slop Reel Treatment)</label>
+            <select
+              value={animationSkill}
+              onChange={(e) => { setIsDirty(true); setAnimationSkill(e.target.value); }}
+              className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
+            >
+              <option value="auto">Auto (Match story &amp; format)</option>
+              <option value="breakdown">Breakdown (3D exploded-view device/object + labels)</option>
+              <option value="graph">Graph (Minimal line-graph + live counting number)</option>
+              <option value="map-route">Map Route (3D city map + route + bouncing pin + ETA)</option>
+              <option value="orbit-reel">Orbit Reel (3D orbiting portrait cards)</option>
+              <option value="picture-stack">Picture Stack (Floating photo cluster + focus)</option>
+              <option value="ranking-list">Ranking List (S-to-F tier list)</option>
+              <option value="scene-switch">Scene Switch (Full-frame background cuts)</option>
+              <option value="shape-shift">Shape Shift (Circular match-cut transitions)</option>
+              <option value="visual-notes">Visual Notes (Wide-to-detail close-up)</option>
+            </select>
+          </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onChange={() => setIsDirty(true)}>
         <div className="space-y-1.5">
