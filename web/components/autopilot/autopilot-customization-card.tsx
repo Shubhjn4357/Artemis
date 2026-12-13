@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { StickmanStylePicker } from "@/components/autopilot/stickman-style-picker";
 import { Play, Save, Sliders } from "lucide-react";
 import { toast } from "sonner";
 import { StudioSurface } from "@/components/studio/studio-surface";
@@ -34,8 +35,8 @@ export function AutopilotCustomizationCard({
   const [language, setLanguage] = useState("English");
   const [videoFormat, setVideoFormat] = useState("16:9");
   const [durationSec, setDurationSec] = useState(45);
-  const [visualStyleId, setVisualStyleId] = useState("paper_billions_comedy");
-  const [animationSkill, setAnimationSkill] = useState("auto");
+  const [visualStyleId, setVisualStyleId] = useState("stickman_a1_classic_bw");
+  const [animationSkill, setAnimationSkill] = useState("stickman-video-director");
   const [voiceId, setVoiceId] = useState("en-US-GuyNeural");
   const [captionStyleId, setCaptionStyleId] = useState("kinetic_yellow_pop");
   const [researchCategory, setResearchCategory] = useState("");
@@ -196,6 +197,7 @@ export function AutopilotCustomizationCard({
               onChange={(e) => { setIsDirty(true); setAnimationSkill(e.target.value); }}
               className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-xs"
             >
+              <option value="stickman-video-director">Stickman Video Director (Default · A1–A10 / B1–B10)</option>
               <option value="auto">Auto (Match story &amp; format)</option>
               <option value="breakdown">Breakdown (3D exploded-view device/object + labels)</option>
               <option value="graph">Graph (Minimal line-graph + live counting number)</option>
@@ -208,6 +210,17 @@ export function AutopilotCustomizationCard({
               <option value="visual-notes">Visual Notes (Wide-to-detail close-up)</option>
             </select>
           </div>
+          {animationSkill === "stickman-video-director" && (
+            <div className="mt-3">
+              <StickmanStylePicker
+                value={visualStyleId}
+                onSelect={(id) => {
+                  setIsDirty(true);
+                  setVisualStyleId(id);
+                }}
+              />
+            </div>
+          )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onChange={() => setIsDirty(true)}>
         <div className="space-y-1.5">
