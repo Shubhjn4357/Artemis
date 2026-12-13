@@ -1,10 +1,10 @@
 [
   {
     "id": "001",
-    "name": "Hố đen giả định",
-    "blurb": "Shader vũ trụ cho câu hỏi \"nếu như\". Một con số đổi dần trên thẻ đồng hồ.",
+    "name": "Hypothetical black hole",
+    "blurb": "A gold-orange sci-fi-movie black hole fills the middle of the frame, its accretion disc spinning and bending light with a real shader; a cartoon astronaut falls gradually toward the edge of the hole, a \"TIME ×1.00\" clock ticks down, and large subtitles appear ",
     "category": "faceless",
-    "genre": "khoa học vũ trụ / \"nếu như\"",
+    "genre": "space science / \"what if\"",
     "technique": [
       "webgl-shader",
       "svg",
@@ -12,15 +12,15 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Hố đen giả định",
+    "name_en": "Hypothetical black hole",
     "thumb_url": "/lumreels-thumbs/001.webp"
   },
   {
     "id": "002",
-    "name": "Tia nắng dưới đại dương",
-    "blurb": "Nước xanh ngọc, tia nắng xuyên xuống, sinh vật lớn bơi chậm phát vòng sóng âm mảnh.",
+    "name": "Sunbeams under the ocean",
+    "blurb": "A calm, turquoise underwater scene: sunbeams pierce the water surface and shine down, a large humpback whale swims slowly in the middle of the frame, emitting thin sound-wave rings with a frequency label (e.g. \"12 Hz\"), italic serif subtitles appear word by wo",
     "category": "faceless",
-    "genre": "kể chuyện thiên nhiên / đại dương",
+    "genre": "nature storytelling / ocean",
     "technique": [
       "webgl-shader",
       "svg",
@@ -28,30 +28,30 @@
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Tia nắng dưới đại dương",
+    "name_en": "Sunbeams under the ocean",
     "thumb_url": "/lumreels-thumbs/002.webp"
   },
   {
     "id": "003",
-    "name": "Hoạt hình phẳng viền đậm, giờ trôi",
-    "blurb": "Hoạt hình vector viền đậm: một phòng, đồng hồ nhảy giờ, ánh sáng trôi từ đêm sang sáng.",
+    "name": "Bold-outline flat animation, time slipping by",
+    "blurb": "A \"POV: …\" meme built as a bold-outlined flat animation: a guy sits on a sofa binge-watching, the clock jumps from midnight to morning, his face wears out, soda cans pile up, the sky outside the window brightens, then the alarm for work rings and he leaps up s",
     "category": "faceless",
-    "genre": "hài tình huống / meme đời thường",
+    "genre": "situational comedy / everyday meme",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Hoạt hình phẳng viền đậm, giờ trôi",
+    "name_en": "Bold-outline flat animation, time slipping by",
     "thumb_url": "/lumreels-thumbs/003.webp"
   },
   {
     "id": "004",
-    "name": "Hồ sơ bí ẩn đêm bão",
-    "blurb": "Đêm bão mưa xiên, vật thể bóng tối giữa sóng, chữ máy gõ, vòng khoanh manh mối, dấu đỏ.",
+    "name": "Mystery file, stormy night",
+    "blurb": "A mystery file in investigation style: a year (e.g. \"1911.\") is typed out like a typewriter over a stormy night, a torn-sail ship drifts between waves, slanting rain and drifting mist, each clue is circled with a leader line to a label, then a flash of lightni",
     "category": "faceless",
-    "genre": "bí ẩn / vụ án chưa giải",
+    "genre": "mystery / unsolved case",
     "technique": [
       "webgl-shader",
       "svg",
@@ -59,15 +59,15 @@
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Hồ sơ bí ẩn đêm bão",
+    "name_en": "Mystery file, stormy night",
     "thumb_url": "/lumreels-thumbs/004.webp"
   },
   {
     "id": "005",
-    "name": "Zoom thang đo vũ trụ",
-    "blurb": "Camera lùi liên tục, từ ngọn đồi ra tới thiên hà.",
+    "name": "Cosmic scale zoom",
+    "blurb": "A powers-of-10 zoom-out, cute edition: it starts with a boy in a knit cap standing on a hill beside a telescope, and the camera pulls back continuously through a town, the Earth, the Solar System, a galaxy, to the cosmic web, a \"SCALE ×10ⁿ m\" counter running a",
     "category": "faceless",
-    "genre": "khoa học phổ thông / thang đo vũ trụ",
+    "genre": "popular science / cosmic scale",
     "technique": [
       "canvas2d",
       "svg",
@@ -75,15 +75,15 @@
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Zoom thang đo vũ trụ",
+    "name_en": "Cosmic scale zoom",
     "thumb_url": "/lumreels-thumbs/005.webp"
   },
   {
     "id": "006",
-    "name": "Bản đồ giấy da, chibi đối đầu",
-    "blurb": "Bản đồ cổ giấy da, dấu sáp đỏ đóng xuống, hai nhân vật chibi đồ chơi và đường hành quân.",
+    "name": "Parchment map, chibi showdown",
+    "blurb": "A \"history in 60 seconds\" summary: on an old hand-drawn parchment map, a red wax seal stamps down with the year, two toy-style chibi characters (a young general and a king) stand on their own territories, the territory on the other side lights up in color, a d",
     "category": "faceless",
-    "genre": "lịch sử / chiến tranh cổ đại",
+    "genre": "history / ancient warfare",
     "technique": [
       "canvas2d",
       "svg",
@@ -91,90 +91,90 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Bản đồ giấy da, chibi đối đầu",
+    "name_en": "Parchment map, chibi showdown",
     "thumb_url": "/lumreels-thumbs/006.webp"
   },
   {
     "id": "007",
-    "name": "Truyện tin nhắn",
-    "blurb": "Kể chuyện gia đình qua màn hình chat, từng tin hiện ra.",
+    "name": "Text-message story",
+    "blurb": "A story told on a chat screen: a phone mounted at a slight tilt over a warm purple-brown bokeh background, a conversation between 2 relatives (the older one texting for the first time, writing everything in ALL CAPS) scrolls up bubble by bubble, the younger on",
     "category": "faceless",
-    "genre": "truyện tin nhắn / cảm xúc gia đình",
+    "genre": "text-message story / family emotions",
     "technique": [
       "dom",
       "svg"
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Truyện tin nhắn",
+    "name_en": "Text-message story",
     "thumb_url": "/lumreels-thumbs/007.webp"
   },
   {
     "id": "008",
-    "name": "Kawaii pastel soi kính lúp",
-    "blurb": "Minh hoạ kawaii pastel viền nâu dày, con vật giữa phòng, kính lúp soi bộ phận bên trong.",
+    "name": "Kawaii pastel magnifier peek",
+    "blurb": "A kids' science lesson in kawaii pastel style: a chubby cream cat sits on a purple cushion, a human hand strokes its head, the cat squints happily and trembles with small onomatopoeia text, a round magnifying glass zooms in on a \"secret part\" (an object with a",
     "category": "faceless",
-    "genre": "khoa học thiếu nhi",
+    "genre": "kids' science",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Kawaii pastel soi kính lúp",
+    "name_en": "Kawaii pastel magnifier peek",
     "thumb_url": "/lumreels-thumbs/008.webp"
   },
   {
     "id": "009",
-    "name": "Bảng terminal xanh lãi kép",
-    "blurb": "Bảng điều khiển nền đen xanh lá: số lớn đếm lên, đường cong tự vẽ, thanh so sánh chốt kết.",
+    "name": "Green terminal board, compound interest",
+    "blurb": "A black-and-green financial dashboard tells one calculation through running numbers: the title types out phrase by phrase, the big number counts up, the curve draws itself, and then a comparison bar closes with \"the part you put in\" versus \"the part interest d",
     "category": "faceless",
-    "genre": "tài chính cá nhân",
+    "genre": "personal finance",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Bảng terminal xanh lãi kép",
+    "name_en": "Green terminal board, compound interest",
     "thumb_url": "/lumreels-thumbs/009.webp"
   },
   {
     "id": "010",
-    "name": "Platformer pixel 8-bit CRT",
-    "blurb": "Cảnh platformer pixel hoàng hôn trong khung CRT, HUD xu điểm, tiêu đề rơi từng chữ.",
+    "name": "Pixel 8-bit CRT platformer",
+    "blurb": "The opening of an 8-bit style countdown video: a purple-orange sunset pixel platformer scene (castle, waterfall, floating islands), an HUD bar with coins and score, a \"Top N\" title that drops in letter by letter, a pixel character that jumps to eat coins so th",
     "category": "faceless",
-    "genre": "game / danh sách đếm ngược",
+    "genre": "games / countdown list",
     "technique": [
       "canvas2d",
       "dom"
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Platformer pixel 8-bit CRT",
+    "name_en": "Pixel 8-bit CRT platformer",
     "thumb_url": "/lumreels-thumbs/010.webp"
   },
   {
     "id": "011",
-    "name": "Giấy cắt dán giải thích",
-    "blurb": "Giấy vở, băng keo, nhân vật cắt giấy giảng một ý tâm lý.",
+    "name": "Paper cutout explainer",
+    "blurb": "A paper-cutout style explainer video on lined notebook paper: a navy paper title strip stuck down with tape, a paper girl with dark eye circles sitting at a desk scrolling her phone, a paper clock and a thought bubble popping out, a red formula-style stamp sla",
     "category": "faceless",
-    "genre": "giải thích tâm lý / phát triển bản thân",
+    "genre": "psychology explainer / self-development",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Giấy cắt dán giải thích",
+    "name_en": "Paper cutout explainer",
     "thumb_url": "/lumreels-thumbs/011.webp"
   },
   {
     "id": "012",
-    "name": "Thuỷ mặc trích dẫn",
-    "blurb": "Nét bút lông vẽ núi và lữ khách, minh hoạ một câu nói.",
+    "name": "Ink-wash quote",
+    "blurb": "An ink-wash painting in motion illustrating a quote: on cream rice paper full of mist, a black brush stroke draws a mountainside, a tiny traveler follows a winding path when a boulder rolls down and blocks the way, then a new path draws itself around the bould",
     "category": "faceless",
-    "genre": "truyền cảm hứng / trích dẫn triết lý",
+    "genre": "inspiration / philosophical quotes",
     "technique": [
       "webgl-shader",
       "svg",
@@ -182,15 +182,15 @@
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Thuỷ mặc trích dẫn",
+    "name_en": "Ink-wash quote",
     "thumb_url": "/lumreels-thumbs/012.webp"
   },
   {
     "id": "014",
-    "name": "Drone 3D phố đêm low-poly",
-    "blurb": "Camera bay qua thành phố 3D low-poly về đêm, hạ xuống ghim cam, tuyến đường cam tự vẽ.",
+    "name": "Low-poly 3D night-city drone",
+    "blurb": "An apartment ad: the camera flies through a low-poly 3D city at night (thousands of lit windows), descends toward one building marked with an orange pin and a light beam, then glowing orange routes draw themselves out to 2–4 amenities with walking-time labels,",
     "category": "ads",
-    "genre": "quảng cáo bất động sản",
+    "genre": "real estate advertising",
     "technique": [
       "three",
       "svg",
@@ -198,75 +198,75 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Drone 3D phố đêm low-poly",
+    "name_en": "Low-poly 3D night-city drone",
     "thumb_url": "/lumreels-thumbs/014.webp"
   },
   {
     "id": "015",
-    "name": "Diorama 3D tua nhanh công trình",
-    "blurb": "Khối đất isometric trên biển mây, cần cẩu dựng nhà theo giai đoạn, trời trôi ngày sang đêm.",
+    "name": "3D construction time-lapse diorama",
+    "blurb": "A contractor ad as a 3D model time-lapse: an isometric block of earth floating on a sea of clouds, a yellow crane lifting piece by piece, a house rising through the stages foundation → frame → roof → finishing while a HUD counts the days (e.g. \"DAY 001 → 090\")",
     "category": "ads",
-    "genre": "quảng cáo nhà thầu xây dựng",
+    "genre": "construction contractor advertising",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Diorama 3D tua nhanh công trình",
+    "name_en": "3D construction time-lapse diorama",
     "thumb_url": "/lumreels-thumbs/015.webp"
   },
   {
     "id": "016",
-    "name": "Đồ chơi 3D bóng đổi màu",
-    "blurb": "Sản phẩm 3D bóng mềm rơi xuống bục tròn, đổi 3 màu kéo theo nền, giá mới đập xuống.",
+    "name": "Glossy 3D color-swap toy",
+    "blurb": "A flash-sale ad in the style of a soft, glossy 3D toy: a \"candy-like\" product drops onto a round podium, cycles through 3 colors that drag the background color along, then the new price slams in big with confetti and a buy button. Viewers stop because a shiny ",
     "category": "ads",
-    "genre": "thương mại điện tử / bán lẻ",
+    "genre": "e-commerce / retail",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Đồ chơi 3D bóng đổi màu",
+    "name_en": "Glossy 3D color-swap toy",
     "thumb_url": "/lumreels-thumbs/016.webp"
   },
   {
     "id": "017",
-    "name": "Siêu anh hùng truyện tranh",
-    "blurb": "Quảng cáo dịch vụ kể như một trận đánh, chữ tượng thanh dồn dập.",
+    "name": "Comic-book superhero",
+    "blurb": "A clinic ad that tells a comic-book battle inside the mouth: a frightened tooth is surrounded by square germ blocks, a toothbrush in a superhero cape charges in and knocks them away with a burst of comic sound-effect words, then the tooth smiles beside the clo",
     "category": "ads",
-    "genre": "y tế / nha khoa",
+    "genre": "healthcare / dental",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Siêu anh hùng truyện tranh",
+    "name_en": "Comic-book superhero",
     "thumb_url": "/lumreels-thumbs/017.webp"
   },
   {
     "id": "018",
-    "name": "Cẩm thạch lỏng hồng gân vàng",
-    "blurb": "Nền cẩm thạch lỏng hồng-ngà gân vàng chảy cuộn, giọt nước gợn sóng, chữ serif mảnh.",
+    "name": "Pink liquid marble with gold veins",
+    "blurb": "A luxury spa ad: the whole frame is a liquid marble surface in blush pink and ivory white with gold veins, flowing and swirling slowly like marbled paint; a water drop falls and creates ripples, thin serif text (an invitation line) appears then gives way to th",
     "category": "ads",
-    "genre": "spa / thẩm mỹ",
+    "genre": "spa / aesthetics",
     "technique": [
       "webgl-shader",
       "dom"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Cẩm thạch lỏng hồng gân vàng",
+    "name_en": "Pink liquid marble with gold veins",
     "thumb_url": "/lumreels-thumbs/018.webp"
   },
   {
     "id": "019",
-    "name": "Neon phòng tập tường gạch",
-    "blurb": "Biển neon trên tường gạch tối, người vẽ bằng nét neon tập lặp, bộ đếm LED nhảy số.",
+    "name": "Neon gym on a brick wall",
+    "blurb": "A gym ad in the style of a neon sign in a dark brick-wall training room: an athlete drawn in teal neon lines swings a kettlebell nonstop, leaving pink-teal light trails, a digital counter ticking up with every swing, a flickering 2-line neon sign overhead, and",
     "category": "ads",
-    "genre": "thể hình / phòng gym",
+    "genre": "fitness / gym",
     "technique": [
       "svg",
       "canvas2d",
@@ -274,15 +274,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Neon phòng tập tường gạch",
+    "name_en": "Neon gym on a brick wall",
     "thumb_url": "/lumreels-thumbs/019.webp"
   },
   {
     "id": "020",
-    "name": "Bàn gỗ nhìn từ trên, vẽ bọt sữa",
-    "blurb": "Góc nhìn thẳng xuống bàn gỗ: bọt sữa tự vẽ thành hình trong tách, món kèm trượt vào.",
+    "name": "Top-down wooden table with milk-foam art",
+    "blurb": "A cafe ad looking straight down at a wooden tabletop: a steel pitcher pours milk into a cappuccino cup, the foam draws itself into a heart then spreads into a fern leaf (rosetta), after which the cup shifts up and a croissant on a paper liner slides into the c",
     "category": "ads",
-    "genre": "ẩm thực / quán cà phê, tiệm bánh",
+    "genre": "food & drink / cafe, bakery",
     "technique": [
       "svg",
       "canvas2d",
@@ -290,30 +290,30 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Bàn gỗ nhìn từ trên, vẽ bọt sữa",
+    "name_en": "Top-down wooden table with milk-foam art",
     "thumb_url": "/lumreels-thumbs/020.webp"
   },
   {
     "id": "021",
-    "name": "Gieo hạt thành nhà",
-    "blurb": "Minh hoạ phẳng ấm áp: hạt nảy mầm, cây lớn thành ngôi nhà.",
+    "name": "Seeds become a home",
+    "blurb": "A home-loan broker ad in warm flat illustration: a couple plants seeds and waters them; the plant shoots up then transforms into a house, the door opens glowing, and a key flies into their hands; meanwhile the interest-rate chart above steps down bar by bar an",
     "category": "ads",
-    "genre": "tài chính / vay mua nhà",
+    "genre": "finance / home loans",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Gieo hạt thành nhà",
+    "name_en": "Seeds become a home",
     "thumb_url": "/lumreels-thumbs/021.webp"
   },
   {
     "id": "022",
-    "name": "Băng VHS nửa đêm",
-    "blurb": "Hình nhiễu, lệch kênh, phụ đề trắng. Kinh dị analog.",
+    "name": "Midnight VHS tape",
+    "blurb": "A \"found\" VHS tape recording of a house in the middle of a field at midnight: a camcorder interface with PLAY/TAPE and a clock ticking second by second, white subtitles on black boxes appearing word by word, the camera digitally zooming into the house, the att",
     "category": "faceless",
-    "genre": "kinh dị analog",
+    "genre": "analog horror",
     "technique": [
       "webgl-shader",
       "svg",
@@ -321,15 +321,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Băng VHS nửa đêm",
+    "name_en": "Midnight VHS tape",
     "thumb_url": "/lumreels-thumbs/022.webp"
   },
   {
     "id": "023",
-    "name": "Bình gốm kể chuyện",
-    "blurb": "Bình gốm 3D xoay dưới đèn rọi, hình vẽ trên thân bình chuyển động.",
+    "name": "Storytelling clay vase",
+    "blurb": "An ancient Greek clay vase (amphora) stands under a spotlight in a dark museum, turning slowly; on its body, black-figure drawings on terracotta-orange move like a cartoon telling a myth in 4 beats (for example: given a warning, taking flight, flying past the ",
     "category": "faceless",
-    "genre": "thần thoại / lịch sử cổ đại",
+    "genre": "mythology / ancient history",
     "technique": [
       "three",
       "canvas2d",
@@ -337,15 +337,15 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Bình gốm kể chuyện",
+    "name_en": "Storytelling clay vase",
     "thumb_url": "/lumreels-thumbs/023.webp"
   },
   {
     "id": "024",
-    "name": "Vách hang dưới ánh đuốc",
-    "blurb": "Đuốc rọi vách đá sần, hình vẽ thổ hoàng cổ động đậy trong quầng lửa, máy lướt dọc vách.",
+    "name": "Cave wall by torchlight",
+    "blurb": "A torch lights a dark cave wall; in the flickering firelight, a red-earth horse painted on the wall with many overlapping sets of legs begins to truly \"run\", the camera glides along the wall past a herd of horses, a bison, and red handprints, while an italic n",
     "category": "faceless",
-    "genre": "lịch sử / tiền sử",
+    "genre": "history / prehistory",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -353,15 +353,15 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Vách hang dưới ánh đuốc",
+    "name_en": "Cave wall by torchlight",
     "thumb_url": "/lumreels-thumbs/024.webp"
   },
   {
     "id": "025",
-    "name": "Tranh khắc gỗ dân gian",
-    "blurb": "Sóng chàm cuộn bọt, truyện dân gian kể bằng mảng màu phẳng.",
+    "name": "Folk woodblock print",
+    "blurb": "A folk tale told in a Japanese woodblock print (ukiyo-e): a fisherman in a small boat, an indigo-blue wave rising and curling with white foam like claws, the foam turning into the mane of a sea dragon, the dragon lifting the boat and then diving away, the sky ",
     "category": "faceless",
-    "genre": "truyện dân gian / thần thoại Á Đông",
+    "genre": "folk tales / East Asian mythology",
     "technique": [
       "svg",
       "canvas2d",
@@ -369,15 +369,15 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Tranh khắc gỗ dân gian",
+    "name_en": "Folk woodblock print",
     "thumb_url": "/lumreels-thumbs/025.webp"
   },
   {
     "id": "026",
-    "name": "Truyện vải nỉ trước giờ ngủ",
-    "blurb": "Thế giới vải nỉ khâu tay, nhịp chậm, ánh đèn ấm.",
+    "name": "Felt bedtime story",
+    "blurb": "A bedtime story in a hand-stitched felt world: a red-and-white striped lighthouse with a cute face is afraid of the dark as the sunset rolls away, it shuts its eyes to gather courage then switches on its light, a voile beam sweeps through the fog guiding a lit",
     "category": "faceless",
-    "genre": "truyện thiếu nhi / trước giờ ngủ",
+    "genre": "children's stories / bedtime",
     "technique": [
       "svg",
       "canvas2d",
@@ -385,45 +385,45 @@
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Truyện vải nỉ trước giờ ngủ",
+    "name_en": "Felt bedtime story",
     "thumb_url": "/lumreels-thumbs/026.webp"
   },
   {
     "id": "027",
-    "name": "Bóc tách cơ khí 3D",
-    "blurb": "Vật thể kim loại tách từng lớp dưới đèn studio, có nhãn chú thích.",
+    "name": "3D mechanical teardown",
+    "blurb": "A technical explainer in a premium product-render style: a polished steel mechanical watch under dark studio lights, posing a question, then the glass flies up, the movement splits into 3D layers stacked along a vertical axis with numbered labels 01–04 and lea",
     "category": "faceless",
-    "genre": "giải thích kỹ thuật / khoa học",
+    "genre": "technical / science explainer",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 5,
     "narration": true,
-    "name_en": "Bóc tách cơ khí 3D",
+    "name_en": "3D mechanical teardown",
     "thumb_url": "/lumreels-thumbs/027.webp"
   },
   {
     "id": "028",
-    "name": "Bản thảo trung cổ",
-    "blurb": "Trang sách cổ có chữ dát vàng, hình vẽ lề sống dậy.",
+    "name": "Medieval manuscript",
+    "blurb": "A historical fact told on a medieval manuscript page: two-column gothic lettering, a gold-leaf initial on a blue ground, a marginal drawing of a knight rabbit jousting a snail; a cartoon tabby cat walks across the page leaving ink paw prints, a monk's hand rea",
     "category": "faceless",
-    "genre": "lịch sử thú vị",
+    "genre": "fun history",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Bản thảo trung cổ",
+    "name_en": "Medieval manuscript",
     "thumb_url": "/lumreels-thumbs/028.webp"
   },
   {
     "id": "029",
-    "name": "Phim câm kinh dị",
-    "blurb": "Đen trắng, cầu thang méo, cái bóng tự tách khỏi tường.",
+    "name": "Silent horror film",
+    "blurb": "A silent horror film in the style of 1920s German Expressionism: a girl in a white dress carries a candle up a warped staircase, the black shadow on the wall splits away on its own, raises a hand with long claws and then stands at the top of the stairs ahead o",
     "category": "faceless",
-    "genre": "truyện kinh dị ngắn",
+    "genre": "short horror story",
     "technique": [
       "svg",
       "dom",
@@ -431,15 +431,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Phim câm kinh dị",
+    "name_en": "Silent horror film",
     "thumb_url": "/lumreels-thumbs/029.webp"
   },
   {
     "id": "030",
-    "name": "Cắt cát động 3D",
-    "blurb": "Dao cắt khối cát nhiều lớp màu thành từng lát. Video thoả mãn.",
+    "name": "3D kinetic sand cutting",
+    "blurb": "A pastel 3D \"satisfying\" video: a knife chops across a 5-color-layer block of kinetic sand into thick slices that fall over onto a plate, sand grains scattering; at the last slice, the cut face reveals a round concentric rainbow core and a short closing line p",
     "category": "faceless",
-    "genre": "video thoả mãn (oddly satisfying)",
+    "genre": "oddly satisfying video",
     "technique": [
       "three",
       "canvas2d",
@@ -447,15 +447,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Cắt cát động 3D",
+    "name_en": "3D kinetic sand cutting",
     "thumb_url": "/lumreels-thumbs/030.webp"
   },
   {
     "id": "031",
-    "name": "Tranh gạch men lật",
-    "blurb": "Tường gạch men xanh lật từng cột để đổi cảnh.",
+    "name": "Flipping azulejo tile painting",
+    "blurb": "A cobalt-blue azulejo tile painting on a white ground: a girl sitting by an arched window looking out at the sea; a keyword in a scroll cartouche, with the definition typed out letter by letter in the banner below; then the tiles flip column by column like dom",
     "category": "faceless",
-    "genre": "ngôn ngữ và văn hoá",
+    "genre": "language and culture",
     "technique": [
       "three",
       "canvas2d",
@@ -463,15 +463,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Tranh gạch men lật",
+    "name_en": "Flipping azulejo tile painting",
     "thumb_url": "/lumreels-thumbs/031.webp"
   },
   {
     "id": "032",
-    "name": "Rối bóng giấy đục lỗ",
-    "blurb": "Sân khấu rối bóng giấy cắt đục lỗ sau màn hổ phách, khán giả bóng đen ngồi phía dưới.",
+    "name": "Perforated paper shadow puppets",
+    "blurb": "A cut-paper shadow-puppet stage: a black crow with punched patterns stands on a stack of stones beside a water jug, behind an amber-lit screen; a silhouette audience sits in the bottom row; italic subtitles appear word by word telling the story, the crow drops",
     "category": "faceless",
-    "genre": "ngụ ngôn thiếu nhi",
+    "genre": "children's fable",
     "technique": [
       "svg",
       "dom",
@@ -479,15 +479,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Rối bóng giấy đục lỗ",
+    "name_en": "Perforated paper shadow puppets",
     "thumb_url": "/lumreels-thumbs/032.webp"
   },
   {
     "id": "033",
-    "name": "Áp phích du lịch cổ điển",
-    "blurb": "Mặt trời toả quạt, núi tuyết, đoàn tàu lao qua mây.",
+    "name": "Vintage travel poster",
+    "blurb": "A mid-20th-century style travel poster: a sunrise with rays fanning out, turquoise snow mountains, a cream-and-turquoise train bursting out of a cloud onto a steel-truss viaduct, then three luggage tags carrying trip figures and a ticket with the episode numbe",
     "category": "faceless",
-    "genre": "du lịch",
+    "genre": "travel",
     "technique": [
       "svg",
       "dom",
@@ -495,15 +495,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Áp phích du lịch cổ điển",
+    "name_en": "Vintage travel poster",
     "thumb_url": "/lumreels-thumbs/033.webp"
   },
   {
     "id": "034",
-    "name": "Đất sét meme 3D",
-    "blurb": "Nhân vật đất sét có mặt, nhịp meme ngắn và lật kết.",
+    "name": "3D clay meme",
+    "blurb": "A 3D clay animation in the two-part meme style \"X when... / X after...\": a young plant with a face in a red pot on a windowsill, a tear-off calendar jumping through several dates, the plant wilting yellow and overacting (fainting, fanning itself, hugging a bun",
     "category": "faceless",
-    "genre": "hài meme",
+    "genre": "meme comedy",
     "technique": [
       "three",
       "dom",
@@ -511,15 +511,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Đất sét meme 3D",
+    "name_en": "3D clay meme",
     "thumb_url": "/lumreels-thumbs/034.webp"
   },
   {
     "id": "035",
-    "name": "Quán nhỏ đêm mưa 3D",
-    "blurb": "Mặt tiền quán nhỏ sáng đèn vàng giữa phố mưa đêm, mặt đường ướt soi bóng, máy đẩy chậm vào quầy.",
+    "name": "3D little shop on a rainy night",
+    "blurb": "The opening scene of a picture-book style 3D animated story: a rainy night, the facade of a red-tiled-roof noodle shop lit in yellow light amid a dark street, the wet road reflecting the sign; a person with a red umbrella walks by without stopping in; the came",
     "category": "faceless",
-    "genre": "kể chuyện đời thường",
+    "genre": "everyday storytelling",
     "technique": [
       "three",
       "canvas2d",
@@ -527,15 +527,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Quán nhỏ đêm mưa 3D",
+    "name_en": "3D little shop on a rainy night",
     "thumb_url": "/lumreels-thumbs/035.webp"
   },
   {
     "id": "036",
-    "name": "Phố đêm đông khách 3D",
-    "blurb": "Phố đêm 3D sách tranh: quán nhỏ sáng đèn, hàng người vòng góc phố, máy bay lên rồi lao zoom.",
+    "name": "3D busy night street",
+    "blurb": "The next scene of the little-shop story (the same world as template 035): the calendar has moved to the next day, the shopkeeper happily ladles pho for a customer, the camera pulls back and then flies up above the tile roof to see a long line of people wrappin",
     "category": "faceless",
-    "genre": "kể chuyện đời thường",
+    "genre": "everyday storytelling",
     "technique": [
       "three",
       "canvas2d",
@@ -543,15 +543,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Phố đêm đông khách 3D",
+    "name_en": "3D busy night street",
     "thumb_url": "/lumreels-thumbs/036.webp"
   },
   {
     "id": "037",
-    "name": "Mười chất liệu một bố cục",
-    "blurb": "Cùng một cảnh vẽ lại liên tục qua mười chất liệu: sơn dầu, LED, dither, dao động ký, hạt nhựa…",
+    "name": "Ten materials, one composition",
+    "blurb": "The same scene (a striped hot-air balloon flying over a village with a windmill, a sun, clouds, a road) is redrawn continuously through ten materials: oil paint, sand art, LED board, wood marquetry, 1-bit dither, oscilloscope, topographic map, graffiti, gold e",
     "category": "multi-style",
-    "genre": "trình diễn phong cách / thiết kế",
+    "genre": "style showcase / design",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -560,15 +560,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Mười chất liệu một bố cục",
+    "name_en": "Ten materials, one composition",
     "thumb_url": "/lumreels-thumbs/037.webp"
   },
   {
     "id": "038",
-    "name": "Tám chất liệu một cú nhảy",
-    "blurb": "Cùng một chuyển động, vẽ lại qua tám chất liệu bằng shader.",
+    "name": "Eight materials, one leap",
+    "blurb": "A red fox pouncing across a full moon over a pine hill is redrawn MID-LEAP through eight materials (stained glass, cross-stitch, ASCII, mosaic, low-poly, pointillism, charcoal, thermal image) with different \"disintegrating\" transitions; it ends on a frame spli",
     "category": "multi-style",
-    "genre": "trình diễn phong cách / AI tạo hình",
+    "genre": "style showcase / AI image generation",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -576,15 +576,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Tám chất liệu một cú nhảy",
+    "name_en": "Eight materials, one leap",
     "thumb_url": "/lumreels-thumbs/038.webp"
   },
   {
     "id": "039",
-    "name": "Trailer hành động nhại",
-    "blurb": "Quảng cáo tiệm nhỏ làm như trailer phim: lửa, chậm, chữ to.",
+    "name": "Parody action trailer",
+    "blurb": "A laundromat ad parodying an action-movie trailer: a striped white sock floats slowly spinning in the middle of an exploding fireball, bold white uppercase narration lines in a trailer voice, a 2-word chrome movie title, a washing-machine door locked with a re",
     "category": "ads",
-    "genre": "quảng cáo dịch vụ địa phương (tiệm giặt sấy)",
+    "genre": "local service advertising (laundromat)",
     "technique": [
       "three",
       "webgl-shader",
@@ -593,15 +593,15 @@
     ],
     "difficulty": 5,
     "narration": true,
-    "name_en": "Trailer hành động nhại",
+    "name_en": "Parody action trailer",
     "thumb_url": "/lumreels-thumbs/039.webp"
   },
   {
     "id": "040",
-    "name": "Tranh khắc lino ba màu",
-    "blurb": "Tranh khắc lino đen–đỏ–kem, nhân vật đấm theo nhịp nhạc, chữ slab đóng dấu, tia áp phích.",
+    "name": "Three-color linocut print",
+    "blurb": "A boxing club ad drawn like a three-color black–red–cream linocut print: a fighter in white carved lines on a black brick wall punches a heavy bag in rhythm, every punch bursts into a spark, a big red time display, a paper banner with a challenge line slams in",
     "category": "ads",
-    "genre": "quảng cáo phòng tập / thể thao",
+    "genre": "gym / sports advertising",
     "technique": [
       "svg",
       "canvas2d",
@@ -609,15 +609,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Tranh khắc lino ba màu",
+    "name_en": "Three-color linocut print",
     "thumb_url": "/lumreels-thumbs/040.webp"
   },
   {
     "id": "041",
-    "name": "Mô hình tí hon tilt-shift",
-    "blurb": "Góc phố đêm 3D như mô hình đồ chơi, tilt-shift nhoè trên dưới, máy lao vào lò nướng.",
+    "name": "Tilt-shift miniature model",
+    "blurb": "A pizza restaurant ad built like a tilt-shift miniature: a warm night street corner with a two-story tiled-roof shop, a red-and-white striped awning, string lights of round bulbs, and tiny customers at outdoor tables; the shop's neon sign lights up, the camera",
     "category": "ads",
-    "genre": "quảng cáo nhà hàng",
+    "genre": "restaurant advertising",
     "technique": [
       "three",
       "webgl-shader",
@@ -625,45 +625,45 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Mô hình tí hon tilt-shift",
+    "name_en": "Tilt-shift miniature model",
     "thumb_url": "/lumreels-thumbs/041.webp"
   },
   {
     "id": "042",
-    "name": "Áp phích Bauhaus phá ngộ nhận",
-    "blurb": "Một con số khổng lồ bị chém nát, câu đúng hiện ra.",
+    "name": "Bauhaus myth-busting poster",
+    "blurb": "A Bauhaus poster on ivory grid paper: a red \"myth\" label + a gigantic black number taking up half the frame, then that number is slashed into geometric fragments by a black bar, and the fragments reassemble into a blue-red-yellow house carrying the \"truth\" num",
     "category": "ads",
-    "genre": "môi giới vay mua nhà",
+    "genre": "home-loan brokerage",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Áp phích Bauhaus phá ngộ nhận",
+    "name_en": "Bauhaus myth-busting poster",
     "thumb_url": "/lumreels-thumbs/042.webp"
   },
   {
     "id": "043",
-    "name": "HUD camera nhiệt ironbow",
-    "blurb": "Ảnh nhiệt tím-đỏ-vàng với HUD đo đạc, cơ thể nguội dần khi chỉ số tụt.",
+    "name": "Ironbow thermal-camera HUD",
+    "blurb": "A \"thermal camera\" shot (ironbow palette purple-red-orange-yellow-white) looking straight at a patient in a dentist's chair: the body glows yellow-white, a stress gauge reads a blazing red 95%, then once reassured the body cools to purple, the % drops to 15%, ",
     "category": "ads",
-    "genre": "nha khoa",
+    "genre": "dentistry",
     "technique": [
       "webgl-shader",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "HUD camera nhiệt ironbow",
+    "name_en": "Ironbow thermal-camera HUD",
     "thumb_url": "/lumreels-thumbs/043.webp"
   },
   {
     "id": "044",
-    "name": "Sách pop-up giấy cắt 3D",
-    "blurb": "Sách pop-up trên bàn gỗ: trang cũ gập xuống, cảnh mới bằng giấy bật dựng lên.",
+    "name": "3D paper-cut pop-up book",
+    "blurb": "A pop-up book open on a wooden table under warm yellow light: the \"BEFORE\" page is an old 1980s kitchen in cut paper (brown cabinets, an orange checkered floor, a round-ring rug), with a paper tab \"PULL\" + an arrow; pull the tab and the old page folds down, th",
     "category": "ads",
-    "genre": "cải tạo nhà bếp / nội thất",
+    "genre": "kitchen remodeling / interiors",
     "technique": [
       "three",
       "canvas2d",
@@ -671,15 +671,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Sách pop-up giấy cắt 3D",
+    "name_en": "3D paper-cut pop-up book",
     "thumb_url": "/lumreels-thumbs/044.webp"
   },
   {
     "id": "045",
-    "name": "Trang manga tram chấm đen trắng",
-    "blurb": "Panel manga đen trắng tram chấm, chữ hiệu ứng to đập vào, băng rôn đỏ ở cuối.",
+    "name": "Black-and-white halftone manga page",
+    "blurb": "A black-and-white halftone manga page: a close-up of determined eyes, a girl dusting chalk with the sound-effect word \"POOF!\", launching up to grab a hold with a huge \"LEAP!\" sound effect and a cracking, shattering panel, swinging her body, friends shouting en",
     "category": "ads",
-    "genre": "phòng tập leo núi / thể thao",
+    "genre": "climbing gym / sports",
     "technique": [
       "svg",
       "canvas2d",
@@ -687,15 +687,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Trang manga tram chấm đen trắng",
+    "name_en": "Black-and-white halftone manga page",
     "thumb_url": "/lumreels-thumbs/045.webp"
   },
   {
     "id": "046",
-    "name": "Màu nước phác hoạ",
-    "blurb": "Nét mực tự phác, mảng màu nước loang dần vào.",
+    "name": "Watercolor sketch",
+    "blurb": "On a sheet of rough watercolor paper, black ink lines sketch themselves into a Mediterranean villa viewed across a swimming pool, then washes of watercolor bleed in (a blue-pink sky, jade water, terracotta tile, purple-red bougainvillea), the sun slowly sets a",
     "category": "ads",
-    "genre": "bất động sản cao cấp",
+    "genre": "luxury real estate",
     "technique": [
       "svg",
       "webgl-shader",
@@ -703,15 +703,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Màu nước phác hoạ",
+    "name_en": "Watercolor sketch",
     "thumb_url": "/lumreels-thumbs/046.webp"
   },
   {
     "id": "047",
-    "name": "Origami tự gấp dưới đèn bàn",
-    "blurb": "Các tấm giấy tự gấp thành mô hình origami 3D trên bàn gỗ ấm, hạc giấy bay ngang.",
+    "name": "Origami that folds itself under a desk lamp",
+    "blurb": "On a dark wooden table under the yellow light of a desk lamp, sheets of paper fold themselves into a green-roofed origami house, a flag carrying a short line of text pops up, paper scraps burst, the windows light up, paper trees and a fence grow around it, a r",
     "category": "ads",
-    "genre": "môi giới bất động sản",
+    "genre": "real estate brokerage",
     "technique": [
       "three",
       "canvas2d",
@@ -719,15 +719,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Origami tự gấp dưới đèn bàn",
+    "name_en": "Origami that folds itself under a desk lamp",
     "thumb_url": "/lumreels-thumbs/047.webp"
   },
   {
     "id": "048",
-    "name": "Zine photocopy cắt dán",
-    "blurb": "Trang zine đen trắng tram chấm điểm đỏ cam: chữ cắt báo, kéo cắt sticker, băng keo dán.",
+    "name": "Cut-and-paste photocopy zine",
+    "blurb": "A punk photocopy zine page in black-and-white halftone with red-orange accents: a headline assembled from ransom-note cut-out letters with a number in a red box, a red pair of scissors cutting the product image loose along a dashed line, then taping it into a ",
     "category": "ads",
-    "genre": "streetwear / bán lẻ thời trang",
+    "genre": "streetwear / fashion retail",
     "technique": [
       "svg",
       "canvas2d",
@@ -735,60 +735,60 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Zine photocopy cắt dán",
+    "name_en": "Cut-and-paste photocopy zine",
     "thumb_url": "/lumreels-thumbs/048.webp"
   },
   {
     "id": "049",
-    "name": "Đảo voxel isometric lơ lửng",
-    "blurb": "Hòn đảo khối lập phương nhìn isometric nổ tung thành hàng trăm khối rồi tự lắp lại.",
+    "name": "Floating isometric voxel island",
+    "blurb": "A backyard built from voxel blocks drifts in a gray rainy sky (withered grass, a broken fence, a trash can, a black crow), a rake sweeps across it, the ground bursts apart into hundreds of blocks and reassembles into a lush green garden under a blue sunny sky,",
     "category": "ads",
-    "genre": "thiết kế sân vườn / cảnh quan",
+    "genre": "garden / landscape design",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Đảo voxel isometric lơ lửng",
+    "name_en": "Floating isometric voxel island",
     "thumb_url": "/lumreels-thumbs/049.webp"
   },
   {
     "id": "050",
-    "name": "Bóng bay xoắn 3D",
-    "blurb": "Nhân vật bóng bay trong phòng pastel, hài và dễ thương.",
+    "name": "3D twisted balloon animal",
+    "blurb": "A T-rex dinosaur made of green twisted balloons (big eyes, red bow, very short arms) stands in a pastel pink room, trying to reach the lowest column in a balloon \"bar chart\" set on a chair; it can't reach, scrunches its face with a sound-effect word, then a st",
     "category": "ads",
-    "genre": "môi giới vay mua nhà",
+    "genre": "home loan brokerage",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Bóng bay xoắn 3D",
+    "name_en": "3D twisted balloon animal",
     "thumb_url": "/lumreels-thumbs/050.webp"
   },
   {
     "id": "051",
-    "name": "Áp phích Art Deco vàng kim",
-    "blurb": "Khung Art Deco đen vàng đối xứng, vật nét vàng biến hoá thành tia nắng ánh kim.",
+    "name": "Gold Art Deco poster",
+    "blurb": "An Art Deco poster on a black background with gold trim: inside an emerald arched frame, an alarm clock jumps from 6:29 to 6:30, shakes, then dissolves into a closed row of lashes; the lashes open into an emerald eye, and the curled lashes fan out into a golde",
     "category": "ads",
-    "genre": "làm đẹp (nối mi, làm mày)",
+    "genre": "beauty (lash extensions, brow shaping)",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Áp phích Art Deco vàng kim",
+    "name_en": "Gold Art Deco poster",
     "thumb_url": "/lumreels-thumbs/051.webp"
   },
   {
     "id": "052",
-    "name": "Hoạt hình rubber-hose phim cũ",
-    "blurb": "Hoạt hình đen trắng sepia kiểu thập niên 30: nhân vật tay ống, hạt phim, iris đóng.",
+    "name": "Old-film rubber-hose cartoon",
+    "blurb": "A black-and-white, sepia-tinted cartoon in the 1930s rubber-hose style: a house with eyes, a mouth and white-gloved hands waves hello; an angry cloud rolls in and pours rain, the house pops open an umbrella with a text banner, blocking lightning and a hailston",
     "category": "ads",
-    "genre": "bảo hiểm nhà ở",
+    "genre": "home insurance",
     "technique": [
       "svg",
       "canvas2d",
@@ -796,15 +796,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Hoạt hình rubber-hose phim cũ",
+    "name_en": "Old-film rubber-hose cartoon",
     "thumb_url": "/lumreels-thumbs/052.webp"
   },
   {
     "id": "053",
-    "name": "Món ăn anime lấp lánh",
-    "blurb": "Cận cảnh món ăn vẽ kiểu anime bóng bẩy, lấp lánh, hơi nóng bốc rồi lùi ra quán đêm.",
+    "name": "Sparkling anime food",
+    "blurb": "A close-up of a bowl of pho drawn in the anime \"divine food\" style: an amber broth sparkling with hundreds of light specks, slices of rare beef drop in and throw up a crown of water, herbs, lime and chili fall in, chopsticks lift up glowing noodles with radiat",
     "category": "ads",
-    "genre": "nhà hàng / quán ăn",
+    "genre": "restaurant / eatery",
     "technique": [
       "canvas2d",
       "svg",
@@ -812,15 +812,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Món ăn anime lấp lánh",
+    "name_en": "Sparkling anime food",
     "thumb_url": "/lumreels-thumbs/053.webp"
   },
   {
     "id": "054",
-    "name": "Tranh khắc thực vật cổ",
-    "blurb": "Trang tranh thực vật cổ trên giấy ố: nét mực tự vẽ, màu nước loang, tên Latin nghiêng.",
+    "name": "Antique botanical engraving",
+    "blurb": "A page from an antique botanical plate on aged ivory paper: brown ink lines draw a calendula bloom, a sprig of chamomile, a sprig of wild rose, then peach-orange, sage-green and pale rose watercolor bleeds into each part, italic Latin names appear under each p",
     "category": "ads",
-    "genre": "spa / chăm sóc da",
+    "genre": "spa / skin care",
     "technique": [
       "svg",
       "canvas2d",
@@ -828,15 +828,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Tranh khắc thực vật cổ",
+    "name_en": "Antique botanical engraving",
     "thumb_url": "/lumreels-thumbs/054.webp"
   },
   {
     "id": "055",
-    "name": "Thế giới kẹo 3D lông xù",
-    "blurb": "Thế giới 3D pastel hồng tím: chủ thể lông bết đi vào cỗ máy, bước ra trắng xù.",
+    "name": "Fluffy 3D candy world",
+    "blurb": "A 3D ad in a pink-purple sweet candy-toy style, telling 3 steps, before → in progress… → after: a muddy, smelly brown fuzzball walks into a spa van, the van shakes amid soap suds with exclamation words popping up constantly, then it steps out as a white puff w",
     "category": "ads",
-    "genre": "dịch vụ tắm thú cưng tận nhà",
+    "genre": "mobile pet grooming service",
     "technique": [
       "three",
       "webgl-shader",
@@ -844,15 +844,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Thế giới kẹo 3D lông xù",
+    "name_en": "Fluffy 3D candy world",
     "thumb_url": "/lumreels-thumbs/055.webp"
   },
   {
     "id": "056",
-    "name": "Màn hình máy tính 90s pixel",
-    "blurb": "Desktop thập niên 90 pixel art: con trỏ mở file, hộp thoại cài đặt, cửa sổ bật cứng.",
+    "name": "90s pixel computer screen",
+    "blurb": "An ad built like a 1990s computer screen in pixel art: a mouse cursor opens an `.exe` file, a product \"install\" dialog runs a progress bar, a joke warning pops up, product windows stack up and then fly into the shopping cart, ending on a collection-launch wind",
     "category": "ads",
-    "genre": "shop online / sản phẩm thủ công",
+    "genre": "online shop / handmade products",
     "technique": [
       "dom",
       "canvas2d",
@@ -860,15 +860,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Màn hình máy tính 90s pixel",
+    "name_en": "90s pixel computer screen",
     "thumb_url": "/lumreels-thumbs/056.webp"
   },
   {
     "id": "057",
-    "name": "Tranh bút sáp thiếu nhi",
-    "blurb": "Tranh bút sáp trẻ con nét run, gạch chéo lộ giấy, cảnh cuộn từ phòng lên vũ trụ.",
+    "name": "Children's crayon drawing",
+    "blurb": "An ad drawn like a child's crayon picture: a nervous kid sits in the dentist's chair, counts \"3… 2… 1…\", the chair grows a flame tail and becomes a rocket launching through cloudy skies into space, circling a smiling tooth, receiving a praise star, ending on a",
     "category": "ads",
-    "genre": "nha khoa trẻ em / dịch vụ cho trẻ",
+    "genre": "pediatric dentistry / services for kids",
     "technique": [
       "svg",
       "canvas2d",
@@ -876,15 +876,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Tranh bút sáp thiếu nhi",
+    "name_en": "Children's crayon drawing",
     "thumb_url": "/lumreels-thumbs/057.webp"
   },
   {
     "id": "058",
-    "name": "Cắt vật thể thủy tinh 3D",
-    "blurb": "Dao cắt trái cây thủy tinh trong suốt trên bàn gỗ tối, caustics màu gợn trên mặt gỗ.",
+    "name": "3D glass object slicing",
+    "blurb": "A 3D ASMR video: a metal kitchen knife slices through fruit made of clear glass on a dark wooden table, and the cut pieces glow and throw refracted light patterns (caustics) onto the wood; scene 1 is a glass orange cut in half, scene 2 is a glass kiwi cut into",
     "category": "faceless",
-    "genre": "ASMR cắt trái cây thủy tinh",
+    "genre": "glass fruit slicing ASMR",
     "technique": [
       "three",
       "webgl-shader",
@@ -892,15 +892,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Cắt vật thể thủy tinh 3D",
+    "name_en": "3D glass object slicing",
     "thumb_url": "/lumreels-thumbs/058.webp"
   },
   {
     "id": "059",
-    "name": "Phông nền anime gió lộng",
-    "blurb": "Phông nền anime vẽ tay: đồi cỏ lộng gió, mây khổng lồ, camera ngước theo vật bay tới mặt trời.",
+    "name": "Windswept anime backdrop",
+    "blurb": "A hand-painted anime scene in the style of Japanese animated films: a black-haired girl with a red bow stands on a windswept grassy hill looking out over a blue harbor and launches a paper airplane; the camera tilts up to chase the plane through towering cloud",
     "category": "faceless",
-    "genre": "truyện anime / truyền cảm hứng",
+    "genre": "anime story / inspirational",
     "technique": [
       "canvas2d",
       "webgl-shader",
@@ -909,15 +909,15 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Phông nền anime gió lộng",
+    "name_en": "Windswept anime backdrop",
     "thumb_url": "/lumreels-thumbs/059.webp"
   },
   {
     "id": "060",
-    "name": "Phòng ngủ 3D đổi ánh sáng",
-    "blurb": "Phòng trẻ con 3D ban đêm: một nguồn sáng nhỏ xua bóng tối, phòng chuyển từ ấm tối sang xanh dịu.",
+    "name": "3D bedroom light shift",
+    "blurb": "Cinematic-style 3D animation in a child's bedroom at night: a bunny-eared monster shadow with glowing eyes and mouth is cast on the wall, a little firefly peeks out of a red toy box, flies up, and its glowing belly drives the darkness away; the room shifts to ",
     "category": "faceless",
-    "genre": "truyện kể trước giờ ngủ cho trẻ",
+    "genre": "bedtime story for kids",
     "technique": [
       "three",
       "webgl-shader",
@@ -925,15 +925,15 @@
     ],
     "difficulty": 5,
     "narration": true,
-    "name_en": "Phòng ngủ 3D đổi ánh sáng",
+    "name_en": "3D bedroom light shift",
     "thumb_url": "/lumreels-thumbs/060.webp"
   },
   {
     "id": "061",
-    "name": "Kính bóng trời xanh Y2K",
-    "blurb": "Trời xanh, đồi cỏ, bong bóng kính và vòng crôm bóng loáng kiểu Y2K trong veo.",
+    "name": "Y2K glossy blue sky",
+    "blurb": "A sparkling-water ad in the 2000s Frutiger Aero style: clear blue sky, green grassy hills, glass bubbles, chrome rings and floating leaves; the bottle cap pops, fizz foams up into a cluster of bubbles, one large bubble holding a goldfish swimming in water floa",
     "category": "ads",
-    "genre": "đồ uống / nước có ga",
+    "genre": "drinks / sparkling water",
     "technique": [
       "canvas2d",
       "svg",
@@ -942,15 +942,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Kính bóng trời xanh Y2K",
+    "name_en": "Y2K glossy blue sky",
     "thumb_url": "/lumreels-thumbs/061.webp"
   },
   {
     "id": "062",
-    "name": "Poster in risograph 3 màu",
-    "blurb": "Poster in risograph cam-xanh-vàng lệch khuôn, chấm halftone, đĩa than quay theo nhịp.",
+    "name": "3-color risograph poster",
+    "blurb": "An ad in the style of a risograph-printed poster: three ink colors, red-orange, blue and yellow, overprinted out of register on cream paper, with halftone dots and speckle; a hand pulls a vinyl record out of a sleeve with a big letter, places it on the turntab",
     "category": "ads",
-    "genre": "tiệm đĩa than / sự kiện âm nhạc",
+    "genre": "record shop / music event",
     "technique": [
       "svg",
       "canvas2d",
@@ -959,15 +959,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Poster in risograph 3 màu",
+    "name_en": "3-color risograph poster",
     "thumb_url": "/lumreels-thumbs/062.webp"
   },
   {
     "id": "063",
-    "name": "Poster phim kinh dị màu 60s",
-    "blurb": "Cảnh phim kinh dị hài màu rực thập niên 60 vẽ phẳng, hạt phim, quả cầu đổi tím sang xanh.",
+    "name": "60s color horror movie poster",
+    "blurb": "A \"film scene\" of a fortune-teller witch in vivid 1960s film-stock color, drawn flat with film grain: a red-lipped, green-eyed fortune-teller sits behind a purple crystal ball between velvet curtains and candles; the ball bursts into green light, the light shi",
     "category": "faceless",
-    "genre": "kinh dị hài / Halloween",
+    "genre": "comedy horror / Halloween",
     "technique": [
       "svg",
       "canvas2d",
@@ -976,15 +976,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Poster phim kinh dị màu 60s",
+    "name_en": "60s color horror movie poster",
     "thumb_url": "/lumreels-thumbs/063.webp"
   },
   {
     "id": "064",
-    "name": "Poster xiếc phẳng sọc toả tia",
-    "blurb": "Sân khấu xiếc vector phẳng, phông sọc đỏ-kem toả tia, con vật nhảy qua vòng lửa.",
+    "name": "Flat striped circus poster with rays",
+    "blurb": "A flat-illustration ad in the classic circus-tent style: a golden stage under a red-and-cream striped radiating backdrop, navy velvet curtains, folded paper stars; a navy poodle stands on a ball, a hanging hoop bursts into flames, the dog leaps through the hoo",
     "category": "ads",
-    "genre": "khu vui chơi / tổ chức tiệc sinh nhật",
+    "genre": "play center / birthday party planning",
     "technique": [
       "svg",
       "dom",
@@ -992,15 +992,15 @@
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Poster xiếc phẳng sọc toả tia",
+    "name_en": "Flat striped circus poster with rays",
     "thumb_url": "/lumreels-thumbs/064.webp"
   },
   {
     "id": "065",
-    "name": "Tấm đan len stop-motion",
-    "blurb": "Cả khung là mũi len đan chữ V, đồi len, thảm ô móc, vật len đính nổi rung kiểu stop-motion.",
+    "name": "Stop-motion knitted fabric",
+    "blurb": "An ad built like wool stop-motion: the whole frame is a knitted fabric with every V-shaped stitch clearly visible, green wool hills, a multicolor granny-square blanket at the bottom, fluffy wool clouds, a wool sheep walking across, a crocheted doily-style sun ",
     "category": "ads",
-    "genre": "tiệm len / đồ thủ công",
+    "genre": "yarn shop / handmade goods",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -1008,15 +1008,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Tấm đan len stop-motion",
+    "name_en": "Stop-motion knitted fabric",
     "thumb_url": "/lumreels-thumbs/065.webp"
   },
   {
     "id": "066",
-    "name": "Kính đóng băng tan lộ ánh ấm",
-    "blurb": "Băng lông vũ mọc kín ô kính xanh đêm, rồi một lỗ tan mở ra cảnh quán ấm nhoè đèn vàng.",
+    "name": "Melting frosted glass revealing warm light",
+    "blurb": "A close-up of a cold windowpane: feather- and snowflake-shaped ice crystals grow across a night-blue background, then in the middle a melted hole spreads outward, its edge dripping water, revealing a warm shop interior with a steaming coffee cup and blurred ye",
     "category": "ads",
-    "genre": "quán cà phê / đồ uống nóng mùa lạnh",
+    "genre": "coffee shop / hot drinks in cold season",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -1024,15 +1024,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Kính đóng băng tan lộ ánh ấm",
+    "name_en": "Melting frosted glass revealing warm light",
     "thumb_url": "/lumreels-thumbs/066.webp"
   },
   {
     "id": "067",
-    "name": "Thạch 3D trong suốt nảy rung",
-    "blurb": "Khối thạch và gấu dẻo 3D trong suốt nảy rung trên sàn gương tím hồng.",
+    "name": "Bouncy wobbling translucent 3D jelly",
+    "blurb": "A 3D gummy-candy world ad on a purple-pink background: translucent square jelly blocks, multicolor gummy bears bouncing around, then a sugar-coated peach gummy ring rolls in and bounces to a stop in the middle of the frame, a glossy floor mirroring everything;",
     "category": "ads",
-    "genre": "tiệm kẹo / đồ ăn vặt",
+    "genre": "candy shop / snacks",
     "technique": [
       "three",
       "webgl-shader",
@@ -1040,30 +1040,30 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Thạch 3D trong suốt nảy rung",
+    "name_en": "Bouncy wobbling translucent 3D jelly",
     "thumb_url": "/lumreels-thumbs/067.webp"
   },
   {
     "id": "068",
-    "name": "Linh vật đồ chơi nhựa 3D lắp món",
-    "blurb": "Linh vật 3D bóng như đồ chơi nhựa tung món lên trời tím hồng, nguyên liệu bay tới lắp ráp.",
+    "name": "3D plastic toy mascot assembling a dish",
+    "blurb": "A pizzeria ad in the \"Italian brainrot\" style: a 3D penguin as glossy as a plastic toy, wearing a chef's hat and a mustache, standing in two coffee cups, tosses a pizza base up into the sky; the dough floats in a pink-purple sky and the ingredients zoom in to ",
     "category": "ads",
-    "genre": "quảng cáo quán ăn (pizza) theo trào lưu \"Italian brainrot\"",
+    "genre": "restaurant ad (pizza) in the \"Italian brainrot\" trend",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Linh vật đồ chơi nhựa 3D lắp món",
+    "name_en": "3D plastic toy mascot assembling a dish",
     "thumb_url": "/lumreels-thumbs/068.webp"
   },
   {
     "id": "069",
-    "name": "Sa mạc xà cừ phụ đề serif",
-    "blurb": "Sa mạc 3D ánh xà cừ pastel, vật phát sáng trôi trên trời, phụ đề serif hiện từng cụm từ.",
+    "name": "Mother-of-pearl desert with serif captions",
+    "blurb": "A one-sentence sci-fi story in 8 seconds: an alien desert glowing in pink-purple-blue mother-of-pearl, a luminous flying saucer drifts quietly by, the camera tilts up, the saucer projects a beam of light and a crystal tree grows up; serif captions appear word ",
     "category": "faceless",
-    "genre": "truyện ngắn viễn tưởng (micro-fiction)",
+    "genre": "sci-fi short story (micro-fiction)",
     "technique": [
       "three",
       "webgl-shader",
@@ -1071,15 +1071,15 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Sa mạc xà cừ phụ đề serif",
+    "name_en": "Mother-of-pearl desert with serif captions",
     "thumb_url": "/lumreels-thumbs/069.webp"
   },
   {
     "id": "070",
-    "name": "Mô hình phố tilt-shift low-poly",
-    "blurb": "Khu phố 3D low-poly màu kẹo như mô hình, dải giữa nét, xe chạy vù quanh vòng xuyến.",
+    "name": "Low-poly tilt-shift street model",
+    "blurb": "A tilt-shift tourism promo: a whole old-town district built in candy-colored low-poly 3D that looks like a toy model, with only the middle band sharp and the top and bottom blurred; cars and trams run fast in time-lapse style around a roundabout with a fountai",
     "category": "ads",
-    "genre": "quảng bá du lịch thành phố",
+    "genre": "city tourism promotion",
     "technique": [
       "three",
       "webgl-shader",
@@ -1087,15 +1087,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Mô hình phố tilt-shift low-poly",
+    "name_en": "Low-poly tilt-shift street model",
     "thumb_url": "/lumreels-thumbs/070.webp"
   },
   {
     "id": "071",
-    "name": "Sân khấu opera rèm nhung vàng",
-    "blurb": "Khung sân khấu mạ vàng, rèm nhung đỏ vén ra, vật biểu tượng hiện trong vòng đèn rọi.",
+    "name": "Gold velvet-curtain opera stage",
+    "blurb": "An event teaser in the style of an opera house: a gilded stage frame, red velvet curtains drawn aside, a gold feathered mask appearing in a spotlight circle amid falling rose petals, then flying up out of the frame and leaving an empty circle of light, with th",
     "category": "ads",
-    "genre": "teaser sự kiện quán rượu/nhà hàng",
+    "genre": "wine bar/restaurant event teaser",
     "technique": [
       "svg",
       "canvas2d",
@@ -1103,15 +1103,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Sân khấu opera rèm nhung vàng",
+    "name_en": "Gold velvet-curtain opera stage",
     "thumb_url": "/lumreels-thumbs/071.webp"
   },
   {
     "id": "072",
-    "name": "Đất sét 3D macro mờ tiền cảnh",
-    "blurb": "Nhân vật đất sét 3D có vân tay, stop-motion 12 hình/s, tiền cảnh cỏ nhoè kiểu macro.",
+    "name": "3D macro clay with blurred foreground",
+    "blurb": "A 3D-built claymation-style ad: a snail postman in a blue cap with a leather satchel crawls slowly across a tiny meadow to a mushroom house, presses a red heart-shaped wax seal onto an envelope with an airmail-striped border, slips the letter into the mushroom",
     "category": "ads",
-    "genre": "quảng cáo tiệm văn phòng phẩm / quà tặng",
+    "genre": "stationery / gift shop ad",
     "technique": [
       "three",
       "webgl-shader",
@@ -1119,15 +1119,15 @@
     ],
     "difficulty": 5,
     "narration": true,
-    "name_en": "Đất sét 3D macro mờ tiền cảnh",
+    "name_en": "3D macro clay with blurred foreground",
     "thumb_url": "/lumreels-thumbs/072.webp"
   },
   {
     "id": "073",
-    "name": "Macro vảy hạt cườm lấy nét",
-    "blurb": "Cận cảnh macro mặt vảy như hạt cườm xanh tím, độ sâu rất mỏng, một hoạ tiết tròn lấy nét.",
+    "name": "Focus-pulled beaded-scale macro",
+    "blurb": "A macro close-up of a blue butterfly wing: thousands of tiny bead-like scales layered in blue-violet sheen, glittering round dewdrops, a very shallow depth of field; the camera drifts slowly until a yellow-black \"eye\" spot slides into the center and snaps into",
     "category": "faceless",
-    "genre": "thiên nhiên / sự thật thú vị (macro)",
+    "genre": "nature / fun facts (macro)",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -1135,15 +1135,15 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Macro vảy hạt cườm lấy nét",
+    "name_en": "Focus-pulled beaded-scale macro",
     "thumb_url": "/lumreels-thumbs/073.webp"
   },
   {
     "id": "074",
-    "name": "Hành lang Art Deco đồng đỏ",
-    "blurb": "Hành lang 3D đối xứng đá đỏ, đồng thau và chrome, camera bay xuyên tới vòm cửa sáng.",
+    "name": "Copper Art Deco corridor",
+    "blurb": "A cocktail bar ad in a perfectly symmetrical Neo Deco style: a long corridor of red marble, brass and chrome, with glowing bottle shelves on both sides; a copper shaker pours a golden drink into a round coupe glass with a cherry, then the camera pulls back and",
     "category": "ads",
-    "genre": "quảng cáo quán cocktail / bar",
+    "genre": "cocktail bar / lounge ad",
     "technique": [
       "three",
       "webgl-shader",
@@ -1151,15 +1151,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Hành lang Art Deco đồng đỏ",
+    "name_en": "Copper Art Deco corridor",
     "thumb_url": "/lumreels-thumbs/074.webp"
   },
   {
     "id": "075",
-    "name": "Quảng cáo TV 70s thước vẽ hoa",
-    "blurb": "Bàn caro nắng chiều nhìn từ trên, bánh răng vẽ hoa, lớp phim TV cũ bo góc, hạt ấm.",
+    "name": "70s TV ad spirograph flower",
+    "blurb": "A 1970s-style TV ad: looking down on an orange checkered tablecloth, afternoon sun casting a window-frame shadow, a hand in a striped wool sleeve turns the plastic gear of a spirograph set, producing rings of colored flower curves; then the scene darkens, the ",
     "category": "ads",
-    "genre": "quảng cáo cửa hàng hoạ cụ / đồ chơi sáng tạo",
+    "genre": "art supplies / creative toy store ad",
     "technique": [
       "canvas2d",
       "svg",
@@ -1168,15 +1168,15 @@
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Quảng cáo TV 70s thước vẽ hoa",
+    "name_en": "70s TV ad spirograph flower",
     "thumb_url": "/lumreels-thumbs/075.webp"
   },
   {
     "id": "076",
-    "name": "Phác chì trượt lộ món thật",
-    "blurb": "Nét chì tự vẽ món ăn trên giấy kẻ dòng, tờ giấy trượt đi lộ món thật đúng vị trí.",
+    "name": "Pencil sketch slides away to reveal the real dish",
+    "blurb": "A ramen shop ad in a \"sketch → real\" format: looking down from above, pencil strokes draw a bowl of noodles and the items on the table on a sheet of ruled paper, then the paper slides away to reveal that exact composition as the real dish on a wooden tabletop:",
     "category": "ads",
-    "genre": "quảng cáo quán ăn (ramen)",
+    "genre": "restaurant ad (ramen)",
     "technique": [
       "svg",
       "canvas2d",
@@ -1184,15 +1184,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Phác chì trượt lộ món thật",
+    "name_en": "Pencil sketch slides away to reveal the real dish",
     "thumb_url": "/lumreels-thumbs/076.webp"
   },
   {
     "id": "077",
-    "name": "Nét bút bi sôi nguệch ngoạc",
-    "blurb": "Hoạt hình nét bút bi rung liên tục trên giấy ngà, tô bút dạ lem, một phòng một tình huống.",
+    "name": "Boiling ballpoint doodle",
+    "blurb": "A ballpoint-doodle animation on paper where every line wobbles constantly (boiling line): a round head sleeping in bed, an alarm clock rings with an onomatopoeia word, the sun glares through the window, the character pulls the blanket all the way over with onl",
     "category": "faceless",
-    "genre": "hài đời thường (meme hoạt hình)",
+    "genre": "everyday comedy (cartoon meme)",
     "technique": [
       "svg",
       "canvas2d",
@@ -1200,15 +1200,15 @@
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Nét bút bi sôi nguệch ngoạc",
+    "name_en": "Boiling ballpoint doodle",
     "thumb_url": "/lumreels-thumbs/077.webp"
   },
   {
     "id": "078",
-    "name": "Vải nhuộm chàm đổi màu loang",
-    "blurb": "Tấm vải dệt thô nhấc khỏi chum, màu lục loang dần thành chàm, hoạ tiết trắng hiện rõ.",
+    "name": "Indigo-dyed cloth with spreading color change",
+    "blurb": "An adire indigo-dyed cloth ad: a cloth just lifted from the dye vat is still a yellow-green, dripping onto a water surface that ripples in rings; the camera follows the cloth upward while the green gradually spreads into deep indigo blue as it meets the air, t",
     "category": "ads",
-    "genre": "quảng cáo đồ trang trí nhà / dệt thủ công",
+    "genre": "home decor / handwoven textile ad",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -1216,15 +1216,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Vải nhuộm chàm đổi màu loang",
+    "name_en": "Indigo-dyed cloth with spreading color change",
     "thumb_url": "/lumreels-thumbs/078.webp"
   },
   {
     "id": "079",
-    "name": "Sân khấu rối 3D sơn mài mặt gương",
-    "blurb": "Thuỷ đình mái đỏ đèn lồng đêm, con rối 3D bóng sơn mài diễn trên mặt hồ phản chiếu.",
+    "name": "Mirror-lacquer 3D puppet stage",
+    "blurb": "A tourism promotion built from a 3D-staged water puppet tale: a blue-violet night, a curved red-roofed water pavilion hung with lanterns, a lake surface flat as a mirror reflecting everything; a lacquered wooden puppet in a conical hat stands in the water, a g",
     "category": "ads",
-    "genre": "quảng bá du lịch / văn hoá truyền thống",
+    "genre": "tourism promotion / traditional culture",
     "technique": [
       "three",
       "webgl-shader",
@@ -1232,15 +1232,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Sân khấu rối 3D sơn mài mặt gương",
+    "name_en": "Mirror-lacquer 3D puppet stage",
     "thumb_url": "/lumreels-thumbs/079.webp"
   },
   {
     "id": "080",
-    "name": "Tranh cuộn dân gian minhwa cử động",
-    "blurb": "Tranh cuộn lụa xanh giấy ngà, con vật nét cọ khô cử động cắt giấy, con dấu đỏ chốt.",
+    "name": "Animated minhwa folk scroll painting",
+    "blurb": "A grand-opening ad in the style of Korean minhwa folk painting: a hanging scroll in a blue silk frame, on ivory hanji paper a goofy grinning tiger bares its teeth, a pine tree, a red sun, swirling clouds and a magpie; the tiger pounces on the magpie but misses",
     "category": "ads",
-    "genre": "quảng cáo nhà hàng (BBQ Hàn Quốc) / khai trương",
+    "genre": "restaurant ad (Korean BBQ) / grand opening",
     "technique": [
       "svg",
       "canvas2d",
@@ -1248,15 +1248,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Tranh cuộn dân gian minhwa cử động",
+    "name_en": "Animated minhwa folk scroll painting",
     "thumb_url": "/lumreels-thumbs/080.webp"
   },
   {
     "id": "081",
-    "name": "Gốm vỡ tự ghép vàng kintsugi 3D",
-    "blurb": "Mảnh gốm 3D tự bay lại ghép thành bát dưới nắng xiên, vàng lỏng chảy dọc vết nứt.",
+    "name": "Shattered ceramic reassembling with 3D kintsugi gold",
+    "blurb": "A pottery class ad built in 3D under slanting sunlight: the shards of a broken bowl on a dark wooden table fly back together into a bowl, liquid gold flows along the cracks (kintsugi), then green tea is poured in and a serif closing line appears. Viewers stop ",
     "category": "ads",
-    "genre": "lớp học làm gốm / thủ công",
+    "genre": "pottery class / handicraft",
     "technique": [
       "three",
       "webgl-shader",
@@ -1264,15 +1264,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Gốm vỡ tự ghép vàng kintsugi 3D",
+    "name_en": "Shattered ceramic reassembling with 3D kintsugi gold",
     "thumb_url": "/lumreels-thumbs/081.webp"
   },
   {
     "id": "082",
-    "name": "Tranh dân gian Madhubani tự vẽ",
-    "blurb": "Tranh dân gian viền đôi màu phẳng tự vẽ ra trên giấy thủ công, đối xứng quanh trục giữa.",
+    "name": "Self-painting Madhubani folk art",
+    "blurb": "A sweets shop ad in the form of a Madhubani folk painting that paints itself onto a sheet of handmade paper: a blue border with a fish-and-lotus pattern appears first, then the sun, the tree of life, a pair of fanned-tail peacocks, a fish pond, flowers, and fi",
     "category": "ads",
-    "genre": "tiệm bánh kẹo / quà cưới",
+    "genre": "sweets shop / wedding gifts",
     "technique": [
       "svg",
       "canvas2d",
@@ -1280,30 +1280,30 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Tranh dân gian Madhubani tự vẽ",
+    "name_en": "Self-painting Madhubani folk art",
     "thumb_url": "/lumreels-thumbs/082.webp"
   },
   {
     "id": "083",
-    "name": "Vẽ màu trên nước ebru kéo kim",
-    "blurb": "Nhìn từ trên khay nước rải đốm màu, kim kéo màu loang thành hoa, tờ giấy in lấy tranh.",
+    "name": "Ebru needle-pulled paint on water",
+    "blurb": "A coffee shop ad using the art of ebru paint-on-water: looking straight down at a wooden tray of water already sprinkled with color drops, a steel needle is pulled through to make the color spread into a tulip, then a sheet of paper is laid down to take the pr",
     "category": "ads",
-    "genre": "quán cà phê / đồ uống",
+    "genre": "coffee shop / drinks",
     "technique": [
       "webgl-shader",
       "dom"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Vẽ màu trên nước ebru kéo kim",
+    "name_en": "Ebru needle-pulled paint on water",
     "thumb_url": "/lumreels-thumbs/083.webp"
   },
   {
     "id": "084",
-    "name": "Bích hoạ Ai Cập dưới ánh đuốc",
-    "blurb": "Bức tường bích hoạ cổ nứt ố dưới đuốc lập loè, nhân vật cắt giấy làm việc theo tầng.",
+    "name": "Egyptian wall painting by torchlight",
+    "blurb": "A bakery ad in the form of an Egyptian tomb wall painting by flickering torchlight: three ancient workers mill flour, knead dough and bake bread in repeating motions, then a striped cat sneaks in to steal a loaf, a worker raises a hand and points, and a cartou",
     "category": "ads",
-    "genre": "tiệm bánh mì / ẩm thực",
+    "genre": "bakery / food",
     "technique": [
       "svg",
       "canvas2d",
@@ -1311,15 +1311,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Bích hoạ Ai Cập dưới ánh đuốc",
+    "name_en": "Egyptian wall painting by torchlight",
     "thumb_url": "/lumreels-thumbs/084.webp"
   },
   {
     "id": "085",
-    "name": "Khung cửi dệt từng mũi vải",
-    "blurb": "Khung cửi dệt từng hàng sợi, dải vải hoạ tiết ghép thành tấm rồi thành khăn trên ma-nơ-canh.",
+    "name": "Loom weaving fabric stitch by stitch",
+    "blurb": "A tailor shop ad told through strip-woven kente cloth: a wooden loom weaves weft rows with every stitch clearly visible, then patterned strips drop in and line up, joining into a large cloth, and it ends with a graduation stole draped over a mannequin wearing ",
     "category": "ads",
-    "genre": "tiệm may / thời trang lễ hội",
+    "genre": "tailor shop / festive fashion",
     "technique": [
       "canvas2d",
       "svg",
@@ -1327,45 +1327,45 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Khung cửi dệt từng mũi vải",
+    "name_en": "Loom weaving fabric stitch by stitch",
     "thumb_url": "/lumreels-thumbs/085.webp"
   },
   {
     "id": "086",
-    "name": "Tranh vector viền đậm dưới trăng",
-    "blurb": "Vector phẳng viền đen dày, sinh vật gỗ đổi từ xỉn sang rực rỡ bên bậu cửa sổ đêm trăng.",
+    "name": "Bold-outline vector art under the moon",
+    "blurb": "A lullaby story for a child told in flat vector art: on a windowsill overlooking a town under a full moon, a dull-colored wooden alebrije animal sleeping there suddenly opens its eyes, bursts into vivid color, flies a lap to watch over the town through a rain ",
     "category": "faceless",
-    "genre": "truyện thiếu nhi / ru ngủ",
+    "genre": "children's story / lullaby",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": true,
-    "name_en": "Tranh vector viền đậm dưới trăng",
+    "name_en": "Bold-outline vector art under the moon",
     "thumb_url": "/lumreels-thumbs/086.webp"
   },
   {
     "id": "087",
-    "name": "Biển sơn tay fileteado",
-    "blurb": "Biển hiệu đen bóng sơn tay, dây lá cuộn vàng tự mọc, ruy băng chữ và huy hiệu sản phẩm.",
+    "name": "Hand-painted fileteado sign",
+    "blurb": "A bakery ad in the form of a hand-painted fileteado-style sign hanging on a brick wall: a glossy black ground, curling gold vines growing out by themselves, a blue ribbon banner revealing lettering with a drop shadow, a sun, a bird, a laurel-wreath emblem with",
     "category": "ads",
-    "genre": "tiệm bánh / quán ăn",
+    "genre": "bakery / restaurant",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Biển sơn tay fileteado",
+    "name_en": "Hand-painted fileteado sign",
     "thumb_url": "/lumreels-thumbs/087.webp"
   },
   {
     "id": "088",
-    "name": "Poster Vị lai sáp màu chéo",
-    "blurb": "Khối phẳng sáp màu theo trường phái Vị lai, bóng lặp tốc độ, chữ tượng thanh và tia nắng chéo.",
+    "name": "Diagonal crayon Futurist poster",
+    "blurb": "An espresso shop ad in the Italian Futurist style: a blocky machine pulls a shot of coffee, a black diagonal slash cuts to a delivery tricycle racing through the city with blurred repeated ghosts like a long exposure and the onomatopoeia \"VROOM\", then a coffee",
     "category": "ads",
-    "genre": "quán cà phê espresso",
+    "genre": "espresso coffee shop",
     "technique": [
       "svg",
       "canvas2d",
@@ -1373,15 +1373,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Poster Vị lai sáp màu chéo",
+    "name_en": "Diagonal crayon Futurist poster",
     "thumb_url": "/lumreels-thumbs/088.webp"
   },
   {
     "id": "089",
-    "name": "Tranh ấn tượng nét cọ sống",
-    "blurb": "Cảnh hiên quán ven sông vẽ toàn bằng nét cọ ấn tượng rung liên tục, bóng tím, nước lấp lánh.",
+    "name": "Living brushstroke impressionist painting",
+    "blurb": "A riverside cafe ad painted like a French impressionist canvas, the whole frame made of short brushstrokes that are redrawn continuously so the painting shimmers as if alive: a red-and-white striped awning, a row of cypress and bushes across the river, sparkli",
     "category": "ads",
-    "genre": "quán cà phê ven sông / không gian thư giãn",
+    "genre": "riverside cafe / relaxing space",
     "technique": [
       "canvas2d",
       "webgl-shader",
@@ -1389,15 +1389,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Tranh ấn tượng nét cọ sống",
+    "name_en": "Living brushstroke impressionist painting",
     "thumb_url": "/lumreels-thumbs/089.webp"
   },
   {
     "id": "090",
-    "name": "Poster chicha neon cầu vồng",
-    "blurb": "Poster nền đen chữ khối dạ quang dải cầu vồng đập lên tường gạch, nảy theo nhịp và glitch.",
+    "name": "Rainbow neon chicha poster",
+    "blurb": "A night-of-music ad in the style of a pasted-up chicha wall poster: a black-ground poster with glow-in-the-dark block lettering shifting through rainbow colors slams onto a brick wall covered in old posters, the lettering bouncing to the beat, the headline swa",
     "category": "ads",
-    "genre": "câu lạc bộ âm nhạc / sự kiện đêm",
+    "genre": "music club / night event",
     "technique": [
       "svg",
       "dom",
@@ -1405,15 +1405,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Poster chicha neon cầu vồng",
+    "name_en": "Rainbow neon chicha poster",
     "thumb_url": "/lumreels-thumbs/090.webp"
   },
   {
     "id": "091",
-    "name": "Tờ flash xăm bật sticker",
-    "blurb": "Tờ giấy hình xăm cổ điển dưới đèn treo, từng hình bứt ra thành sticker viền trắng rồi đáp về.",
+    "name": "Tattoo flash sheet popping into stickers",
+    "blurb": "A tattoo shop ad built around a classic American \"flash\" sheet taped to a wooden wall under a hanging lamp: one after another the tattoo designs (eagle, swallow, rose, black cat) break free of the paper as white-bordered stickers, swell up, move, then land bac",
     "category": "ads",
-    "genre": "tiệm xăm / dịch vụ phong cách",
+    "genre": "tattoo shop / lifestyle service",
     "technique": [
       "svg",
       "dom",
@@ -1421,15 +1421,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Tờ flash xăm bật sticker",
+    "name_en": "Tattoo flash sheet popping into stickers",
     "thumb_url": "/lumreels-thumbs/091.webp"
   },
   {
     "id": "092",
-    "name": "Ảnh in cyanotype mép cọ",
-    "blurb": "Ảnh in đơn sắc xanh Phổ trên giấy màu nước mép quét cọ, đàn cá voi dưới tia nắng, chữ hiện như rửa ảnh.",
+    "name": "Cyanotype print with brushed edges",
+    "blurb": "A nature-fact video printed like a Prussian-blue cyanotype on watercolor paper with brush-swept edges: a pod of pure-white square-headed whales sleeps upright underwater, one wakes, rises to break the surface, tumbles over and dives back to its sleeping spot, ",
     "category": "faceless",
-    "genre": "sự thật thiên nhiên / khoa học",
+    "genre": "nature / science facts",
     "technique": [
       "canvas2d",
       "webgl-shader",
@@ -1437,15 +1437,15 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Ảnh in cyanotype mép cọ",
+    "name_en": "Cyanotype print with brushed edges",
     "thumb_url": "/lumreels-thumbs/092.webp"
   },
   {
     "id": "093",
-    "name": "Gạch nhựa 3D stop-motion",
-    "blurb": "Gạch nhựa bóng 3D tự bay vào khớp kiểu stop-motion macro, chữ ghép bằng nút tròn, bokeh nhiều màu.",
+    "name": "3D stop-motion plastic bricks",
+    "blurb": "A toy store ad built in 3D like macro-shot stop-motion: on a green baseplate set on a wooden table, plastic bricks fly into place by themselves to assemble a little robot, a black baseplate standing up behind it snaps round studs into lettering on a board, the",
     "category": "ads",
-    "genre": "cửa hàng đồ chơi / sự kiện thiếu nhi",
+    "genre": "toy store / kids event",
     "technique": [
       "three",
       "webgl-shader",
@@ -1453,15 +1453,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Gạch nhựa 3D stop-motion",
+    "name_en": "3D stop-motion plastic bricks",
     "thumb_url": "/lumreels-thumbs/093.webp"
   },
   {
     "id": "094",
-    "name": "Gameplay 3D low-poly PS1",
-    "blurb": "Khung game 3D low-poly vỡ điểm có HUD điểm số, nhân vật khối hộp, màn mở khoá vật phẩm trên bục neon.",
+    "name": "PS1 low-poly 3D gameplay",
+    "blurb": "A skate shop ad disguised as gameplay from a PS1-style low-poly 3D game (box shapes, pixelated textures, bitmap-font HUD): a character skates under a sunset, does a kickflip then grinds a gold rail, the score jumps up, and a block-shatter effect transitions to",
     "category": "ads",
-    "genre": "bán lẻ đồ thể thao / ván trượt",
+    "genre": "sporting goods retail / skateboards",
     "technique": [
       "three",
       "dom",
@@ -1469,15 +1469,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Gameplay 3D low-poly PS1",
+    "name_en": "PS1 low-poly 3D gameplay",
     "thumb_url": "/lumreels-thumbs/094.webp"
   },
   {
     "id": "095",
-    "name": "Bìa tạp chí pulp halftone",
-    "blurb": "Bìa tạp chí kinh dị cũ in chấm halftone lệch màu, quái vật hoạt hình, con dấu đỏ đập xuống.",
+    "name": "Pulp halftone magazine cover",
+    "blurb": "A pest-control ad built like a 1950s pulp sci-fi horror magazine cover: a giant ant holding a knife and fork menaces a cat in the kitchen, an exterminator sprays smoke at it, then the chu_dong_dau stamp slams onto the title and a brand badge takes its place. V",
     "category": "ads",
-    "genre": "dịch vụ diệt côn trùng / dịch vụ gia đình",
+    "genre": "pest control / home services",
     "technique": [
       "svg",
       "dom",
@@ -1485,15 +1485,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Bìa tạp chí pulp halftone",
+    "name_en": "Pulp halftone magazine cover",
     "thumb_url": "/lumreels-thumbs/095.webp"
   },
   {
     "id": "096",
-    "name": "Kim loại nóng chảy macro 3D",
-    "blurb": "Cận cảnh 3D ấm: kim loại nóng chảy phát sáng rót vào khuôn, loé trắng, thành phẩm bóng gương xoay trên nền đen.",
+    "name": "3D molten metal macro",
+    "blurb": "A jeweler's ad that tells the story of casting a ring through warm 3D macro close-ups: a ladle pours molten gold, thick as honey, into a crucible, splashing everywhere; the gold runs through the mold's funnel into a glowing red ring, a white flash hits, and th",
     "category": "ads",
-    "genre": "trang sức / tiệm kim hoàn",
+    "genre": "jewelry / goldsmith shop",
     "technique": [
       "three",
       "webgl-shader",
@@ -1501,15 +1501,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Kim loại nóng chảy macro 3D",
+    "name_en": "3D molten metal macro",
     "thumb_url": "/lumreels-thumbs/096.webp"
   },
   {
     "id": "097",
-    "name": "Anime cel đối kháng hoàng hôn",
-    "blurb": "Hoạt hình 2D cel kiểu anime đối kháng: đòn đánh lao vào camera, tia tốc độ, sóng xung kích, hoàng hôn.",
+    "name": "Anime cel sunset showdown",
+    "blurb": "A martial-arts school ad built like a 2D shōnen anime clip: a student in a white uniform and blue belt throws strikes on a rooftop at sunset, a punch hurtles straight at the camera through a speed-line background, a circular shockwave bursts out, then a kick-j",
     "category": "ads",
-    "genre": "võ đường / lớp thể thao",
+    "genre": "martial arts school / sports class",
     "technique": [
       "svg",
       "dom",
@@ -1517,15 +1517,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Anime cel đối kháng hoàng hôn",
+    "name_en": "Anime cel sunset showdown",
     "thumb_url": "/lumreels-thumbs/097.webp"
   },
   {
     "id": "098",
-    "name": "Bàn bài nhung đỏ in cổ",
-    "blurb": "Ba lá bài in thạch bản cũ trên nền nhung đỏ cạnh ngọn nến, lá giữa lật phóng to, thẻ giấy kem kết.",
+    "name": "Red velvet card table, antique print",
+    "blurb": "A daily tarot video: three face-down red-backed cards lie on deep red velvet beside a candle, the middle card flies up and enlarges to show its old-lithograph-style drawing, then returns to its place, the two side cards flip face up, and a cream paper card app",
     "category": "faceless",
-    "genre": "tử vi / tarot hằng ngày",
+    "genre": "horoscope / daily tarot",
     "technique": [
       "svg",
       "dom",
@@ -1533,15 +1533,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Bàn bài nhung đỏ in cổ",
+    "name_en": "Red velvet card table, antique print",
     "thumb_url": "/lumreels-thumbs/098.webp"
   },
   {
     "id": "099",
-    "name": "Bo mạch macro 3D phát sáng",
-    "blurb": "Cận cảnh 3D bo mạch, tia điện nổ và dòng sáng cam lan theo đường mạch, máy đậy nắp và bật màn hình.",
+    "name": "Glowing 3D circuit board macro",
+    "blurb": "A phone repair shop ad in 3D macro: the camera is right up against a green circuit board, an electric arc bursts in the middle and then orange current spreads along all the copper traces lighting up the chips, the camera pulls back to show the whole opened pho",
     "category": "ads",
-    "genre": "sửa chữa điện thoại / dịch vụ kỹ thuật",
+    "genre": "phone repair / technical services",
     "technique": [
       "three",
       "webgl-shader",
@@ -1549,15 +1549,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Bo mạch macro 3D phát sáng",
+    "name_en": "Glowing 3D circuit board macro",
     "thumb_url": "/lumreels-thumbs/099.webp"
   },
   {
     "id": "100",
-    "name": "Đám mây điểm quét LiDAR",
-    "blurb": "Đám mây điểm nhìn từ trên: vạch quét lướt qua, lớp phủ tan thành tia, lộ công trình bằng chấm xanh vàng.",
+    "name": "LiDAR scan point cloud",
+    "blurb": "A science-history video in LiDAR point-cloud form: looking straight down at a dense forest canopy, a bright scan line sweeps across, the trees burst into streaks and dissolve, revealing a ground surface with pyramids, plazas and raised causeways built from mil",
     "category": "faceless",
-    "genre": "lịch sử / khảo cổ / khoa học",
+    "genre": "history / archaeology / science",
     "technique": [
       "three",
       "webgl-shader",
@@ -1565,15 +1565,15 @@
     ],
     "difficulty": 4,
     "narration": true,
-    "name_en": "Đám mây điểm quét LiDAR",
+    "name_en": "LiDAR scan point cloud",
     "thumb_url": "/lumreels-thumbs/100.webp"
   },
   {
     "id": "101",
-    "name": "Áp phích Art Nouveau in đá",
-    "blurb": "Áp phích Art Nouveau in thạch bản: nhân vật trong khung vòm có hào quang hoa văn, hoa lá bung ra rồi thu lại.",
+    "name": "Art Nouveau lithograph poster",
+    "blurb": "A flower shop ad built like an Art Nouveau lithograph poster (Mucha style): a young woman with golden-brown hair holds a bouquet inside an arched frame with a patterned halo, giant irises and ivy vines burst out to fill the frame and then draw back into the bo",
     "category": "ads",
-    "genre": "tiệm hoa / quà tặng thủ công",
+    "genre": "flower shop / handmade gifts",
     "technique": [
       "svg",
       "dom",
@@ -1581,15 +1581,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Áp phích Art Nouveau in đá",
+    "name_en": "Art Nouveau lithograph poster",
     "thumb_url": "/lumreels-thumbs/101.webp"
   },
   {
     "id": "102",
-    "name": "Áp phích psychedelic tan chảy",
-    "blurb": "Áp phích ảo giác thập niên 60 màu chói: chữ méo sóng, cả khung tan chảy xoáy vào tâm thành nền paisley.",
+    "name": "Melting psychedelic poster",
+    "blurb": "A smoothie shop ad built like a 1960s psychedelic concert poster: the shop name in warped, wavy lettering over a wave-bent pink and lime checkerboard, a mango drawn as concentric rings, then the whole poster melts and swirls into the center, becoming a purple ",
     "category": "ads",
-    "genre": "đồ uống / quán sinh tố",
+    "genre": "drinks / smoothie shop",
     "technique": [
       "svg",
       "webgl-shader",
@@ -1597,60 +1597,60 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Áp phích psychedelic tan chảy",
+    "name_en": "Melting psychedelic poster",
     "thumb_url": "/lumreels-thumbs/102.webp"
   },
   {
     "id": "103",
-    "name": "Vệt sáng phơi sáng dài",
-    "blurb": "Phòng tối, bóng người mờ, đèn LED ở tay chân vẽ vệt neon phơi sáng rồi tự viết thành chữ sáng.",
+    "name": "Long-exposure light trails",
+    "blurb": "A dance studio ad in the style of a long-exposure photo (light painting): a dancer is just a blurry blue-purple silhouette in a dark room, and pink, turquoise and yellow LEDs attached to the hands and feet paint glowing light trails with every move; the trails",
     "category": "ads",
-    "genre": "phòng tập nhảy / lớp vận động buổi tối",
+    "genre": "dance studio / evening movement class",
     "technique": [
       "canvas2d",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Vệt sáng phơi sáng dài",
+    "name_en": "Long-exposure light trails",
     "thumb_url": "/lumreels-thumbs/103.webp"
   },
   {
     "id": "104",
-    "name": "Sơ đồ tuyến tàu vẽ ký tự",
-    "blurb": "Sơ đồ tuyến tàu điện phẳng: biểu tượng xe vẽ các tuyến màu qua ga, ghép thành một ký tự khổng lồ.",
+    "name": "Transit map glyph drawing",
+    "blurb": "A bicycle delivery service ad built like a modern subway map: the camera is close to a tilted map following a bicycle icon as it draws a red line through named stations, then pulls up to look straight down and see 5 colored lines joining into a giant numeral/l",
     "category": "ads",
-    "genre": "giao hàng / logistics nội thành",
+    "genre": "delivery / urban logistics",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Sơ đồ tuyến tàu vẽ ký tự",
+    "name_en": "Transit map glyph drawing",
     "thumb_url": "/lumreels-thumbs/104.webp"
   },
   {
     "id": "105",
-    "name": "Biển LED 3D ảo giác góc phố",
-    "blurb": "Biển LED 3D anamorphic ôm góc toà nhà đêm mưa: sản phẩm và mascot như lao ra khỏi màn hình.",
+    "name": "Corner-street 3D illusion LED billboard",
+    "blurb": "An ice cream shop ad simulating a 3D illusion (anamorphic) LED billboard on a building corner on a rainy night: inside a \"box\" screen that curves around the street corner, an orange scoop drops onto a waffle-cone ice cream, a polar bear in a red scarf steps ou",
     "category": "ads",
-    "genre": "kem / đồ ăn vặt / F&B",
+    "genre": "ice cream / snacks / F&B",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Biển LED 3D ảo giác góc phố",
+    "name_en": "Corner-street 3D illusion LED billboard",
     "thumb_url": "/lumreels-thumbs/105.webp"
   },
   {
     "id": "106",
-    "name": "Dây cước trường véc-tơ",
-    "blurb": "",
+    "name": "Fishing-line vector field",
+    "blurb": "A black-background video: a ring of silver pegs stretches hundreds of cyan, pink and yellow lines into a string-art pattern; rhythm-game-style notes fall down the lane below, and every hit makes the lines rotate along a vector field and glow like instrument st",
     "category": "multi-style",
-    "genre": "giải thích / âm nhạc / dữ liệu chuyển động",
+    "genre": "explainer / music / motion data",
     "technique": [
       "three",
       "canvas2d",
@@ -1658,15 +1658,15 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Dây cước trường véc-tơ",
+    "name_en": "Fishing-line vector field",
     "thumb_url": "/lumreels-thumbs/106.webp"
   },
   {
     "id": "107",
-    "name": "Hàng Trống khí tượng",
-    "blurb": "",
+    "name": "Hang Trong weather",
+    "blurb": "A forecast bulletin drawn in the style of Hang Trong folk prints: warm do paper, a double brown-red border, swirling pink/green/blue clouds outlined in deep brown, blue isobar lines running across the background, and a winding pink silk ribbon flipping 4 \"fore",
     "category": "viet-nam",
-    "genre": "bản tin / mẹo theo mùa / dự báo",
+    "genre": "bulletin / seasonal tips / forecast",
     "technique": [
       "svg",
       "canvas2d",
@@ -1674,30 +1674,30 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Hàng Trống khí tượng",
+    "name_en": "Hang Trong weather",
     "thumb_url": "/lumreels-thumbs/107.webp"
   },
   {
     "id": "108",
-    "name": "Tem thư khui hộp",
-    "blurb": "",
+    "name": "Postage stamp unboxing",
+    "blurb": "A parcel-style unboxing video: a kraft-cardboard background, a serrated vintage stamp printed in teal line engraving showing an item, the stamp is torn in two along its perforation holes, then a round red postmark slams down to lock in the number; around it ar",
     "category": "multi-style",
-    "genre": "khui hộp / chốt giá / so sánh mua sắm",
+    "genre": "unboxing / price reveal / shopping comparison",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Tem thư khui hộp",
+    "name_en": "Postage stamp unboxing",
     "thumb_url": "/lumreels-thumbs/108.webp"
   },
   {
     "id": "109",
-    "name": "Biểu đồ manga",
-    "blurb": "",
+    "name": "Manga chart",
+    "blurb": "A black-and-white manga page divided into 4 panels, full of speed lines and screentone; in the big panel a black-and-white candlestick chart climbs gradually, then a giant green candlestick shoots up and punches through the top panel border, border shards fly,",
     "category": "multi-style",
-    "genre": "tài chính / số liệu tăng giảm / tin nóng",
+    "genre": "finance / rising-falling figures / breaking news",
     "technique": [
       "svg",
       "canvas2d",
@@ -1705,15 +1705,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Biểu đồ manga",
+    "name_en": "Manga chart",
     "thumb_url": "/lumreels-thumbs/109.webp"
   },
   {
     "id": "110",
-    "name": "Rối nước đất sét",
-    "blurb": "",
+    "name": "Clay water puppets",
+    "blurb": "A 3D claymation scene of a water puppet stage: a curved-roof pavilion in reddish brown with vermilion pillars, yellow bamboo curtains, a jade-green pond with lotus leaves and pink lotus buds, under a peach-orange afternoon sky; a Teu-style puppet in a red tuni",
     "category": "viet-nam",
-    "genre": "giải thích / văn hoá / mẹo đời sống",
+    "genre": "explainer / culture / life tips",
     "technique": [
       "three",
       "canvas2d",
@@ -1721,15 +1721,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Rối nước đất sét",
+    "name_en": "Clay water puppets",
     "thumb_url": "/lumreels-thumbs/110.webp"
   },
   {
     "id": "111",
-    "name": "Kính vạn hoa like",
-    "blurb": "",
+    "name": "Kaleidoscope of likes",
+    "blurb": "A bright powder-pink background, in the middle of the frame a round kaleidoscope lens on a dark purple base: a pink heart at the center, around it white hearts, purple hearts, gold petals and blue triangles reflected by a 12-segment mirror rotating steadily; e",
     "category": "multi-style",
-    "genre": "mạng xã hội / cột mốc / con số lớn",
+    "genre": "social media / milestone / big number",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -1737,15 +1737,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Kính vạn hoa like",
+    "name_en": "Kaleidoscope of likes",
     "thumb_url": "/lumreels-thumbs/111.webp"
   },
   {
     "id": "112",
-    "name": "Sơn mài glitch",
-    "blurb": "",
+    "name": "Glitch lacquer",
+    "blurb": "A lacquer painting on a glossy deep vermilion-black ground: a moon inlaid with cracked eggshell, a lotus laid with square gold leaf, a thin gold-line frame; then the image gets hologram interference: the gold leaf splits into 3 offset red-green-blue layers, ho",
     "category": "viet-nam",
-    "genre": "giải thích / giá trị / thủ công",
+    "genre": "explainer / value / craft",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -1753,15 +1753,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Sơn mài glitch",
+    "name_en": "Glitch lacquer",
     "thumb_url": "/lumreels-thumbs/112.webp"
   },
   {
     "id": "113",
-    "name": "Con dấu tiếp vận",
-    "blurb": "",
+    "name": "Logistics stamp",
+    "blurb": "On pale gray grid paper, flat yellow parcels run up the screen; a wooden-handled stamp keeps slamming black, blue and red ink statuses onto each parcel, every slam makes the route beside it shake off-line, spatters ink and locks one more notch of progress; at ",
     "category": "multi-style",
-    "genre": "quy trình / checklist / tiến độ",
+    "genre": "process / checklist / progress",
     "technique": [
       "svg",
       "canvas2d",
@@ -1769,15 +1769,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Con dấu tiếp vận",
+    "name_en": "Logistics stamp",
     "thumb_url": "/lumreels-thumbs/113.webp"
   },
   {
     "id": "114",
-    "name": "Tre zoetrope quét mã",
-    "blurb": "",
+    "name": "Bamboo zoetrope scanner",
+    "blurb": "On a cream paper background, a bamboo-slat cylinder (zoetrope) spins fast: through the slits a sequence of a running animal drawn in black ink with a red accent shows; a neon-green scan beam travels from bottom to top, turning each slit into barcode bars and t",
     "category": "viet-nam",
-    "genre": "quy trình / thủ công / giáo dục",
+    "genre": "process / craft / education",
     "technique": [
       "three",
       "canvas2d",
@@ -1785,15 +1785,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Tre zoetrope quét mã",
+    "name_en": "Bamboo zoetrope scanner",
     "thumb_url": "/lumreels-thumbs/114.webp"
   },
   {
     "id": "115",
-    "name": "Màn kim sonar",
-    "blurb": "",
+    "name": "Sonar pin screen",
+    "blurb": "A silver-gray pinscreen fills the frame: thousands of raised pin heads catch a diagonal light; a teal sonar beam sweeps in a circle, and wherever it touches, regions of pins rise into abstract sea-creature shapes while orange targets appear with arcade-style b",
     "category": "multi-style",
-    "genre": "khám phá / câu đố / phát hiện con số",
+    "genre": "discovery / quiz / number reveal",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -1801,30 +1801,30 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Màn kim sonar",
+    "name_en": "Sonar pin screen",
     "thumb_url": "/lumreels-thumbs/115.webp"
   },
   {
     "id": "116",
-    "name": "Giấy dó điện tim",
-    "blurb": "",
+    "name": "Do paper ECG",
+    "blurb": "A sheet of ivory do paper with blue and red fibers running like blood vessels; a black ECG line draws across, each beat peak making a cluster of paper fibers stand up into a small illustration; at 5.5 seconds one peak shoots too high and tears the paper into a",
     "category": "viet-nam",
-    "genre": "sức khỏe phổ thông / nhịp sống / tài chính cá nhân",
+    "genre": "general health / life rhythm / personal finance",
     "technique": [
       "canvas2d",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Giấy dó điện tim",
+    "name_en": "Do paper ECG",
     "thumb_url": "/lumreels-thumbs/116.webp"
   },
   {
     "id": "117",
-    "name": "Diều tre khí động truyện dọc",
-    "blurb": "",
+    "name": "Bamboo kite aerodynamic comic strip",
+    "blurb": "A vertical three-panel comic page on halftone-dotted cream paper: an orange kite with a bamboo-slat frame flies diagonally through the panels, colored airflow lines swirling around the wings and pushing a speech bubble into the next panel; at 6.1 seconds the k",
     "category": "viet-nam",
-    "genre": "khoa học thiếu nhi / mẹo học / hành trình",
+    "genre": "kids' science / study tips / journey",
     "technique": [
       "svg",
       "canvas2d",
@@ -1832,30 +1832,30 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Diều tre khí động truyện dọc",
+    "name_en": "Bamboo kite aerodynamic comic strip",
     "thumb_url": "/lumreels-thumbs/117.webp"
   },
   {
     "id": "118",
-    "name": "Bể cá bảng tính",
-    "blurb": "",
+    "name": "Spreadsheet aquarium",
+    "blurb": "A spreadsheet sunk in a jade-green freshwater aquarium: sunbeams pierce the water surface, plants and gravel line the bottom, and each data row has a fish swimming along it with a size proportional to its number; at 4.5 seconds the biggest fish swells up, its ",
     "category": "multi-style",
-    "genre": "tài chính cá nhân / so sánh số liệu",
+    "genre": "personal finance / number comparison",
     "technique": [
       "canvas2d",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Bể cá bảng tính",
+    "name_en": "Spreadsheet aquarium",
     "thumb_url": "/lumreels-thumbs/118.webp"
   },
   {
     "id": "119",
-    "name": "Tin nhắn bảng đất sét",
-    "blurb": "",
+    "name": "Clay tablet messages",
+    "blurb": "An orange-red clay slab sits on a dark background like an ancient cuneiform tablet, but inside is a chat window: message bubbles are pressed into the clay, the text is engraved with light and dark ridges, and at 4.8 seconds a reed stylus carves the line \"✓✓ Se",
     "category": "multi-style",
-    "genre": "giao tiếp công sở / mẹo ứng xử / tài chính cá nhân",
+    "genre": "workplace communication / etiquette tips / personal finance",
     "technique": [
       "three",
       "canvas2d",
@@ -1863,30 +1863,30 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Tin nhắn bảng đất sét",
+    "name_en": "Clay tablet messages",
     "thumb_url": "/lumreels-thumbs/119.webp"
   },
   {
     "id": "120",
-    "name": "Vở ô li sống dậy",
-    "blurb": "",
+    "name": "Living grid notebook",
+    "blurb": "A Vietnamese school notebook page: red margin, pale purple grid, purple-ink handwriting that appears as if being written; at 4.5 seconds a bright red round \"10 POINTS\" stamp slams down hard, and a scribbled doodle (a light bulb with a smiley face) pops off the",
     "category": "viet-nam",
-    "genre": "mẹo học / mẹo tiền / giáo dục",
+    "genre": "study tips / money tips / education",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Vở ô li sống dậy",
+    "name_en": "Living grid notebook",
     "thumb_url": "/lumreels-thumbs/120.webp"
   },
   {
     "id": "121",
-    "name": "Pháp lam dự báo",
-    "blurb": "",
+    "name": "Cloisonne forecast",
+    "blurb": "The whole frame is a cloisonne enamel surface: cells of jade-green, cobalt-blue, yellow and vermilion enamel separated by gold metal wire, converging into a rosette at the bottom; the forecast cards float up like AR cards with depth, and at 4.5 seconds a strea",
     "category": "viet-nam",
-    "genre": "dự báo / lịch sự kiện / tài chính cá nhân",
+    "genre": "forecast / event calendar / personal finance",
     "technique": [
       "webgl-shader",
       "svg",
@@ -1894,15 +1894,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Pháp lam dự báo",
+    "name_en": "Cloisonne forecast",
     "thumb_url": "/lumreels-thumbs/121.webp"
   },
   {
     "id": "122",
-    "name": "Vá áo jean",
-    "blurb": "",
+    "name": "Denim patch",
+    "blurb": "A close-up of blue denim with a twill weave, orange double-stitched seams and a back pocket with copper rivets; a needle sews a gold satin border around a round embroidered patch by itself, and at 4.8 seconds the patch pops off the fabric surface to reveal the",
     "category": "multi-style",
-    "genre": "tái chế / thời trang / tài chính cá nhân / hé lộ",
+    "genre": "upcycling / fashion / personal finance / reveal",
     "technique": [
       "three",
       "canvas2d",
@@ -1910,15 +1910,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Vá áo jean",
+    "name_en": "Denim patch",
     "thumb_url": "/lumreels-thumbs/122.webp"
   },
   {
     "id": "123",
-    "name": "Khuôn bánh in chữ",
-    "blurb": "",
+    "name": "Mooncake mold stamping words",
+    "blurb": "On a dark wooden table, a carved wooden mooncake mold (petal pattern, text carved in reverse) presses hard into a block of dough; at 4.6 seconds the mold lifts to reveal a glossy golden baked mooncake with raised text, dusting flour drifting down in warm light",
     "category": "viet-nam",
-    "genre": "mùa lễ / quà tặng / thông điệp ngắn / tài chính cá nhân",
+    "genre": "holiday season / gifts / short message / personal finance",
     "technique": [
       "three",
       "canvas2d",
@@ -1926,15 +1926,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Khuôn bánh in chữ",
+    "name_en": "Mooncake mold stamping words",
     "thumb_url": "/lumreels-thumbs/123.webp"
   },
   {
     "id": "124",
-    "name": "Mực tàu tỉ số",
-    "blurb": "",
+    "name": "Ink scoreboard",
+    "blurb": "A red-and-blue sports TV scoreboard sits on an ivory sheet of rice paper; a drop of India ink falls, and at 4.0 seconds the ink splashes into a giant jet-black number with flying ink streaks, then the number flows a stream of ink upward to fill the score cell.",
     "category": "multi-style",
-    "genre": "so kè / thể thao / tài chính cá nhân",
+    "genre": "head-to-head / sports / personal finance",
     "technique": [
       "canvas2d",
       "svg",
@@ -1942,15 +1942,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Mực tàu tỉ số",
+    "name_en": "Ink scoreboard",
     "thumb_url": "/lumreels-thumbs/124.webp"
   },
   {
     "id": "125",
-    "name": "Gốm lam Bát Tràng lỏng",
-    "blurb": "",
+    "name": "Liquid Bat Trang blue ceramic",
+    "blurb": "A glossy white porcelain plate sits on an ivory cloth background; a brush tip loaded with cobalt-blue glaze touches the plate and the blue bleeds outward like ink dissolving in water, flowing into words; at 4.5 seconds the plate spins one full turn, the blue s",
     "category": "viet-nam",
-    "genre": "thủ công / văn hoá / thông điệp nhẹ nhàng / tài chính cá nhân",
+    "genre": "craft / culture / gentle message / personal finance",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -1958,30 +1958,30 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Gốm lam Bát Tràng lỏng",
+    "name_en": "Liquid Bat Trang blue ceramic",
     "thumb_url": "/lumreels-thumbs/125.webp"
   },
   {
     "id": "126",
-    "name": "Trống đồng mưa đạn",
-    "blurb": "",
+    "name": "Bronze drum bullet hell",
+    "blurb": "The face of a Dong Son bronze drum in verdigris bronze fills the whole frame, its pattern rings (dotted circles, sawtooth, flying birds) rotating against one another while hundreds of glowing orange \"bullets\" fly in spiral paths like a bullet-hell game; a smal",
     "category": "viet-nam",
-    "genre": "thử thách / đếm ngược / cảnh báo nhanh",
+    "genre": "challenge / countdown / quick warning",
     "technique": [
       "canvas2d",
       "dom"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Trống đồng mưa đạn",
+    "name_en": "Bronze drum bullet hell",
     "thumb_url": "/lumreels-thumbs/126.webp"
   },
   {
     "id": "127",
-    "name": "Đông Hồ có thanh máu",
-    "blurb": "",
+    "name": "Dong Ho prints with a health bar",
+    "blurb": "A Dong Ho-style woodblock print (thick black ink lines, flat mineral-color areas on yellow-cream diep paper) turned into an RPG game screen: at the top a level box, a red segmented HP bar and a yellow EXP bar; the character (a piggy bank with a yin-yang motif ",
     "category": "viet-nam",
-    "genre": "mẹo tiết kiệm / thử thách theo nhiệm vụ",
+    "genre": "saving tips / quest-style challenge",
     "technique": [
       "svg",
       "canvas2d",
@@ -1989,45 +1989,45 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Đông Hồ có thanh máu",
+    "name_en": "Dong Ho prints with a health bar",
     "thumb_url": "/lumreels-thumbs/127.webp"
   },
   {
     "id": "128",
-    "name": "Bảng điện chứng khoán thơ",
-    "blurb": "",
+    "name": "Poetry stock ticker board",
+    "blurb": "A stock-exchange-style LED electronic board on a black background: text built from glowing round LED dots (amber, white, green, red, purple), two bands of text scrolling horizontally carrying two lines of verse, then both bands jolt to a stop exactly when the ",
     "category": "viet-nam",
-    "genre": "trích dẫn / câu thơ tài chính",
+    "genre": "quotes / financial verse",
     "technique": [
       "canvas2d",
       "dom"
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Bảng điện chứng khoán thơ",
+    "name_en": "Poetry stock ticker board",
     "thumb_url": "/lumreels-thumbs/128.webp"
   },
   {
     "id": "129",
-    "name": "Đèn kéo quân",
-    "blurb": "",
+    "name": "Spinning shadow lantern",
+    "blurb": "A red-paper revolving lantern with a yellow bamboo frame hangs in the lower half of the frame, its inner candlelight casting onto a warm orange paper wall black shadows running in circles: a vendor carrying a shoulder pole in a conical hat, a cyclist hauling g",
     "category": "viet-nam",
-    "genre": "kể chuyện chi tiêu theo vòng thời gian",
+    "genre": "spending story told in time loops",
     "technique": [
       "canvas2d",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Đèn kéo quân",
+    "name_en": "Spinning shadow lantern",
     "thumb_url": "/lumreels-thumbs/129.webp"
   },
   {
     "id": "130",
-    "name": "Phông chiếu sau truy đuổi",
-    "blurb": "",
+    "name": "Rear-projection chase",
+    "blurb": "An old-fashioned film set: pink curtains on both sides, a wooden floor, and a rear-projection screen hung on wires showing a candy-colored street rushing past (houses blurred with motion, road markings running toward the viewer); in front is a car made of card",
     "category": "multi-style",
-    "genre": "giao hàng / hành trình / đổi nhanh",
+    "genre": "delivery / journey / quick switch",
     "technique": [
       "svg",
       "canvas2d",
@@ -2035,30 +2035,30 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Phông chiếu sau truy đuổi",
+    "name_en": "Rear-projection chase",
     "thumb_url": "/lumreels-thumbs/130.webp"
   },
   {
     "id": "131",
-    "name": "Khảm vàng emoji",
-    "blurb": "",
+    "name": "Gold mosaic emoji",
+    "blurb": "The whole frame is a Byzantine-style mosaic: thousands of slightly skewed square gold glass tiles on a brown grout background, a title band of gold lettering inlaid on lapis-blue, and in the middle a large emoji (a face with heart eyes) also assembled from tes",
     "category": "multi-style",
-    "genre": "tâm lý mạng xã hội / thói quen",
+    "genre": "social media psychology / habits",
     "technique": [
       "canvas2d",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Khảm vàng emoji",
+    "name_en": "Gold mosaic emoji",
     "thumb_url": "/lumreels-thumbs/131.webp"
   },
   {
     "id": "132",
-    "name": "Phấn vỉa hè 3D",
-    "blurb": "",
+    "name": "3D sidewalk chalk",
+    "blurb": "A gray concrete sidewalk with paving-slab joints, on which a pastel chalk drawing shows a deep pit holding a bar chart; at first the camera views from an off angle so the picture is stretched and distorted, flat like it was drawn on the ground; the camera glid",
     "category": "multi-style",
-    "genre": "video giải thích / số liệu tăng trưởng",
+    "genre": "explainer video / growth figures",
     "technique": [
       "three",
       "canvas2d",
@@ -2066,30 +2066,30 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Phấn vỉa hè 3D",
+    "name_en": "3D sidewalk chalk",
     "thumb_url": "/lumreels-thumbs/132.webp"
   },
   {
     "id": "133",
-    "name": "Nét nhòe dây chuyền",
-    "blurb": "",
+    "name": "Assembly-line smear frames",
+    "blurb": "A clean assembly-line monitoring dashboard on cream graph paper: 3 white columns with thick black outlines (speed, size, packaging) with big numbers and status labels, and below them a black conveyor belt with rollers; animated yellow and blue objects (square ",
     "category": "multi-style",
-    "genre": "tốc độ / quy trình / năng suất",
+    "genre": "speed / process / productivity",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Nét nhòe dây chuyền",
+    "name_en": "Assembly-line smear frames",
     "thumb_url": "/lumreels-thumbs/133.webp"
   },
   {
     "id": "134",
-    "name": "Tò he 3D",
-    "blurb": "",
+    "name": "3D to he dough figurine",
+    "blurb": "A bamboo stick stands straight in the middle of the frame on a soft cream-pink-purple background; a spiral ribbon of pink dough around the stick rolls itself upward, the stick spins and the dough shapes itself into a to he figurine (rooster, fish, buffalo...) ",
     "category": "viet-nam",
-    "genre": "mẹo nhanh / làm ra thành quả",
+    "genre": "quick tip / making a result",
     "technique": [
       "three",
       "canvas2d",
@@ -2097,15 +2097,15 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Tò he 3D",
+    "name_en": "3D to he dough figurine",
     "thumb_url": "/lumreels-thumbs/134.webp"
   },
   {
     "id": "135",
-    "name": "Mực từ mê cung",
-    "blurb": "",
+    "name": "Ferrofluid maze ink",
+    "blurb": "A clean white maze board in the style of a dungeon-exploration game, seen from above; a glossy black ferrofluid blob with a pair of eyes crawls through the corridors, raising sharp spikes as it nears the round red-and-blue magnets; unexplored rooms are covered",
     "category": "multi-style",
-    "genre": "khám phá / chọn đường / bảo mật",
+    "genre": "discovery / route choice / security",
     "technique": [
       "webgl-shader",
       "canvas2d",
@@ -2113,45 +2113,45 @@
     ],
     "difficulty": 5,
     "narration": false,
-    "name_en": "Mực từ mê cung",
+    "name_en": "Ferrofluid maze ink",
     "thumb_url": "/lumreels-thumbs/135.webp"
   },
   {
     "id": "136",
-    "name": "Sticker bom tin nóng",
-    "blurb": "",
+    "name": "Sticker-bomb breaking news",
+    "blurb": "A \"clickbait\" news bulletin built from stickers: on a wooden desk sits a dark gray laptop lid, and vinyl stickers with thick white borders (a yellow circle, a blue pill, a pink lightning bolt, a speech bubble, a heart, an arrow) get slapped down on the beat wi",
     "category": "multi-style",
-    "genre": "tin nhanh / mẹo / chuyện tiền bạc đời thường",
+    "genre": "quick news / tips / everyday money matters",
     "technique": [
       "dom",
       "svg"
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Sticker bom tin nóng",
+    "name_en": "Sticker-bomb breaking news",
     "thumb_url": "/lumreels-thumbs/136.webp"
   },
   {
     "id": "137",
-    "name": "Búp bê giấy thay đồ",
-    "blurb": "",
+    "name": "Paper doll outfit change",
+    "blurb": "A cream-paper fashion catalog page with a thin border: a paper doll with a white edge (as if cut from card stock) stands on a base, paper outfits with white fold tabs fly in, the tabs \"snap\" around the shoulders and hips, and the outfit changes on the beat of ",
     "category": "multi-style",
-    "genre": "phong cách sống / mua sắm thông minh / danh sách lựa chọn",
+    "genre": "lifestyle / smart shopping / choice lists",
     "technique": [
       "svg",
       "dom"
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Búp bê giấy thay đồ",
+    "name_en": "Paper doll outfit change",
     "thumb_url": "/lumreels-thumbs/137.webp"
   },
   {
     "id": "138",
-    "name": "Khung thoại phổ âm",
-    "blurb": "",
+    "name": "Spectrogram speech balloons",
+    "blurb": "Comics meet an audio analyzer: the background is a navy-purple spectrogram image with winding orange-pink wave bands, a \"Hz\" frequency axis running down the left; white speech balloons with black outlines pop up, with faint spectral streaks inside, their tails",
     "category": "multi-style",
-    "genre": "câu hỏi ngắn / trích dẫn / podcast / giải thích",
+    "genre": "short question / quote / podcast / explainer",
     "technique": [
       "canvas2d",
       "svg",
@@ -2159,15 +2159,15 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Khung thoại phổ âm",
+    "name_en": "Spectrogram speech balloons",
     "thumb_url": "/lumreels-thumbs/138.webp"
   },
   {
     "id": "139",
-    "name": "Bọc khí phân tử",
-    "blurb": "",
+    "name": "Molecular bubble wrap",
+    "blurb": "An arcade stage on a sheet of bubble wrap: hundreds of round transparent pink and blue air pockets arranged in a grid covering the frame, each pocket holding 3–5 molecule particles scurrying about; one \"POP!\" deflates a pocket into a crumpled navy shard, a pre",
     "category": "multi-style",
-    "genre": "hiệu ứng dây chuyền / thành tích / khoa học vui",
+    "genre": "chain reaction / achievement / fun science",
     "technique": [
       "three",
       "canvas2d",
@@ -2175,30 +2175,30 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Bọc khí phân tử",
+    "name_en": "Molecular bubble wrap",
     "thumb_url": "/lumreels-thumbs/139.webp"
   },
   {
     "id": "140",
-    "name": "Kẻ biển Sài Gòn",
-    "blurb": "",
+    "name": "Saigon sign painter",
+    "blurb": "The Saigon sign-painting craft as moving type: a blue tin sign with paint-brushed grain, a double white–red border, rivets at the four corners, hung on an earthy yellow wall under power lines, with a green-and-white striped awning below; a real brush goes stro",
     "category": "viet-nam",
-    "genre": "chuyện đời thường / kinh doanh nhỏ / mẹo",
+    "genre": "everyday stories / small business / tips",
     "technique": [
       "svg",
       "canvas2d"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Kẻ biển Sài Gòn",
+    "name_en": "Saigon sign painter",
     "thumb_url": "/lumreels-thumbs/140.webp"
   },
   {
     "id": "141",
-    "name": "Tranh kính cắt lớp",
-    "blurb": "",
+    "name": "Stained-glass cross-section",
+    "blurb": "A slice-by-slice image viewer meets Southern Vietnamese folk glass painting: on a black background inside a thin interface frame (mono labels \"VIEW · AXIAL\", \"SLICE 042 / 120\"), an object is painted like saturated stained glass with gold-leaf outlines; a white",
     "category": "multi-style",
-    "genre": "giải thích \"bên trong\" / cấu tạo / bóc tách chi phí",
+    "genre": "\"what's inside\" explainer / structure / cost breakdown",
     "technique": [
       "webgl-shader",
       "svg",
@@ -2206,30 +2206,30 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Tranh kính cắt lớp",
+    "name_en": "Stained-glass cross-section",
     "thumb_url": "/lumreels-thumbs/141.webp"
   },
   {
     "id": "142",
-    "name": "Thêu chữ thập pixel",
-    "blurb": "",
+    "name": "Pixel cross-stitch",
+    "blurb": "Cross-stitch embroidery meets 8-bit game sprites: on cream aida cloth with a fine grid of cells, a needle pulls a red thread to stitch \"X\" stitches one by one into pixel lettering and an 8-bit character inside a round wooden embroidery hoop, each stitch a pixe",
     "category": "multi-style",
-    "genre": "mẹo tiết kiệm / tích luỹ dần / thói quen nhỏ",
+    "genre": "saving tips / gradual accumulation / small habits",
     "technique": [
       "canvas2d",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Thêu chữ thập pixel",
+    "name_en": "Pixel cross-stitch",
     "thumb_url": "/lumreels-thumbs/142.webp"
   },
   {
     "id": "143",
-    "name": "Bốn khung địa chấn",
-    "blurb": "",
+    "name": "Four seismic panels",
+    "blurb": "A four-panel comic stacked vertically on a teal background: each cream panel has a yellow \"DAY…\" label, an expressive round face and a speech balloon, and a red seismograph line runs continuously through all four panels (out of one panel, around the outer edge",
     "category": "multi-style",
-    "genre": "hài ngắn / chuỗi nguyên nhân / bốn bước",
+    "genre": "short comedy / cause chain / four steps",
     "technique": [
       "svg",
       "canvas2d",
@@ -2237,45 +2237,45 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Bốn khung địa chấn",
+    "name_en": "Four seismic panels",
     "thumb_url": "/lumreels-thumbs/143.webp"
   },
   {
     "id": "144",
-    "name": "Lồng đèn số liệu",
-    "blurb": "",
+    "name": "Data lanterns",
+    "blurb": "A bar chart on a Mid-Autumn night: a night-blue sky with a full moon, stars and a pink-purple dusk band on the horizon, five golden-orange cylinder columns with horizontal ribbing (like stacked coins/paper lanterns) rising from behind a row of dark rooftops, a",
     "category": "viet-nam",
-    "genre": "số liệu tăng trưởng / tiết kiệm / so sánh theo mốc",
+    "genre": "growth numbers / saving / milestone comparison",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Lồng đèn số liệu",
+    "name_en": "Data lanterns",
     "thumb_url": "/lumreels-thumbs/144.webp"
   },
   {
     "id": "145",
-    "name": "Thị trấn khối kỳ lạ",
-    "blurb": "Thị trấn khối kiểu map game sandbox nắng đẹp, luật phi lý \"Ở thị trấn này…\", từ khoá hoá khối vàng 3D rơi xuống phố.",
+    "name": "Style #145",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "thế giới khối sandbox × ngụ ngôn \"Ở thị trấn này…\" × phụ đề karaoke tô đỏ",
+    "genre": "multi-style",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Thị trấn khối kỳ lạ",
+    "name_en": "Style #145",
     "thumb_url": "/lumreels-thumbs/145.webp"
   },
   {
     "id": "146",
-    "name": "Obby nhảy ải",
-    "blurb": "Nhân vật khối chạy nhảy qua bục kẹo trên dung nham, mỗi bục là một mục; rơi, hồi sinh rồi cả đường lật 90°.",
+    "name": "Style #146",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "đường chạy nhảy bục × top-N × checkpoint/hồi sinh (+ lật trọng lực)",
+    "genre": "multi-style",
     "technique": [
       "three",
       "webgl-shader",
@@ -2283,192 +2283,192 @@
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Obby nhảy ải",
+    "name_en": "Style #146",
     "thumb_url": "/lumreels-thumbs/146.webp"
   },
   {
     "id": "147",
-    "name": "Đám đông qua cổng nhân",
-    "blurb": "Đám người tí hon chạy qua cổng +10, ×2, −5 như quảng cáo game; cổng ×3 cuối làm đám đông phình gấp ba.",
+    "name": "Style #147",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "ad game \"đám đông qua cổng ×2/+10\" × lãi kép",
+    "genre": "multi-style",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Đám đông qua cổng nhân",
+    "name_en": "Style #147",
     "thumb_url": "/lumreels-thumbs/147.webp"
   },
   {
     "id": "148",
-    "name": "Rút chốt vàng",
-    "blurb": "Giải đố rút chốt như quảng cáo game: rút sai thì dung nham đổ và tua lại, rút đúng thì vàng chảy đầy hũ.",
+    "name": "Style #148",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "ad game \"rút chốt\" × dòng tiền",
+    "genre": "multi-style",
     "technique": [
       "canvas2d",
       "svg"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Rút chốt vàng",
+    "name_en": "Style #148",
     "thumb_url": "/lumreels-thumbs/148.webp"
   },
   {
     "id": "149",
-    "name": "Máy gắp thú",
-    "blurb": "Tủ máy gắp đèn LED hồng xanh: lần một càng gắp trượt, lần hai trúng viên nang và bung chữ kết quả.",
+    "name": "Style #149",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "máy gắp khu vui chơi × thẻ kết quả",
+    "genre": "multi-style",
     "technique": [
       "three"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Máy gắp thú",
+    "name_en": "Style #149",
     "thumb_url": "/lumreels-thumbs/149.webp"
   },
   {
     "id": "150",
-    "name": "Mở gói thẻ ánh kim",
-    "blurb": "Xé gói giấy bạc, ba thẻ trượt ra, thẻ cuối SIÊU HIẾM bật sáng holo cầu vồng và xoay 3D khoe chỉ số.",
+    "name": "Style #150",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "mở gói thẻ sưu tầm × độ hiếm × chỉ số",
+    "genre": "multi-style",
     "technique": [
       "three",
       "webgl-shader"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Mở gói thẻ ánh kim",
+    "name_en": "Style #150",
     "thumb_url": "/lumreels-thumbs/150.webp"
   },
   {
     "id": "151",
-    "name": "Slime đua kính hiển vi",
-    "blurb": "Giọt slime hồng kim tuyến đua trong trường kính hiển vi, qua cổng boost kéo giãn, rồi giãn thành con số chốt.",
+    "name": "Style #151",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "slime ASMR × kính hiển vi × HUD đua tốc độ",
+    "genre": "multi-style",
     "technique": [
       "webgl-shader",
       "svg"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Slime đua kính hiển vi",
+    "name_en": "Style #151",
     "thumb_url": "/lumreels-thumbs/151.webp"
   },
   {
     "id": "152",
-    "name": "Hạt nước hợp cấp",
-    "blurb": "Hạt hydrogel rơi vào khay, hai hạt cùng cấp nhập thành hạt to hơn; hạt lớn nhất hút sạch badge đỏ.",
+    "name": "Style #152",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "hạt hydrogel × game hợp nhất cấp × hộp thư UI",
+    "genre": "multi-style",
     "technique": [
       "three",
       "svg"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Hạt nước hợp cấp",
+    "name_en": "Style #152",
     "thumb_url": "/lumreels-thumbs/152.webp"
   },
   {
     "id": "153",
-    "name": "Bách khoa vô lý",
-    "blurb": "Sinh vật ghép đồ vật lao vào thẻ tiêu bản, tiến hoá thành trùm rồi bị con dấu PHÂN LOẠI ép thành sticker.",
+    "name": "Style #153",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "meme sinh vật ghép × thẻ tiêu bản × thanh trùm",
+    "genre": "multi-style",
     "technique": [
       "canvas2d",
       "svg"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Bách khoa vô lý",
+    "name_en": "Style #153",
     "thumb_url": "/lumreels-thumbs/153.webp"
   },
   {
     "id": "154",
-    "name": "Chữ phồng vượt chướng ngại",
-    "blurb": "Một từ bằng chữ bơm hơi cam chạy trên đường đua tím, bị búa xốp đập bẹp, chui cổng hẹp rồi bung thành tiêu đề.",
+    "name": "Style #154",
+    "blurb": "",
     "category": "multi-style",
-    "genre": "chữ bơm hơi × đường chướng ngại × mũi tên đổi làn",
+    "genre": "multi-style",
     "technique": [
       "three",
       "dom"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Chữ phồng vượt chướng ngại",
+    "name_en": "Style #154",
     "thumb_url": "/lumreels-thumbs/154.webp"
   },
   {
     "id": "155",
-    "name": "Ngũ quả xếp khối",
-    "blurb": "Mãng cầu, dừa, đu đủ, xoài 3D rơi xếp khít lên mâm bồng đồng như game xếp khối; đủ hàng \"cầu vừa đủ xài\" thì loé vàng.",
+    "name": "Style #155",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "mâm ngũ quả × trò xếp khối rơi",
+    "genre": "viet-nam",
     "technique": [
       "three"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Ngũ quả xếp khối",
+    "name_en": "Style #155",
     "thumb_url": "/lumreels-thumbs/155.webp"
   },
   {
     "id": "156",
-    "name": "Lân nhịp combo",
-    "blurb": "Đầu lân giấy bồi nhún theo game nhịp mặt trống; combo ×10 thì lân phóng lên cột ngậm bao lì xì, pháo giấy đỏ bung.",
+    "name": "Style #156",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "múa lân × game âm nhạc làn nốt",
+    "genre": "viet-nam",
     "technique": [
       "three",
       "canvas2d"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Lân nhịp combo",
+    "name_en": "Style #156",
     "thumb_url": "/lumreels-thumbs/156.webp"
   },
   {
     "id": "157",
-    "name": "Xe máy chở núi đồ",
-    "blurb": "Xe số chạy giữa phố nắng, đồ đạc rơi chồng lên baga thành tháp đung đưa, thước đo vượt ngân sách, máy lùi lộ cả núi.",
+    "name": "Style #157",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "xe máy chở hàng cồng kềnh × xếp chồng cân bằng",
+    "genre": "viet-nam",
     "technique": [
       "three"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Xe máy chở núi đồ",
+    "name_en": "Style #157",
     "thumb_url": "/lumreels-thumbs/157.webp"
   },
   {
     "id": "158",
-    "name": "Karaoke VCD hoàng hôn",
-    "blurb": "Nền biển hoàng hôn mờ nhoè như đĩa karaoke đầu 2000, bốn chấm đếm nhịp, chữ viền dày tô màu theo lời NAM / NỮ.",
+    "name": "Style #158",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "đĩa karaoke VCD đầu 2000 × câu chốt",
+    "genre": "viet-nam",
     "technique": [
       "webgl-shader",
       "dom"
     ],
     "difficulty": 2,
     "narration": false,
-    "name_en": "Karaoke VCD hoàng hôn",
+    "name_en": "Style #158",
     "thumb_url": "/lumreels-thumbs/158.webp"
   },
   {
     "id": "159",
-    "name": "Bài chòi gameshow",
-    "blurb": "Ba chòi tre mái tranh miền Trung thành gameshow: thẻ bài bật khỏi ống, lật 3D, cờ \"TRÚNG\" giơ cao.",
+    "name": "Style #159",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "bài chòi × gameshow/bảng nhiệm vụ lật thẻ",
+    "genre": "viet-nam",
     "technique": [
       "three",
       "svg",
@@ -2476,81 +2476,81 @@
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Bài chòi gameshow",
+    "name_en": "Style #159",
     "thumb_url": "/lumreels-thumbs/159.webp"
   },
   {
     "id": "160",
-    "name": "Xe bánh mì pit-stop",
-    "blurb": "Xe bánh mì vỉa hè thành đội pit-stop: găng tay màu lắp từng lớp có nhãn giá, đồng hồ đỏ chớp, ổ bánh về đích.",
+    "name": "Style #160",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "xe bánh mì × pit-stop speedrun × lớp nguyên liệu có giá",
+    "genre": "viet-nam",
     "technique": [
       "canvas2d",
       "svg"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Xe bánh mì pit-stop",
+    "name_en": "Style #160",
     "thumb_url": "/lumreels-thumbs/160.webp"
   },
   {
     "id": "161",
-    "name": "Lá dong đua gói",
-    "blurb": "Gói bánh chưng thành màn đua tốc độ: lá dong gấp từng nếp, lạt buộc, rồi dùng lạt cắt bánh chia 4 phần.",
+    "name": "Style #161",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "gói bánh chưng × speedrun × mặt cắt chia phần",
+    "genre": "viet-nam",
     "technique": [
       "canvas2d",
       "svg"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Lá dong đua gói",
+    "name_en": "Style #161",
     "thumb_url": "/lumreels-thumbs/161.webp"
   },
   {
     "id": "162",
-    "name": "Mái ngói domino sóng",
-    "blurb": "Mái ngói âm dương phố cổ lật như domino, sóng sáng lan chéo; hai chuỗi gặp nhau, cả mái lộ chữ khổng lồ.",
+    "name": "Style #162",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "ngói âm dương × domino × giao thoa sóng",
+    "genre": "viet-nam",
     "technique": [
       "three"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Mái ngói domino sóng",
+    "name_en": "Style #162",
     "thumb_url": "/lumreels-thumbs/162.webp"
   },
   {
     "id": "163",
-    "name": "Thư pháp chém chữ",
-    "blurb": "Giấy đỏ Tết, khối chữ và quả bay lên bị nét cọ chém mực tung; ba nhát chém ghép thành chữ thư pháp Quốc ngữ.",
+    "name": "Style #163",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "thư pháp Quốc ngữ × game chém trái cây",
+    "genre": "viet-nam",
     "technique": [
       "canvas2d",
       "svg"
     ],
     "difficulty": 3,
     "narration": false,
-    "name_en": "Thư pháp chém chữ",
+    "name_en": "Style #163",
     "thumb_url": "/lumreels-thumbs/163.webp"
   },
   {
     "id": "164",
-    "name": "Áo dài nhiễu xạ",
-    "blurb": "Hai tà áo dài tím Huế uốn chữ S ánh cầu vồng như cách tử, thẻ swatch lao vào, tà quét tách ánh sáng thành tiêu đề.",
+    "name": "Style #164",
+    "blurb": "",
     "category": "viet-nam",
-    "genre": "áo dài Huế × cách tử nhiễu xạ × bảng swatch thời trang",
+    "genre": "viet-nam",
     "technique": [
       "webgl-shader",
       "svg"
     ],
     "difficulty": 4,
     "narration": false,
-    "name_en": "Áo dài nhiễu xạ",
+    "name_en": "Style #164",
     "thumb_url": "/lumreels-thumbs/164.webp"
   }
 ]
