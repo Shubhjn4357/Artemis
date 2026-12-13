@@ -438,3 +438,9 @@ async def swap_lumreels_audio_route(payload: Dict[str, Any]):
     voice = Path(str(payload["voice_path"])) if payload.get("voice_path") else None
     music = Path(str(payload["music_path"])) if payload.get("music_path") else None
     return swap_video_audio(video, out, voice_path=voice, music_path=music)
+
+
+@studio_router.get("/lumreels/edit-styles")
+async def list_lumreels_edit_styles_route():
+    from src.viral.lumreels_edit import get_edit_runtime_status, list_edit_styles
+    return {"ok": True, "status": get_edit_runtime_status(), "edit_styles": list_edit_styles()}
