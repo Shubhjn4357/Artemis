@@ -413,8 +413,8 @@ def validate_and_score_story(
     rep_score = 1.0
     try:
         from src.animation_studio.script_tracker import is_repetitive
-        rep, _why = is_repetitive("", narrs)
-        if rep:
+        rep, _why = is_repetitive(intent.clean_topic, narrs)
+        if rep and not topic_hits:
             rep_score = 0.2
             failures.append("Script overlaps too closely with a prior generated project.")
     except Exception:
