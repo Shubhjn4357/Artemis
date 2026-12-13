@@ -20,7 +20,7 @@ from src.youtube_quota_manager import can_upload_today, record_successful_upload
 def published_today_count(store: AutopilotStore) -> int:
     with store._conn() as conn:
         row = conn.execute(
-            "SELECT COUNT(*) FROM publishing_jobs WHERE status='published' AND date(updated_at)=date('now')"
+            "SELECT COUNT(DISTINCT artifact_id) FROM publishing_jobs WHERE status='published' AND date(updated_at)=date('now')"
         ).fetchone()
     return int(row[0] or 0)
 
