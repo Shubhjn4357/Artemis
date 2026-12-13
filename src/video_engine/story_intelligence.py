@@ -562,6 +562,38 @@ def _try_llm_story(
     if o_res and o_res.get("scenes"):
         return o_res, "ollama"
 
+    # Try connected Hugging Face Router (HF_TOKEN from env or coder_bridge_config.json)
+    try:
+        from src.config import WORKSPACE_DIR
+        hf_token = str(os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_HUB_TOKEN") or "").strip()
+        if not hf_token:
+            cfg_path = WORKSPACE_DIR / "coder_bridge_config.json"
+            if cfg_path.exists():
+                hf_token = str(json.loads(cfg_path.read_text(encoding="utf-8")).get("hf_token") or "").strip()
+        if hf_token:
+            import requests
+            r = requests.post(
+                "https://router.huggingface.co/v1/chat/completions",
+                headers={"Authorization": f"Bearer {hf_token}", "Content-Type": "application/json"},
+                json={
+                    "model": "Qwen/Qwen2.5-7B-Instruct",
+                    "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}],
+                    "temperature": 0.65,
+                    "max_tokens": 1600,
+                },
+                timeout=45,
+            )
+            if r.ok:
+                raw_content = str((((r.json().get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip()
+                cleaned = raw_content.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+                start_i, end_i = cleaned.find("{"), cleaned.rfind("}")
+                if start_i >= 0 and end_i > start_i:
+                    parsed = json.loads(cleaned[start_i:end_i + 1])
+                    if isinstance(parsed, dict) and parsed.get("scenes"):
+                        return parsed, "hf_router:Qwen/Qwen2.5-7B-Instruct"
+    except Exception:
+        pass
+
     # Story generation is free/local by default. Hosted providers may incur
     # charges, so they are never called just because their API key is present.
     if os.getenv("ARTEMIS_ALLOW_PAID_STORY_APIS", "false").strip().lower() in {"1", "true", "yes"}:
