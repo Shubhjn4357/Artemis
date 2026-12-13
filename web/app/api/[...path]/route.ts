@@ -88,18 +88,31 @@ function base64UrlEncode(bytes: Uint8Array): string {
  * short-lived JWT for the proxied request. JWT-shaped cookies must never
  * mint: validateSessionToken decodes them without signature verification.
  * Uses Web Crypto (`crypto.subtle`) so it runs on Node.js and Cloudflare
- * Workers runtimes alike. Returns null whenever bridging is not possible —
- * proxied requests still go through unauthenticated.
+ * Workers runtimes alike. Returns a { token, state } pair: `state` records
+ * exactly why bridging did or did not happen so 401/403 responses can carry
+ * an `x-artemis-bridge-auth` header instead of failing silently. Bridging is
+ * best-effort — proxied requests still go through unauthenticated.
  */
-async function mintBackendBridgeJwt(req: NextRequest): Promise<string | null> {
+type BridgeAuthState =
+  | "minted"
+  | "mint-error"
+  | "no-secret"
+  | "no-cookie"
+  | "jwt-cookie"
+  | "invalid-session";
+
+async function mintBackendBridgeJwt(
+  req: NextRequest,
+): Promise<{ token: string | null; state: BridgeAuthState }> {
   const secret = process.env.AUTH_SECRET || process.env.JWT_SECRET;
-  if (!secret) return null;
+  if (!secret) return { token: null, state: "no-secret" };
 
   const token = req.cookies.get("artemis_session")?.value;
-  if (!token || token.split(".").length === 3) return null;
+  if (!token) return { token: null, state: "no-cookie" };
+  if (token.split(".").length === 3) return { token: null, state: "jwt-cookie" };
 
   const session = await validateSessionToken(token);
-  if (!session) return null;
+  if (!session) return { token: null, state: "invalid-session" };
 
   const encoder = new TextEncoder();
   const now = Math.floor(Date.now() / 1000);
@@ -117,7 +130,10 @@ async function mintBackendBridgeJwt(req: NextRequest): Promise<string | null> {
     ["sign"],
   );
   const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(`${header}.${payload}`));
-  return `${header}.${payload}.${base64UrlEncode(new Uint8Array(signature))}`;
+  return {
+    token: `${header}.${payload}.${base64UrlEncode(new Uint8Array(signature))}`,
+    state: "minted",
+  };
 }
 
 /**
@@ -141,13 +157,16 @@ async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ pa
     }
   });
 
+  let bridgeAuth: BridgeAuthState = "no-secret";
   try {
-    const bridgeJwt = await mintBackendBridgeJwt(req);
-    if (bridgeJwt && !headers.has("authorization")) {
-      headers.set("authorization", `Bearer ${bridgeJwt}`);
+    const bridge = await mintBackendBridgeJwt(req);
+    bridgeAuth = bridge.state;
+    if (bridge.token && !headers.has("authorization")) {
+      headers.set("authorization", `Bearer ${bridge.token}`);
     }
   } catch {
     // Session bridging is best-effort and must never break proxying.
+    bridgeAuth = "mint-error";
   }
 
   const method = req.method;
@@ -195,6 +214,12 @@ async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ pa
           resHeaders.delete("set-cookie");
           cookies.forEach((c: string) => resHeaders.append("set-cookie", c));
         }
+      }
+
+      // Expose why session bridging did (not) happen on auth rejections so the
+      // UI can show an actionable message instead of a bare 401/403.
+      if (response.status === 401 || response.status === 403) {
+        resHeaders.set("x-artemis-bridge-auth", bridgeAuth);
       }
 
       return new NextResponse(response.body, {

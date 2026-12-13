@@ -82,7 +82,19 @@ async function describeCoderBridgeFailure(response: Response): Promise<string> {
         ? payload.error
         : null;
   if (response.status === 401 || response.status === 403) {
-    return "Backend rejected the session. Sign in and make sure AUTH_SECRET is the same on the web app and the backend.";
+    const base =
+      "Backend rejected the session. Sign in and make sure AUTH_SECRET is the same on the web app and the backend.";
+    // The proxy stamps x-artemis-bridge-auth on auth rejections to explain
+    // exactly why no bridge JWT was attached to the upstream request.
+    const bridgeAuth = response.headers.get("x-artemis-bridge-auth");
+    const hints: Record<string, string> = {
+      "no-secret": " AUTH_SECRET is not set on the web app — add it to the web environment (and to the backend) with the same value.",
+      "no-cookie": " No sign-in cookie was sent — sign in again, then retry.",
+      "jwt-cookie": " The session cookie is stale/invalid — sign out and sign in again.",
+      "invalid-session": " Your sign-in session expired or is unknown — sign out and sign in again.",
+      "mint-error": " The web app could not mint the backend bridge token (see server logs).",
+    };
+    return bridgeAuth && hints[bridgeAuth] ? base + hints[bridgeAuth] : base;
   }
   if (payload.offline === true || response.status >= 500) {
     return detail
