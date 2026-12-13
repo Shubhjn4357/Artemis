@@ -384,6 +384,20 @@ def run_autopilot_cycle(
             st.log_event("STORY_TOPICS_EXHAUSTED", f"Skipped {len(skipped_topics)} unusable story topic(s); Autopilot cycle completed and will continue next run.", job_id=job_id)
             return {"status": "story_topics_skipped", "cycle_id": cycle_id, "job_id": job_id, "skipped_topics": skipped_topics}
         checkpoint["story_plan_id"] = story_plan["id"]
+        configured_skill = str(cfg.get("animation_skill") or "auto").strip().lower()
+        if configured_skill == "auto":
+            topic_l = str(story_plan.get("topic") or "").lower()
+            if any(k in topic_l for k in ("rank", "tier", "top ", "best ", "worst ")):
+                configured_skill = "ranking-list"
+            elif any(k in topic_l for k in ("map", "route", "journey", "travel", "city", "road", "km", "mile")):
+                configured_skill = "map-route"
+            elif any(k in topic_l for k in ("growth", "chart", "percent", "%", "billion", "million", "revenue", "rate")):
+                configured_skill = "graph"
+            elif any(k in topic_l for k in ("inside", "how it works", "engine", "chip", "device", "phone", "pump", "build")):
+                configured_skill = "breakdown"
+            else:
+                configured_skill = "visual-notes"
+        story_plan["animation_skill"] = configured_skill
         model_plan = story_plan.get("model_plan") if isinstance(story_plan.get("model_plan"), list) else []
         scene_models = sorted({
             str(route.get("selected_provider"))
