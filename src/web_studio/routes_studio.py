@@ -427,3 +427,14 @@ async def rewrite_lumreels_script_route(payload: Dict[str, Any]):
     if not script_text:
         raise HTTPException(status_code=400, detail="script is required")
     return {"ok": True, **rewrite_script_for_template(script_text, template_id)}
+
+
+@studio_router.post("/lumreels/swap-audio")
+async def swap_lumreels_audio_route(payload: Dict[str, Any]):
+    from pathlib import Path
+    from src.video_engine.lumreels_audio import swap_video_audio
+    video = Path(str(payload.get("video_path") or ""))
+    out = Path(str(payload.get("output_path") or str(video.with_name(f"{video.stem}_remux.mp4"))))
+    voice = Path(str(payload["voice_path"])) if payload.get("voice_path") else None
+    music = Path(str(payload["music_path"])) if payload.get("music_path") else None
+    return swap_video_audio(video, out, voice_path=voice, music_path=music)
