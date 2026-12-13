@@ -325,11 +325,17 @@ def exchange_oauth_code(provider: str, code: str, redirect_uri: str) -> Dict[str
                     "api_base": api_base,
                 }
         else:
-            u = requests.get(f"{api_base}/me", params={"fields": "id,username,name,profile_picture_url", "access_token": access_token}, timeout=15).json()
+            fields = "user_id,username,name,profile_picture_url" if "graph.instagram.com" in api_base else "id,username,name,profile_picture_url"
+            u = requests.get(f"{api_base}/me", params={"fields": fields, "access_token": access_token}, timeout=15).json()
+            if u.get("error") and "graph.instagram.com" in api_base:
+                u = requests.get(f"{api_base}/me", params={"fields": "user_id,username", "access_token": access_token}, timeout=15).json()
+            ig_id = str(u.get("user_id") or u.get("id") or "")
+            ig_username = str(u.get("username") or "").strip()
+            ig_name = str(u.get("name") or ig_username or spec["name"]).strip()
             profile = {
-                "id": u.get("id", ""),
-                "name": u.get("name") or u.get("username", spec["name"]),
-                "username": u.get("username") or u.get("name", provider),
+                "id": ig_id,
+                "name": ig_name,
+                "username": ig_username or ig_name or provider,
                 "picture": u.get("profile_picture_url", ""),
                 "api_base": api_base,
             }
