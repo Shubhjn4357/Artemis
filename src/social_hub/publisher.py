@@ -25,6 +25,10 @@ from src.youtube_quota_manager import get_daily_quota_tracker
 def publish_to_platform(provider: str, message: str, video_url: str = "", title: str = "") -> Dict[str, Any]:
     conns = _read_json(CONNECTIONS_FILE, {})
     conn = conns.get(provider)
+    if not conn and provider == "instagram":
+        conn = conns.get("instagram-standalone")
+        if conn:
+            provider = "instagram-standalone"
 
     if provider == "youtube":
         return {

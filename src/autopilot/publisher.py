@@ -96,8 +96,8 @@ def _get_synced_youtube_service():
         token=token,
         refresh_token=yt_conn.get("refresh_token") or None,
         token_uri="https://oauth2.googleapis.com/token",
-        client_id=os.getenv("GOOGLE_CLIENT_ID") or None,
-        client_secret=os.getenv("GOOGLE_CLIENT_SECRET") or None,
+        client_id=yt_conn.get("client_id") or os.getenv("GOOGLE_CLIENT_ID") or os.getenv("YOUTUBE_CLIENT_ID") or None,
+        client_secret=yt_conn.get("client_secret") or os.getenv("GOOGLE_CLIENT_SECRET") or os.getenv("YOUTUBE_CLIENT_SECRET") or None,
     )
     return build("youtube", "v3", credentials=creds)
 
