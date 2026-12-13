@@ -44,6 +44,10 @@ interface CoderBridgeStatus {
   base_url: string;
   model: string | null;
   model_cached: boolean;
+  hf_connected?: boolean;
+  hf_token_prefix?: string | null;
+  hf_model?: string;
+  mode?: string;
   key_count: number;
   billing: string;
 }
@@ -118,6 +122,10 @@ export default function ApiKeysPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
   const [coderBridge, setCoderBridge] = useState<CoderBridgeStatus | null>(null);
+  const [hfTokenInput, setHfTokenInput] = useState("");
+  const [hfModelInput, setHfModelInput] = useState("Qwen/Qwen2.5-Coder-32B-Instruct");
+  const [hfModeInput, setHfModeInput] = useState("auto");
+  const [hfSaving, setHfSaving] = useState(false);
   const [coderKeys, setCoderKeys] = useState<CoderBridgeKey[]>([]);
   const [newCoderKey, setNewCoderKey] = useState<string | null>(null);
   const [coderKeyBusy, setCoderKeyBusy] = useState(false);
@@ -416,11 +424,103 @@ export default function ApiKeysPage() {
             </div>
           </div>
           <div className="rounded-xl border border-border/60 bg-background/50 p-3">
-            <p className="text-[11px] font-medium text-muted-foreground">Active local model</p>
+            <p className="text-[11px] font-medium text-muted-foreground">Active coder model</p>
             <p className="mt-2 break-all font-mono text-xs">
-              {coderBridge?.model_cached ? coderBridge.model : "No complete coder snapshot detected"}
+              {coderBridge?.model || "No local model cached & no HF token connected"}
             </p>
-            {!coderBridge?.model_cached && <p className="mt-1 text-[11px] text-amber-600">Download Qwen 2.5 Coder under Settings → GPU Models &amp; /data Cache, then refresh this page.</p>}
+            {!coderBridge?.model_cached && !coderBridge?.hf_connected && (
+              <p className="mt-1 text-[11px] text-amber-600">Connect a Hugging Face token below to use Qwen via HF Router, or download Qwen 2.5 Coder under Settings → GPU Models.</p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border/60 bg-background/50 p-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold">Hugging Face + Qwen Router (OpenAI-Compatible)</p>
+              <p className="text-[11px] text-muted-foreground">
+                {coderBridge?.hf_connected
+                  ? `Connected (${coderBridge.hf_token_prefix || "hf_..."}) · Mode: ${coderBridge.mode || "auto"}`
+                  : "Connect your HF token to bypass ZeroGPU quota limits and run Qwen Coder on any OpenAI-compatible client."}
+              </p>
+            </div>
+            {coderBridge?.hf_connected && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={hfSaving}
+                onClick={async () => {
+                  setHfSaving(true);
+                  try {
+                    const res = await fetch("/api/coder-bridge/hf-config", { method: "DELETE" });
+                    if (res.ok) {
+                      const statusRes = await fetch("/api/coder-bridge/status");
+                      if (statusRes.ok) setCoderBridge(await statusRes.json());
+                    }
+                  } finally {
+                    setHfSaving(false);
+                  }
+                }}
+              >
+                Disconnect HF
+              </Button>
+            )}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Input
+              type="password"
+              placeholder="hf_... (Hugging Face token)"
+              value={hfTokenInput}
+              onChange={(e) => setHfTokenInput(e.target.value)}
+              className="font-mono text-xs"
+            />
+            <Input
+              placeholder="Qwen/Qwen2.5-Coder-32B-Instruct"
+              value={hfModelInput}
+              onChange={(e) => setHfModelInput(e.target.value)}
+              className="font-mono text-xs"
+            />
+            <div className="flex gap-2">
+              <select
+                value={hfModeInput}
+                onChange={(e) => setHfModeInput(e.target.value)}
+                className="h-9 flex-1 rounded-md border border-input bg-background px-2 text-xs"
+              >
+                <option value="auto">Auto (Local → HF Router)</option>
+                <option value="hf_router">HF Router Only</option>
+                <option value="local">Local Only</option>
+              </select>
+              <Button
+                size="sm"
+                disabled={hfSaving || (!hfTokenInput.trim() && !coderBridge?.hf_connected)}
+                onClick={async () => {
+                  setHfSaving(true);
+                  setCoderBridgeError(null);
+                  try {
+                    const res = await fetch("/api/coder-bridge/hf-config", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        hf_token: hfTokenInput.trim() || undefined,
+                        hf_model: hfModelInput.trim() || "Qwen/Qwen2.5-Coder-32B-Instruct",
+                        mode: hfModeInput,
+                      }),
+                    });
+                    if (!res.ok) {
+                      setCoderBridgeError(await describeCoderBridgeFailure(res));
+                      return;
+                    }
+                    setHfTokenInput("");
+                    const statusRes = await fetch("/api/coder-bridge/status");
+                    if (statusRes.ok) setCoderBridge(await statusRes.json());
+                  } finally {
+                    setHfSaving(false);
+                  }
+                }}
+              >
+                {hfSaving ? "Saving…" : "Save HF"}
+              </Button>
+            </div>
           </div>
         </div>
 

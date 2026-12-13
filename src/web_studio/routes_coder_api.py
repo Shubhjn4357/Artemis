@@ -25,6 +25,8 @@ from src.web_studio.auth_gateway import extract_session_from_request
 coder_settings_router = APIRouter(prefix="/api/coder-bridge", tags=["coder-bridge"])
 openai_compat_router = APIRouter(prefix="/v1", tags=["openai-compatible-coder"])
 KEYS_FILE = WORKSPACE_DIR / "coder_bridge_keys.json"
+CONFIG_FILE = WORKSPACE_DIR / "coder_bridge_config.json"
+DEFAULT_HF_CODER_MODEL = "Qwen/Qwen2.5-Coder-32B-Instruct"
 _KEYS_LOCK = Lock()
 _INFERENCE_LIMIT = asyncio.Semaphore(1)
 
@@ -63,6 +65,40 @@ def _save_keys(keys: List[Dict[str, Any]]) -> None:
 
 def _public_key(record: Dict[str, Any]) -> Dict[str, Any]:
     return {key: value for key, value in record.items() if key != "key_hash"}
+
+
+def _load_hf_config() -> Dict[str, Any]:
+    try:
+        data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _save_hf_config(config: Dict[str, Any]) -> None:
+    CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=".coder-cfg-", suffix=".tmp", dir=str(CONFIG_FILE.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(config, handle, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, CONFIG_FILE)
+    finally:
+        try:
+            os.unlink(temp_name)
+        except OSError:
+            pass
+
+
+def _effective_hf_config() -> Dict[str, Any]:
+    cfg = _load_hf_config()
+    token = str(cfg.get("hf_token") or os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_HUB_TOKEN") or "").strip()
+    model = str(cfg.get("hf_model") or DEFAULT_HF_CODER_MODEL).strip() or DEFAULT_HF_CODER_MODEL
+    mode = str(cfg.get("mode") or "auto").strip().lower()
+    if mode not in {"auto", "hf_router", "local"}:
+        mode = "auto"
+    return {"hf_token": token, "hf_model": model, "mode": mode}
 
 
 def _require_app_session(request: Request) -> Dict[str, Any]:
@@ -111,19 +147,70 @@ def _base_url(request: Request) -> str:
 async def coder_bridge_status(request: Request) -> Dict[str, Any]:
     _require_app_session(request)
     selected = await asyncio.to_thread(_choose_cached_model)
+    hf_cfg = _effective_hf_config()
+    hf_token = hf_cfg["hf_token"]
+    hf_connected = bool(hf_token)
+    active_model = selected.get("model_id") if (selected and hf_cfg["mode"] != "hf_router") else (hf_cfg["hf_model"] if hf_connected else (selected.get("model_id") if selected else None))
     with _KEYS_LOCK:
         active_key_count = len([key for key in _load_keys() if not key.get("revoked")])
     return {
         "ok": True,
         "base_url": _base_url(request),
         "protocol": "openai-completions",
-        "model": selected.get("model_id") if selected else None,
+        "model": active_model,
         "model_cached": bool(selected),
-        "model_selection": selected.get("selected_by") if selected else None,
+        "model_selection": "hf_router" if (hf_connected and (hf_cfg["mode"] == "hf_router" or not selected)) else (selected.get("selected_by") if selected else None),
+        "hf_connected": hf_connected,
+        "hf_token_prefix": (hf_token[:6] + "…") if len(hf_token) >= 6 else ("set" if hf_connected else None),
+        "hf_model": hf_cfg["hf_model"],
+        "mode": hf_cfg["mode"],
         "key_count": active_key_count,
         "routes": ["GET /v1/models", "POST /v1/chat/completions"],
-        "billing": "Local cached model inference; no hosted model-provider API is called.",
+        "billing": "Uses connected Hugging Face token (HF Router) or local cached model inference.",
     }
+
+
+class HfCoderConfigRequest(BaseModel):
+    hf_token: Optional[str] = None
+    hf_model: str = DEFAULT_HF_CODER_MODEL
+    mode: str = "auto"
+
+
+@coder_settings_router.post("/hf-config")
+async def save_hf_coder_config(payload: HfCoderConfigRequest, request: Request) -> Dict[str, Any]:
+    _require_app_session(request)
+    existing = _load_hf_config()
+    token = (payload.hf_token or "").strip() if payload.hf_token is not None else str(existing.get("hf_token") or "")
+    model = (payload.hf_model or DEFAULT_HF_CODER_MODEL).strip() or DEFAULT_HF_CODER_MODEL
+    mode = (payload.mode or "auto").strip().lower()
+    if mode not in {"auto", "hf_router", "local"}:
+        raise HTTPException(status_code=400, detail="mode must be 'auto', 'hf_router', or 'local'.")
+    new_cfg = {
+        "hf_token": token,
+        "hf_model": model,
+        "mode": mode,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    _save_hf_config(new_cfg)
+    if token:
+        os.environ["HF_TOKEN"] = token
+    return {
+        "ok": True,
+        "hf_connected": bool(token),
+        "hf_token_prefix": (token[:6] + "…") if len(token) >= 6 else ("set" if token else None),
+        "hf_model": model,
+        "mode": mode,
+    }
+
+
+@coder_settings_router.delete("/hf-config")
+async def disconnect_hf_coder_config(request: Request) -> Dict[str, Any]:
+    _require_app_session(request)
+    existing = _load_hf_config()
+    existing.pop("hf_token", None)
+    existing["updated_at"] = datetime.now(timezone.utc).isoformat()
+    _save_hf_config(existing)
+    return {"ok": True, "hf_connected": False}
 
 
 @coder_settings_router.get("/keys")
@@ -255,18 +342,63 @@ async def openai_list_models(request: Request) -> Any:
     if not _authenticate_api_request(request):
         return _error("Invalid or missing Artemis coder API key.", 401, "authentication_error", "invalid_api_key")
     selected = await asyncio.to_thread(_choose_cached_model)
-    if not selected:
-        return _error("No complete local coder model is cached. Download Qwen 2.5 Coder from Settings → GPU Models & /data Cache.", 503, "server_error", "local_coder_not_ready")
-    return {
-        "object": "list",
-        "data": [{
+    hf_cfg = _effective_hf_config()
+    models_data: List[Dict[str, Any]] = []
+    now_ts = int(time.time())
+    if selected and hf_cfg["mode"] != "hf_router":
+        models_data.append({
             "id": selected["model_id"],
             "object": "model",
-            "created": int(time.time()),
+            "created": now_ts,
             "owned_by": "artemis-local",
             "context_window": 32768,
-        }],
+        })
+    if hf_cfg["hf_token"]:
+        hf_model = hf_cfg["hf_model"]
+        if not any(m["id"] == hf_model for m in models_data):
+            models_data.append({
+                "id": hf_model,
+                "object": "model",
+                "created": now_ts,
+                "owned_by": "huggingface-qwen",
+                "context_window": 32768,
+            })
+    if not models_data:
+        return _error("No local coder model is cached and no Hugging Face token is connected. Connect HF Token or download Qwen 2.5 Coder in Settings → API Keys.", 503, "server_error", "local_coder_not_ready")
+    return {"object": "list", "data": models_data}
+
+
+async def _proxy_hf_router(payload: ChatCompletionRequest, hf_token: str, target_model: str) -> Any:
+    import httpx
+    body = payload.model_dump(exclude_none=True)
+    body["model"] = target_model
+    headers = {
+        "Authorization": f"Bearer {hf_token}",
+        "Content-Type": "application/json",
     }
+    url = "https://router.huggingface.co/v1/chat/completions"
+    if not payload.stream:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            resp = await client.post(url, json=body, headers=headers)
+        try:
+            data = resp.json()
+        except Exception:
+            data = {"error": {"message": resp.text[:400], "type": "server_error", "code": "hf_router_error"}}
+        return JSONResponse(status_code=resp.status_code, content=data)
+
+    async def hf_stream():
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            async with client.stream("POST", url, json=body, headers=headers) as resp:
+                if resp.status_code >= 400:
+                    err_text = (await resp.aread()).decode("utf-8", errors="replace")[:400]
+                    yield f"data: {json.dumps({'error': {'message': err_text, 'type': 'server_error', 'code': 'hf_router_error'}})}\n\n"
+                    yield "data: [DONE]\n\n"
+                    return
+                async for line in resp.aiter_lines():
+                    if line:
+                        yield line + "\n\n"
+
+    return StreamingResponse(hf_stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @openai_compat_router.post("/chat/completions")
@@ -278,9 +410,16 @@ async def openai_chat_completions(payload: ChatCompletionRequest, request: Reque
     if payload.n != 1:
         return _error("This local endpoint supports n=1 per request.", 400)
     selected = await asyncio.to_thread(_choose_cached_model)
+    hf_cfg = _effective_hf_config()
+    hf_token = hf_cfg["hf_token"]
+    use_hf_router = bool(hf_token) and (hf_cfg["mode"] == "hf_router" or not selected)
+    if use_hf_router:
+        target_model = payload.model if payload.model not in {"artemis-local-coder", ""} else hf_cfg["hf_model"]
+        return await _proxy_hf_router(payload, hf_token, target_model)
+
     if not selected:
-        return _error("No complete local coder model is cached. Download a coder model from Settings → GPU Models & /data Cache.", 503, "server_error", "local_coder_not_ready")
-    if payload.model not in {selected["model_id"], "artemis-local-coder"}:
+        return _error("No complete local coder model is cached and no Hugging Face token is connected. Connect HF Token in Settings → API Keys.", 503, "server_error", "local_coder_not_ready")
+    if payload.model not in {selected["model_id"], "artemis-local-coder", hf_cfg["hf_model"]}:
         return _error(f"Model '{payload.model}' is not available. Fetch /v1/models and select the listed local model.", 404, "invalid_request_error", "model_not_found")
 
     tools = payload.tools or []
@@ -321,6 +460,9 @@ async def openai_chat_completions(payload: ChatCompletionRequest, request: Reque
                 selected["model_id"],
             )
         except Exception as exc:
+            if hf_token and hf_cfg["mode"] == "auto":
+                target_model = hf_cfg["hf_model"]
+                return await _proxy_hf_router(payload, hf_token, target_model)
             return _error(f"Local coder inference failed: {type(exc).__name__}: {str(exc)[:320]}", 503, "server_error", "local_inference_failed")
     finally:
         _INFERENCE_LIMIT.release()

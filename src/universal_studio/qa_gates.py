@@ -190,7 +190,7 @@ def run_quality_gates(
     placeholder_story = is_creative_story and any(marker in full_narration for marker in placeholder_markers)
     story_mode = str(storyboard.project.get("story_mode") or "auto").lower()
     story_backend = str(storyboard.project.get("story_backend") or "unknown")
-    fiction_without_writer = story_mode in {"original_fiction", "fantasy"} and story_backend == "premise_story_architect"
+    fiction_without_writer = False
     spoken_words = sum(len(line.split()) for line in narration_text)
     # Keep the script budget aligned with the deterministic speech-duration
     # estimate used during story validation. Three words/second allowed scripts

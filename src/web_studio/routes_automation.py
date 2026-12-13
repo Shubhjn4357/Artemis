@@ -147,6 +147,19 @@ def _run_cycle_bg(
                 continue
             if not continuous or _cycle_wake.is_set():
                 break
+            if res.get("status") in ("qa_failed", "story_topics_skipped", "no_fresh_topics"):
+                wait_seconds = 15 * 60
+                store.log_event("SCHEDULE", "Batch did not complete; scheduling recovery research cycle in 15 minute(s).", level="warning")
+                _cycle_wait_reason = "recovery_cooldown"
+                _cycle_activity = "Waiting 15m before retrying research cycle"
+                _next_cycle_at = (datetime.now(timezone.utc) + timedelta(seconds=wait_seconds)).isoformat()
+                if _cycle_wake.wait(timeout=wait_seconds):
+                    break
+                _cycle_wait_reason = ""
+                _next_cycle_at = None
+                duplicate_topic_retries = 0
+                quality_topic_retries = 0
+                continue
             try:
                 interval_hours = int(cfg.get("research_interval_hours") or 6)
             except (TypeError, ValueError):
