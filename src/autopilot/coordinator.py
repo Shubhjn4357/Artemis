@@ -384,7 +384,7 @@ def run_autopilot_cycle(
             st.log_event("STORY_TOPICS_EXHAUSTED", f"Skipped {len(skipped_topics)} unusable story topic(s); Autopilot cycle completed and will continue next run.", job_id=job_id)
             return {"status": "story_topics_skipped", "cycle_id": cycle_id, "job_id": job_id, "skipped_topics": skipped_topics}
         checkpoint["story_plan_id"] = story_plan["id"]
-        configured_skill = str(cfg.get("animation_skill") or "auto").strip().lower()
+        configured_skill = str(cfg.get("animation_skill") or "stickman-video-director").strip().lower()
         if configured_skill == "auto":
             topic_l = str(story_plan.get("topic") or "").lower()
             if any(k in topic_l for k in ("rank", "tier", "top ", "best ", "worst ")):
@@ -396,8 +396,13 @@ def run_autopilot_cycle(
             elif any(k in topic_l for k in ("inside", "how it works", "engine", "chip", "device", "phone", "pump", "build")):
                 configured_skill = "breakdown"
             else:
-                configured_skill = "visual-notes"
+                configured_skill = "stickman-video-director"
         story_plan["animation_skill"] = configured_skill
+        from src.universal_studio.engines.stickman_styles import get_stickman_style
+        from src.universal_studio.engines.sculta_bridge import get_sculta_status
+        stickman_style = get_stickman_style(cfg.get("visual_style_id"))
+        story_plan["stickman_style"] = stickman_style
+        story_plan["sculta_status"] = get_sculta_status()
         model_plan = story_plan.get("model_plan") if isinstance(story_plan.get("model_plan"), list) else []
         scene_models = sorted({
             str(route.get("selected_provider"))
