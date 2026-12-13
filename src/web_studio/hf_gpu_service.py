@@ -515,7 +515,7 @@ def run_gpu_edit_plan(
     return {"ok": True, "device": device, "model_id": model_id, "plan": parsed, "load_sec": load_sec, "inference_sec": inference_sec, "peak_memory_mb": peak_memory_mb, "warm_model": cached is not None, "integrity": integrity}
 
 
-@spaces.GPU(duration=120)
+@spaces.GPU(duration=158)
 def run_local_coder_completion(
     messages: List[Dict[str, Any]],
     tools: List[Dict[str, Any]] | None = None,
@@ -669,7 +669,7 @@ def diagnose_render_failure(error: str, context: Dict[str, Any] | None = None) -
     return {"ok": True, "model_id": model_id, "diagnostic": parsed, "integrity": integrity}
 
 
-@spaces.GPU(duration=90)
+@spaces.GPU(duration=158)
 def run_gpu_vision_analysis(frame_paths: List[str], prompt: str, model_id: str | None = None) -> Dict[str, Any]:
     """Run real local Qwen-VL inference on sampled frames, with cache-only loading."""
     model_id = model_id or get_configured_local_model("vision_llm") or "Qwen/Qwen2.5-VL-3B-Instruct"
@@ -718,7 +718,7 @@ def run_gpu_vision_analysis(frame_paths: List[str], prompt: str, model_id: str |
     return {"ok": bool(answer), "model_id": model_id, "device": device, "analysis": answer, "load_sec": load_sec, "inference_sec": elapsed, "integrity": integrity}
 
 
-@spaces.GPU(duration=120)
+@spaces.GPU(duration=158)
 def run_gpu_video_generate(prompt: str, num_frames: int = 25) -> Dict[str, Any]:
     model_id = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
     integrity = inspect_cached_model(model_id)
