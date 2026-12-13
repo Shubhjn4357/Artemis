@@ -468,7 +468,18 @@ def produce_vertical_reel(
             project_id=f"autopilot_{job_id}",
         )
         brief, visual_identity, storyboard = classify_and_plan(request, prepared_plan=story_plan)
-        engine = ThreeJsEngine()
+        use_lumreels = (
+            str(story_plan.get("animation_skill") or "") == "lumreels"
+            or str(story_plan.get("visual_style") or "").startswith("lumreels_")
+        )
+        if use_lumreels:
+            from src.universal_studio.engines.lumreels_engine import LumReelsEngine
+            from src.universal_studio.lumreels_author import build_lumreels_scene_html
+            tpl_id = str(story_plan.get("visual_style") or "009").replace("lumreels_", "")
+            storyboard.project["lumreels_scene_html"] = build_lumreels_scene_html(story_plan, template_id=tpl_id)
+            engine = LumReelsEngine()
+        else:
+            engine = ThreeJsEngine()
         if not engine.is_available():
             raise RuntimeError("The selected 2D Cast · 3D World renderer is unavailable: " + ", ".join(engine.missing_dependencies()))
         rendered = engine.render(engine_project_dir := (WORKSPACE_DIR / "studio_projects" / brief.project_id), brief, visual_identity, storyboard)

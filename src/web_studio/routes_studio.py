@@ -417,3 +417,13 @@ async def get_lumreels_template_route(template_id: str):
     if not items:
         raise HTTPException(status_code=404, detail="LumReels template not found")
     return {"ok": True, "template": items[0], "guidance": get_lumreels_guidance(template_id)}
+
+
+@studio_router.post("/lumreels/rewrite")
+async def rewrite_lumreels_script_route(payload: Dict[str, Any]):
+    from src.universal_studio.lumreels_author import rewrite_script_for_template
+    script_text = str(payload.get("script") or "").strip()
+    template_id = str(payload.get("template_id") or "009").strip()
+    if not script_text:
+        raise HTTPException(status_code=400, detail="script is required")
+    return {"ok": True, **rewrite_script_for_template(script_text, template_id)}
