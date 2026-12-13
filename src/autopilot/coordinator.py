@@ -269,7 +269,38 @@ def run_autopilot_cycle(
             _save_job(st, job_id, idem_key, "DISCOVER", "running", checkpoint, cycle_id=cycle_id)
             st.log_event("DISCOVER", "Discovering candidates across Batches A, B, and C", job_id=job_id)
             candidates = discover_15_candidates(st, cycle_id, offline_mode=offline_research)
-            if len(candidates) < 3:
+            if len(candidates) < 3 and custom_topic:
+                opp_id = f"opp-{uuid.uuid4().hex[:8]}"
+                selected_format = str(cfg.get("visual_style_id") or "lumreels_049")
+                story_mode = str(cfg.get("story_mode") or "auto")
+                selected_angle = {
+                    "hook": f"Explore the mystery of: {custom_topic}",
+                    "progression": "Concrete first change -> escalating consequence -> reveal -> payoff",
+                    "story_mode": story_mode,
+                }
+                with st._conn() as conn:
+                    conn.execute(
+                        """INSERT INTO content_opportunities
+                        (id, cycle_id, niche_name, topic, selected_format, selected_angle_json, alternatives_json, status, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, 'selected', ?)""",
+                        (opp_id, cycle_id, "Custom Direction", custom_topic, selected_format, json.dumps(selected_angle), "[]", utc_now_iso()),
+                    )
+                opp = {
+                    "id": opp_id,
+                    "cycle_id": cycle_id,
+                    "niche_name": "Custom Direction",
+                    "topic": custom_topic,
+                    "selected_format": selected_format,
+                    "selected_angle": selected_angle,
+                    "story_mode": story_mode,
+                    "alternatives": [],
+                    "expected_duration_sec": int(cfg.get("target_duration_seconds", 42)),
+                }
+                winner_niche = "Custom Direction"
+                winner_obj = {"niche_name": winner_niche, "selected_format": selected_format}
+                checkpoint["winner_niche"] = winner_niche
+                checkpoint["opportunity_id"] = opp_id
+            elif len(candidates) < 3:
                 summary = {"result": "no_fresh_topics", "candidate_count": len(candidates)}
                 with st._conn() as conn:
                     conn.execute(
@@ -282,16 +313,16 @@ def run_autopilot_cycle(
                 )
                 st.log_event("DISCOVER_EMPTY", "Too few fresh, unseen topics; no story was rendered. The next scheduled cycle will research again.", job_id=job_id)
                 return {"status": "no_fresh_topics", "cycle_id": cycle_id, "candidate_count": len(candidates)}
-
-            _save_job(st, job_id, idem_key, "RANK", "running", checkpoint, cycle_id=cycle_id)
-            weights = get_niche_learning_weights(st)
-            tournament = run_three_stage_tournament(st, cycle_id, candidates, niche_weights=weights)
-            opp = tournament["opportunity"]
-            winner_obj = tournament["winner"]
-            winner_niche = winner_obj["niche_name"]
-            checkpoint["winner_niche"] = winner_niche
-            checkpoint["opportunity_id"] = opp["id"]
-            checkpoint["ranking_summary"] = tournament["stage2_report"]
+            else:
+                _save_job(st, job_id, idem_key, "RANK", "running", checkpoint, cycle_id=cycle_id)
+                weights = get_niche_learning_weights(st)
+                tournament = run_three_stage_tournament(st, cycle_id, candidates, niche_weights=weights)
+                opp = tournament["opportunity"]
+                winner_obj = tournament["winner"]
+                winner_niche = winner_obj["niche_name"]
+                checkpoint["winner_niche"] = winner_niche
+                checkpoint["opportunity_id"] = opp["id"]
+                checkpoint["ranking_summary"] = tournament["stage2_report"]
 
         # Check kill switch before heavy video generation
         if not force_run and not st.get_config().get("enabled", False):
