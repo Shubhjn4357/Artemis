@@ -308,7 +308,8 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
 
     # Duplicate Line & Duplicate Script Filter: ensure zero repeated wording or scripts
     dedup_res = filter_duplicate_script(topic, [s.narration for s in scenes], allow_topic_reuse=True)
-    if not dedup_res["unique"] and str(blueprint.get("story_backend") or "") != "premise_story_architect":
+    used_backend = str(blueprint.get("story_backend") or blueprint.get("generation_backend") or "")
+    if not dedup_res["unique"] and used_backend != "premise_story_architect" and not str(cfg.get("custom_niche_prompt") or "").strip():
         raise RuntimeError(
             "Duplicate protection blocked this story before rendering: "
             + str(dedup_res.get("reason") or "the topic or script matches prior content")
