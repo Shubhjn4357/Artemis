@@ -6,6 +6,7 @@ Ken Burns/zoom camera motion, licensed B-roll (or procedural studio canvas), and
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import uuid
 from pathlib import Path
