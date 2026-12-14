@@ -44,37 +44,67 @@ interface QueueTelemetry {
   recent_jobs?: QueueJob[];
 }
 
-export function QueueStatusBar({ compact = false }: { compact?: boolean }) {
-  const [telemetry, setTelemetry] = useState<QueueTelemetry | null>(null);
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+let inflightTelemetryPromise: Promise<QueueTelemetry | null> | null = null;
+let lastTelemetryFetchAt = 0;
+let lastTelemetryValue: QueueTelemetry | null = null;
 
-  const fetchStatus = useCallback(async () => {
+async function fetchQueueTelemetryShared(force = false): Promise<QueueTelemetry | null> {
+  const now = Date.now();
+  if (!force && lastTelemetryValue && now - lastTelemetryFetchAt < 1200) {
+    return lastTelemetryValue;
+  }
+  if (inflightTelemetryPromise) {
+    return inflightTelemetryPromise;
+  }
+  inflightTelemetryPromise = (async () => {
     try {
       const res = await fetch("/api/queue/status", {
         headers: getBackendRequestHeaders(),
         cache: "no-store",
         signal: AbortSignal.timeout(4500),
       });
-      if (!res.ok) return;
-      const data = await res.json();
-      setTelemetry(data);
+      if (!res.ok) return null;
+      const data = (await res.json()) as QueueTelemetry;
+      lastTelemetryValue = data;
+      lastTelemetryFetchAt = Date.now();
+      return data;
     } catch {
-      // Background poll failure silent
+      return null;
+    } finally {
+      inflightTelemetryPromise = null;
+    }
+  })();
+  return inflightTelemetryPromise;
+}
+
+export function QueueStatusBar({ compact = false }: { compact?: boolean }) {
+  const [telemetry, setTelemetry] = useState<QueueTelemetry | null>(null);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const fetchStatus = useCallback(async (force = false) => {
+    if (!force && typeof document !== "undefined" && document.visibilityState === "hidden") {
+      return;
+    }
+    const data = await fetchQueueTelemetryShared(force);
+    if (data) {
+      setTelemetry(data);
     }
   }, []);
 
   useEffect(() => {
     const initTimer = setTimeout(() => void fetchStatus(), 0);
-    const isActive = (telemetry?.active_jobs_count ?? 0) > 0;
-    const isReachable = (telemetry as { backend_reachable?: boolean } | null)?.backend_reachable !== false;
-    const intervalMs = isActive ? 1800 : isReachable ? 5000 : 12_000;
+    return () => clearTimeout(initTimer);
+  }, [fetchStatus]);
+
+  const isActive = (telemetry?.active_jobs_count ?? 0) > 0;
+  const isReachable = (telemetry as { backend_reachable?: boolean } | null)?.backend_reachable !== false;
+  const intervalMs = isActive ? 2500 : isReachable ? 8000 : 15_000;
+
+  useEffect(() => {
     const interval = setInterval(() => void fetchStatus(), intervalMs);
-    return () => {
-      clearTimeout(initTimer);
-      clearInterval(interval);
-    };
-  }, [fetchStatus, telemetry]);
+    return () => clearInterval(interval);
+  }, [fetchStatus, intervalMs]);
 
   const togglePause = async () => {
     if (!telemetry) return;
@@ -84,7 +114,7 @@ export function QueueStatusBar({ compact = false }: { compact?: boolean }) {
       const res = await fetch(endpoint, { method: "POST" });
       if (res.ok) {
         toast.success(telemetry.is_paused ? "Queue worker resumed" : "Queue worker paused");
-        fetchStatus();
+        void fetchStatus(true);
       }
     } catch {
       toast.error("Failed to toggle queue worker");
@@ -98,7 +128,7 @@ export function QueueStatusBar({ compact = false }: { compact?: boolean }) {
       const res = await fetch(`/api/queue/jobs/${jobId}/cancel`, { method: "POST" });
       if (res.ok) {
         toast.success(`Job ${jobId.slice(0, 8)} cancelled`);
-        fetchStatus();
+        void fetchStatus(true);
       }
     } catch {
       toast.error("Failed to cancel job");
@@ -111,7 +141,7 @@ export function QueueStatusBar({ compact = false }: { compact?: boolean }) {
       if (res.ok) {
         const data = await res.json();
         toast.success(`Cleared ${data.purged_count} completed jobs`);
-        fetchStatus();
+        void fetchStatus(true);
       }
     } catch {
       toast.error("Failed to clear completed jobs");

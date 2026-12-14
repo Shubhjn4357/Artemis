@@ -220,14 +220,15 @@ export function ChatStudioWorkspace({ initialStyle }: { initialStyle?: string })
 
   const isGenerating =
     activeProject?.status === "generating" || versions.some((v) => v.status === "queued" || v.status === "running");
+  const activeProjectId = activeProject?.id ?? null;
 
   useEffect(() => {
-    if (!activeProject || !isGenerating) return;
+    if (!activeProjectId || !isGenerating) return;
     const id = setInterval(() => {
-      void loadProject(activeProject.id);
+      void loadProject(activeProjectId);
     }, 3000);
     return () => clearInterval(id);
-  }, [activeProject, isGenerating, loadProject]);
+  }, [activeProjectId, isGenerating, loadProject]);
 
   const handleSend = async (textOverride?: string) => {
     const prompt = (textOverride ?? composerText).trim();

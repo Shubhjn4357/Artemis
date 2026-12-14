@@ -8,10 +8,14 @@ from __future__ import annotations
 import asyncio
 import re
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any, Dict, List
 
 from src.config import get_ffmpeg_paths
+
+_KOKORO_LOCK = threading.Lock()
+_KOKORO_PIPELINES: Dict[str, Any] = {}
 
 HINGLISH_MARKERS = {
     "kya", "hai", "hain", "nahi", "aur", "lekin", "kyunki", "bhai", "dost",
@@ -37,21 +41,36 @@ def select_neural_voice(language: str) -> str:
     return "en-US-AndrewMultilingualNeural"
 
 
+def _get_kokoro_pipeline(lang_code: str) -> Any:
+    """Return a cached Kokoro KPipeline instance for the given language code."""
+    with _KOKORO_LOCK:
+        cached = _KOKORO_PIPELINES.get(lang_code)
+        if cached is not None:
+            return cached
+        from kokoro import KPipeline
+
+        try:
+            pipeline = KPipeline(lang_code=lang_code, repo_id="hexgrad/Kokoro-82M")
+        except TypeError:
+            pipeline = KPipeline(lang_code=lang_code)
+        _KOKORO_PIPELINES[lang_code] = pipeline
+        return pipeline
+
+
 def _synthesize_kokoro(text: str, language: str, out_audio_path: Path) -> bool:
     """Synthesize speech using Kokoro local neural TTS (default when installed)."""
+    raw_wav = out_audio_path.with_suffix(".kokoro.wav")
     try:
         import numpy as np
         import soundfile as sf
-        from kokoro import KPipeline
 
         lang_code = "h" if language == "hinglish" else "a"
         voice = "hm_omega" if language == "hinglish" else "am_michael"
-        pipeline = KPipeline(lang_code=lang_code)
+        pipeline = _get_kokoro_pipeline(lang_code)
         chunks = [audio for _, _, audio in pipeline(text, voice=voice, speed=1.18)]
         if not chunks:
             return False
         wav = np.concatenate(chunks)
-        raw_wav = out_audio_path.with_suffix(".kokoro.wav")
         sf.write(str(raw_wav), wav, 24000)
         ffmpeg_cmd, _ = get_ffmpeg_paths()
         subprocess.run(
@@ -64,10 +83,11 @@ def _synthesize_kokoro(text: str, language: str, out_audio_path: Path) -> bool:
             check=True,
             timeout=30,
         )
-        raw_wav.unlink(missing_ok=True)
         return out_audio_path.exists() and out_audio_path.stat().st_size > 1024
     except Exception:
         return False
+    finally:
+        raw_wav.unlink(missing_ok=True)
 
 
 async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path) -> None:
