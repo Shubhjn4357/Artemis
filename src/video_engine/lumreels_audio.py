@@ -41,9 +41,9 @@ def synthesize_layered_soundtrack(
         # 2. Moody felt-piano / lo-fi suspense bed with tension silence duck before twist
         score = synth_piano_score(dur, mood="mystery" if mood in ("suspense", "tension", "cinematic") else "warm")
         t_arr = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
-        # Subtle pulsing dark bass drone (D1 = 36.7Hz + octave 73.4Hz)
+        # Subtle pulsing dark bass drone (D1 = 55Hz + octave 110Hz) kept light for clean voice clarity
         pulse_lfo = 0.55 + 0.45 * np.sin(2.0 * np.pi * 0.5 * t_arr)
-        drone = (0.65 * np.sin(2.0 * np.pi * 55.0 * t_arr) + 0.35 * np.sin(2.0 * np.pi * 110.0 * t_arr)) * pulse_lfo * 0.075
+        drone = (0.65 * np.sin(2.0 * np.pi * 55.0 * t_arr) + 0.35 * np.sin(2.0 * np.pi * 110.0 * t_arr)) * pulse_lfo * 0.025
         bed = score[:n] * 0.58 + np.stack([drone, drone], axis=1)
 
         # Hold / suck-out silence right before twist (1.2s tension vacuum)
@@ -72,8 +72,9 @@ def synthesize_layered_soundtrack(
             if c_end > c_i0:
                 mix[c_i0:c_end] += tick[: c_end - c_i0] * 0.42
 
-        # 4. Crisp 808 sub-bass drops + shift impact at hook end and main twist
-        for hit_sec, gain in ((hook_sec, 0.55), (twist_sec, 0.92)):
+        # 4. Crisp 808 sub-bass drops + shift impact calibrated to reference (~44 at hook/twist, ~24 at payoff)
+        payoff_hit = max(twist_sec + 2.0, dur - 2.0)
+        for hit_sec, gain in ((hook_sec, 0.38), (twist_sec, 0.55), (payoff_hit, 0.30)):
             if 0.3 <= hit_sec < dur - 0.4:
                 dn = int(1.15 * SR)
                 dt = np.linspace(0.0, 1.15, dn, endpoint=False, dtype=np.float32)
