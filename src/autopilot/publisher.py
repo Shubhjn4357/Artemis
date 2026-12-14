@@ -91,13 +91,15 @@ def _get_synced_youtube_service():
         return None
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
+    from src.social_hub.oauth_registry import get_app_credentials
 
+    app_cid, app_csec = get_app_credentials("youtube")
     creds = Credentials(
         token=token,
         refresh_token=yt_conn.get("refresh_token") or None,
         token_uri="https://oauth2.googleapis.com/token",
-        client_id=yt_conn.get("client_id") or os.getenv("GOOGLE_CLIENT_ID") or os.getenv("YOUTUBE_CLIENT_ID") or None,
-        client_secret=yt_conn.get("client_secret") or os.getenv("GOOGLE_CLIENT_SECRET") or os.getenv("YOUTUBE_CLIENT_SECRET") or None,
+        client_id=yt_conn.get("client_id") or app_cid or os.getenv("GOOGLE_CLIENT_ID") or os.getenv("YOUTUBE_CLIENT_ID") or None,
+        client_secret=yt_conn.get("client_secret") or app_csec or os.getenv("GOOGLE_CLIENT_SECRET") or os.getenv("YOUTUBE_CLIENT_SECRET") or None,
     )
     return build("youtube", "v3", credentials=creds)
 
