@@ -78,9 +78,9 @@ export function Sidebar({ user, items, onOpenPalette, immersive = false }: Sideb
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-all duration-200 ease-in-out z-20",
+        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border/60 bg-sidebar/95 backdrop-blur-sm transition-all duration-200 ease-in-out z-20",
         !immersive && "md:flex",
-        isCompact ? "w-16 items-center px-2" : "w-60 px-3"
+        isCompact ? "w-[68px] items-center px-2" : "w-64 px-3.5"
       )}
     >
       {/* Brand Header */}
@@ -133,8 +133,8 @@ export function Sidebar({ user, items, onOpenPalette, immersive = false }: Sideb
         type="button"
         onClick={onOpenPalette}
         className={cn(
-          "mt-3 flex h-9 w-full items-center gap-2 rounded-lg border border-sidebar-border bg-background text-sm text-muted-foreground transition-colors hover:text-foreground",
-          isCompact ? "justify-center px-0" : "px-2.5"
+          "mt-3 flex h-9 w-full items-center gap-2 rounded-xl border border-sidebar-border/60 bg-background/70 text-sm text-muted-foreground transition-colors hover:border-sidebar-border hover:bg-background hover:text-foreground",
+          isCompact ? "justify-center px-0" : "px-3"
         )}
         aria-label={t("search.generations")}
       >

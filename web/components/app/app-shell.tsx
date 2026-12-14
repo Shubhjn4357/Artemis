@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav
           aria-label={t("search.mobileNav")}
           style={{ gridTemplateColumns: `repeat(${mobileNav.length}, minmax(0, 1fr))` }}
-          className="fixed inset-x-0 bottom-0 z-40 grid border-t bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid border-t border-border/60 bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl shadow-[0_-6px_24px_rgba(0,0,0,0.08)] md:hidden"
         >
           {mobileNav.map((item) => {
             const active = item.match(pathname);
@@ -189,12 +189,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
-                  active ? "text-foreground font-semibold" : "text-muted-foreground"
+                  "relative flex min-h-[58px] flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors",
+                  active ? "text-foreground font-semibold" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <item.icon className={cn("size-5", active && "text-brand")} />
-                {mobileLabels[item.labelKey] || t(`nav.${item.labelKey}`)}
+                {active && (
+                  <span className="absolute top-0 h-0.5 w-6 rounded-full bg-brand" aria-hidden="true" />
+                )}
+                <item.icon className={cn("size-[19px] transition-transform", active && "scale-105 text-brand")} />
+                <span className="truncate max-w-full px-1">{mobileLabels[item.labelKey] || t(`nav.${item.labelKey}`)}</span>
               </Link>
             );
           })}
