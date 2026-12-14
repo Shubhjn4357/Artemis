@@ -134,15 +134,15 @@ class LumReelsEngine(BaseVideoEngine):
     ) -> EngineRenderResult:
         if not self.is_available():
             return EngineRenderResult(
-                engine=self.name,
-                status="unavailable",
+                engine_name=self.name,
+                status="blocked",
                 missing_dependency=", ".join(self.missing_dependencies()),
             )
         scene_html = str(storyboard.project.get("lumreels_scene_html") or "").strip()
         if not scene_html:
             return EngineRenderResult(
-                engine=self.name,
-                status="failed",
+                engine_name=self.name,
+                status="error",
                 error="No lumreels_scene_html provided in storyboard.project.",
             )
         audio_raw = str(storyboard.project.get("lumreels_audio_path") or "").strip()
@@ -157,17 +157,18 @@ class LumReelsEngine(BaseVideoEngine):
         )
         if not res["ok"]:
             return EngineRenderResult(
-                engine=self.name,
-                status="failed",
+                engine_name=self.name,
+                status="error",
                 error=str(res.get("error") or "LumReels render failed"),
                 metadata=res,
             )
         return EngineRenderResult(
-            engine=self.name,
+            engine_name=self.name,
             status="rendered",
             output_path=res["output_path"],
             width=brief.width or 1080,
             height=brief.height or 1920,
+            fps=24,
             duration_sec=float(res.get("duration_sec") or brief.target_duration_sec),
-            metadata={"runtime": "lumreels_playwright_pipe", "scenes": len(storyboard.scenes), "frames": res.get("frames")},
+            metadata={"renderer": "lumreels_playwright_pipe", "scenes": len(storyboard.scenes), "frames": res.get("frames")},
         )
