@@ -68,7 +68,9 @@ class LumReelsEngine(BaseVideoEngine):
         out_mp4 = project_dir / "out.mp4"
 
         from playwright.sync_api import sync_playwright
+        from src.config import get_ffmpeg_paths
 
+        ffmpeg_bin, _ = get_ffmpeg_paths()
         with sync_playwright() as pw:
             browser = pw.chromium.launch(headless=True)
             page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
@@ -77,7 +79,7 @@ class LumReelsEngine(BaseVideoEngine):
             total_frames = max(24, int(round(duration * fps)))
 
             ffmpeg_cmd = [
-                "ffmpeg", "-y", "-v", "error",
+                ffmpeg_bin, "-y", "-v", "error",
                 "-f", "image2pipe", "-vcodec", "png", "-r", str(fps), "-i", "-",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart", str(silent_mp4),
@@ -109,7 +111,7 @@ class LumReelsEngine(BaseVideoEngine):
             # Add a silent AAC stream so FFprobe/QA checks always see an audio track
             mux = subprocess.run(
                 [
-                    "ffmpeg", "-y", "-v", "error",
+                    ffmpeg_bin, "-y", "-v", "error",
                     "-i", str(silent_mp4), "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
                     "-c:v", "copy", "-c:a", "aac", "-shortest", str(out_mp4),
                 ],

@@ -22,7 +22,9 @@ def swap_video_audio(
     target_lufs: float = -14.0,
 ) -> Dict[str, Any]:
     """Remux video stream copy with mixed voice/music normalized to target_lufs."""
-    if not shutil.which("ffmpeg"):
+    from src.config import get_ffmpeg_paths
+    ffmpeg_bin, _ = get_ffmpeg_paths()
+    if not ffmpeg_bin:
         return {"ok": False, "error": "ffmpeg is not installed"}
     if not video_path.exists():
         return {"ok": False, "error": f"Video not found: {video_path}"}
@@ -34,7 +36,7 @@ def swap_video_audio(
         shutil.copy2(video_path, output_path)
         return {"ok": True, "output_path": str(output_path), "mode": "copy"}
 
-    cmd = ["ffmpeg", "-y", "-i", str(video_path)]
+    cmd = [ffmpeg_bin, "-y", "-i", str(video_path)]
     if has_voice:
         cmd.extend(["-i", str(voice_path)])
     if has_music:

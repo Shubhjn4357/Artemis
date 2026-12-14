@@ -1,7 +1,7 @@
 """
 LumReels AI Scene Authoring & Deterministic VideoScene Builder.
 Generates self-contained HTML5 Canvas/Isometric-3D scenes implementing VideoScene.define({ duration, render(t) })
-with inline moving camera choreography and beat-synced kinetic typography.
+with inline moving camera choreography, voxel island detail, callout pills, and beat-synced kinetic typography.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def rewrite_script_for_template(script_text: str, template_id: str) -> Dict[str,
 
 
 def build_lumreels_scene_html(story_plan: Dict[str, Any], template_id: str = "049") -> str:
-    """Build a deterministic VideoScene.define({ duration, render(t) }) HTML scene with moving camera."""
+    """Build a deterministic VideoScene.define({ duration, render(t) }) HTML scene matching template 049."""
     tid = str(template_id or "049").replace("lumreels_", "").strip() or "049"
     matches = [t for t in list_lumreels_templates() if t.get("id") == tid]
     tpl_name = str((matches[0].get("name_en") if matches else None) or f"Style #{tid}")
@@ -54,7 +54,7 @@ def build_lumreels_scene_html(story_plan: Dict[str, Any], template_id: str = "04
             "index": idx + 1,
             "start": round(cursor, 3),
             "end": round(cursor + dur, 3),
-            "purpose": str(sc.get("purpose") or "beat"),
+            "purpose": str(sc.get("purpose") or "beat").upper(),
             "text": narration,
         })
         cursor += dur
@@ -70,7 +70,7 @@ def build_lumreels_scene_html(story_plan: Dict[str, Any], template_id: str = "04
   <title>{title}</title>
   <style>
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    html, body {{ width: 100%; height: 100%; overflow: hidden; background: #0b1020; font-family: system-ui, -apple-system, sans-serif; }}
+    html, body {{ width: 100%; height: 100%; overflow: hidden; background: #3b82f6; font-family: system-ui, -apple-system, sans-serif; }}
     canvas {{ display: block; width: 100%; height: 100%; }}
   </style>
 </head>
@@ -86,21 +86,34 @@ const canvas = document.getElementById("stage");
 const ctx = canvas.getContext("2d");
 
 const BLOCKS = [
-  {{ gx: -2, gy: -2, h: 1.4, top: "#f59e0b", left: "#d97706", right: "#b45309", roof: true }},
-  {{ gx:  0, gy: -2, h: 2.1, top: "#38bdf8", left: "#0284c7", right: "#0369a1", roof: true }},
-  {{ gx:  2, gy: -2, h: 1.2, top: "#34d399", left: "#059669", right: "#047857", roof: false }},
-  {{ gx: -2, gy:  0, h: 2.4, top: "#fb7185", left: "#e11d48", right: "#be123c", roof: true }},
-  {{ gx:  0, gy:  0, h: 1.8, top: "#a78bfa", left: "#7c3aed", right: "#5b21b6", roof: true }},
-  {{ gx:  2, gy:  0, h: 1.5, top: "#facc15", left: "#ca8a04", right: "#a16207", roof: false }},
-  {{ gx: -2, gy:  2, h: 1.3, top: "#4ade80", left: "#16a34a", right: "#15803d", roof: false }},
-  {{ gx:  0, gy:  2, h: 2.0, top: "#f97316", left: "#ea580c", right: "#c2410c", roof: true }},
-  {{ gx:  2, gy:  2, h: 1.7, top: "#60a5fa", left: "#2563eb", right: "#1d4ed8", roof: true }}
+  {{ gx: -2, gy: -2, h: 1.35, top: "#fbbf24", left: "#d97706", right: "#b45309", label: "Old Bakery" }},
+  {{ gx:  0, gy: -2, h: 1.95, top: "#38bdf8", left: "#0284c7", right: "#0369a1", label: "Clockhouse" }},
+  {{ gx:  2, gy: -2, h: 1.15, top: "#4ade80", left: "#16a34a", right: "#15803d", label: "Oak Tree" }},
+  {{ gx: -2, gy:  0, h: 2.15, top: "#fb7185", left: "#e11d48", right: "#be123c", label: "Swapped Home" }},
+  {{ gx:  0, gy:  0, h: 1.65, top: "#a78bfa", left: "#7c3aed", right: "#5b21b6", label: "Town Hall" }},
+  {{ gx:  2, gy:  0, h: 1.35, top: "#facc15", left: "#ca8a04", right: "#a16207", label: "Market" }},
+  {{ gx: -2, gy:  2, h: 1.10, top: "#34d399", left: "#059669", right: "#047857", label: "Park" }},
+  {{ gx:  0, gy:  2, h: 1.75, top: "#fb923c", left: "#ea580c", right: "#c2410c", label: "Corner Shop" }},
+  {{ gx:  2, gy:  2, h: 1.45, top: "#60a5fa", left: "#2563eb", right: "#1d4ed8", label: "Station" }}
 ];
 
-function drawIsoBox(cx, cy, size, heightPx, topC, leftC, rightC, hasRoof) {{
+function drawCloud(x, y, scale) {{
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.beginPath();
+  ctx.arc(0, 0, 44, 0, Math.PI * 2);
+  ctx.arc(46, -12, 54, 0, Math.PI * 2);
+  ctx.arc(98, 2, 40, 0, Math.PI * 2);
+  ctx.arc(48, 16, 46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}}
+
+function drawIsoBox(cx, cy, size, heightPx, topC, leftC, rightC, drawWindows) {{
   const dx = size * 0.866;
   const dy = size * 0.5;
-  // Top face
   ctx.beginPath();
   ctx.moveTo(cx, cy - heightPx - dy);
   ctx.lineTo(cx + dx, cy - heightPx);
@@ -110,7 +123,6 @@ function drawIsoBox(cx, cy, size, heightPx, topC, leftC, rightC, hasRoof) {{
   ctx.fillStyle = topC;
   ctx.fill();
 
-  // Left face
   ctx.beginPath();
   ctx.moveTo(cx - dx, cy - heightPx);
   ctx.lineTo(cx, cy - heightPx + dy);
@@ -120,7 +132,6 @@ function drawIsoBox(cx, cy, size, heightPx, topC, leftC, rightC, hasRoof) {{
   ctx.fillStyle = leftC;
   ctx.fill();
 
-  // Right face
   ctx.beginPath();
   ctx.moveTo(cx + dx, cy - heightPx);
   ctx.lineTo(cx, cy - heightPx + dy);
@@ -130,22 +141,45 @@ function drawIsoBox(cx, cy, size, heightPx, topC, leftC, rightC, hasRoof) {{
   ctx.fillStyle = rightC;
   ctx.fill();
 
-  // Warm glowing window squares on front faces
-  ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
-  const winW = size * 0.16;
-  ctx.fillRect(cx - dx * 0.58, cy - heightPx * 0.65, winW, winW * 1.2);
-  ctx.fillRect(cx + dx * 0.34, cy - heightPx * 0.58, winW, winW * 1.2);
-
-  if (hasRoof) {{
+  if (drawWindows) {{
+    // Skewed isometric glowing windows aligned to face slope
+    ctx.fillStyle = "rgba(254, 249, 195, 0.9)";
+    const wy = cy - heightPx * 0.62;
     ctx.beginPath();
-    ctx.moveTo(cx, cy - heightPx - dy * 1.85);
-    ctx.lineTo(cx + dx, cy - heightPx);
-    ctx.lineTo(cx, cy - heightPx + dy);
-    ctx.lineTo(cx - dx, cy - heightPx);
+    ctx.moveTo(cx - dx * 0.62, wy);
+    ctx.lineTo(cx - dx * 0.34, wy + dy * 0.28);
+    ctx.lineTo(cx - dx * 0.34, wy + dy * 0.28 + 20);
+    ctx.lineTo(cx - dx * 0.62, wy + 20);
     ctx.closePath();
-    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * 0.34, wy + dy * 0.28);
+    ctx.lineTo(cx + dx * 0.62, wy);
+    ctx.lineTo(cx + dx * 0.62, wy + 20);
+    ctx.lineTo(cx + dx * 0.34, wy + dy * 0.28 + 20);
+    ctx.closePath();
     ctx.fill();
   }}
+}}
+
+function drawPill(x, y, text, dotColor) {{
+  ctx.save();
+  ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+  const w = ctx.measureText(text).width + 52;
+  const h = 44;
+  ctx.fillStyle = "rgba(255,255,255,0.94)";
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h / 2, w, h, 22);
+  ctx.fill();
+  ctx.fillStyle = dotColor;
+  ctx.beginPath();
+  ctx.arc(x - w / 2 + 20, y, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0f172a";
+  ctx.textAlign = "left";
+  ctx.fillText(text, x - w / 2 + 34, y + 7);
+  ctx.restore();
 }}
 
 function wrapText(text, maxWidth, fontSize) {{
@@ -175,76 +209,121 @@ window.VideoScene.define({{
   render(t) {{
     const W = 1080, H = 1920;
     const progress = Math.max(0, Math.min(1, t / Math.max(0.1, DURATION)));
-    const active = BEATS.find(b => t >= b.start && t < b.end) || BEATS[BEATS.length - 1] || {{ text: TITLE, index: 1, start: 0, end: DURATION }};
+    const active = BEATS.find(b => t >= b.start && t < b.end) || BEATS[BEATS.length - 1] || {{ text: TITLE, index: 1, purpose: "HOOK", start: 0, end: DURATION }};
     const localT = Math.max(0, Math.min(1, (t - active.start) / Math.max(0.2, active.end - active.start)));
 
-    // Sky gradient shifting smoothly over the story
+    // Bright daylight sky gradient matching style 049
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, `hsl(${{215 + progress * 25}}, 55%, 16%)`);
-    sky.addColorStop(0.55, `hsl(${{225 + progress * 20}}, 48%, 24%)`);
-    sky.addColorStop(1, "#070b14");
+    sky.addColorStop(0, "#2563eb");
+    sky.addColorStop(0.55, "#60a5fa");
+    sky.addColorStop(1, "#bae6fd");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    // Inline moving camera: continuous orbit + beat zoom push-in + vertical parallax
-    const camAngle = t * 0.35;
-    const camZoom = 1.0 + Math.sin(t * 0.55) * 0.08 + localT * 0.06;
-    const camPanX = Math.cos(t * 0.45) * 48;
-    const camPanY = Math.sin(t * 0.6) * 26;
+    // Sun glow
+    const sunGrad = ctx.createRadialGradient(W * 0.78, H * 0.24, 10, W * 0.78, H * 0.24, 240);
+    sunGrad.addColorStop(0, "rgba(255,255,255,0.95)");
+    sunGrad.addColorStop(0.35, "rgba(254,249,195,0.45)");
+    sunGrad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Drifting clouds
+    drawCloud(190 + Math.sin(t * 0.28) * 35, 390, 1.15);
+    drawCloud(780 - Math.cos(t * 0.22) * 30, 310, 1.35);
+
+    // Inline moving camera: smooth orbit + push-in + gentle pan
+    const camAngle = t * 0.28;
+    const camZoom = 1.0 + Math.sin(t * 0.5) * 0.07 + localT * 0.06;
+    const camPanX = Math.cos(t * 0.42) * 38;
+    const camPanY = Math.sin(t * 0.55) * 20;
 
     ctx.save();
-    ctx.translate(W / 2 + camPanX, H * 0.44 + camPanY);
+    ctx.translate(W / 2 + camPanX, H * 0.47 + camPanY);
     ctx.scale(camZoom, camZoom);
 
-    // Floating isometric island base slab
-    const bob = Math.sin(t * 1.6) * 14;
-    drawIsoBox(0, 120 + bob, 320, 75, "#4ade80", "#78350f", "#451a03", false);
+    const bob = Math.sin(t * 1.5) * 12;
+    // Stepped dirt underside & checkerboard grass voxel island
+    drawIsoBox(0, 145 + bob, 320, 70, "#4d7c0f", "#78350f", "#451a03", false);
+    for (let gx = -3; gx <= 3; gx++) {{
+      for (let gy = -3; gy <= 3; gy++) {{
+        const px = (gx - gy) * 44;
+        const py = (gx + gy) * 25 + 62 + bob;
+        const even = (gx + gy) % 2 === 0;
+        drawIsoBox(px, py, 44, 16, even ? "#4ade80" : "#22c55e", "#65a30d", "#4d7c0f", false);
+      }}
+    }}
 
-    // Rotating & swapping block town houses
-    const swapPhase = Math.floor(t / 4.0) % 2;
+    // Swapping & orbiting isometric voxel houses
+    const swapLerp = 0.5 - 0.5 * Math.cos(Math.min(1, (t % 5.0) / 1.4) * Math.PI);
+    const swapDir = Math.floor(t / 5.0) % 2;
+    const f = swapDir === 0 ? swapLerp : 1 - swapLerp;
     const sorted = BLOCKS.map((b, i) => {{
       let gx = b.gx, gy = b.gy;
-      if (i === 1 && swapPhase === 1) {{ gx = -2; gy = 0; }}
-      if (i === 3 && swapPhase === 1) {{ gx = 0; gy = -2; }}
-      const rx = gx * Math.cos(camAngle * 0.25) - gy * Math.sin(camAngle * 0.25);
-      const ry = gx * Math.sin(camAngle * 0.25) + gy * Math.cos(camAngle * 0.25);
+      if (i === 1) {{ gx = 0 + (-2 - 0) * f; gy = -2 + (0 - (-2)) * f; }}
+      if (i === 3) {{ gx = -2 + (0 - (-2)) * f; gy = 0 + (-2 - 0) * f; }}
+      const rx = gx * Math.cos(camAngle * 0.22) - gy * Math.sin(camAngle * 0.22);
+      const ry = gx * Math.sin(camAngle * 0.22) + gy * Math.cos(camAngle * 0.22);
       return {{ ...b, rx, ry, depth: rx + ry }};
     }}).sort((a, b) => a.depth - b.depth);
 
-    for (const b of sorted) {{
+    let focusPoint = null;
+    for (let i = 0; i < sorted.length; i++) {{
+      const b = sorted[i];
       const px = (b.rx - b.ry) * 68;
-      const py = (b.rx + b.ry) * 38 + 45 + bob;
-      const pulse = 1 + Math.sin(t * 2.2 + b.gx) * 0.04;
-      drawIsoBox(px, py, 54, b.h * 62 * pulse, b.top, b.left, b.right, b.roof);
+      const py = (b.rx + b.ry) * 38 + 44 + bob;
+      const hPx = b.h * 58;
+      drawIsoBox(px, py, 48, hPx, b.top, b.left, b.right, true);
+      if (b.label === "Swapped Home") focusPoint = {{ x: px, y: py - hPx }};
+    }}
+
+    if (focusPoint) {{
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(focusPoint.x, focusPoint.y - 12);
+      ctx.lineTo(focusPoint.x - 140, focusPoint.y - 110);
+      ctx.stroke();
+      drawPill(focusPoint.x - 140, focusPoint.y - 115, "Swapped overnight", "#e11d48");
     }}
     ctx.restore();
 
-    // Top style badge
-    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-    ctx.fillRect(64, 82, 460, 54);
-    ctx.fillStyle = "#38bdf8";
-    ctx.font = "700 22px monospace";
-    ctx.fillText(`#${{STYLE_ID}} · ${{STYLE_NAME.slice(0, 26)}}`, 84, 117);
+    // Top status pill matching 049 layout
+    drawPill(210, 108, `${{active.purpose || "STORY"}} · #${{STYLE_ID}}`, "#16a34a");
 
-    // Kinetic caption box at lower third
-    const lines = wrapText(active.text, W - 160, 52);
-    const boxH = Math.max(120, lines.length * 68 + 56);
-    const boxY = H * 0.73;
-    ctx.fillStyle = "rgba(7, 11, 20, 0.78)";
-    ctx.fillRect(56, boxY - 40, W - 112, boxH);
-    ctx.fillStyle = "#f8fafc";
+    // Green headline pill
+    ctx.save();
+    ctx.fillStyle = "#15803d";
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - 280, 168, 560, 74, 37);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 32px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(STYLE_NAME.slice(0, 32), W / 2, 216);
+    ctx.restore();
+
+    // Lower-third crisp caption card
+    const lines = wrapText(active.text, W - 180, 48);
+    const boxH = Math.max(120, lines.length * 64 + 54);
+    const boxY = H * 0.74;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+    ctx.beginPath();
+    ctx.roundRect(64, boxY - 38, W - 128, boxH, 28);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
     lines.forEach((line, idx) => {{
-      const y = boxY + 26 + idx * 66 + (1 - Math.min(1, localT * 5)) * 14;
+      const y = boxY + 24 + idx * 62 + (1 - Math.min(1, localT * 5)) * 12;
       ctx.fillText(line, W / 2, y);
     }});
     ctx.textAlign = "left";
 
     // Progress bar
-    ctx.fillStyle = "rgba(255,255,255,0.2)";
-    ctx.fillRect(64, H - 82, W - 128, 8);
-    ctx.fillStyle = "#38bdf8";
-    ctx.fillRect(64, H - 82, (W - 128) * progress, 8);
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.fillRect(64, H - 76, W - 128, 8);
+    ctx.fillStyle = "#15803d";
+    ctx.fillRect(64, H - 76, (W - 128) * progress, 8);
   }}
 }});
 </script>
