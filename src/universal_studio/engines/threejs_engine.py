@@ -331,7 +331,7 @@ def _choose_environment(context: str) -> str:
         "house_interior": ("house", "home", "family", "living room"),
         "bedroom": ("bedroom", "dream", "sleep"),
         "kitchen": ("kitchen", "cook", "food", "recipe"),
-        "city_street": ("city", "street", "traffic", "urban"),
+        "city_street": ("city", "street", "traffic", "urban", "town", "village", "block", "neighbor", "square", "clocktower", "island"),
         "restaurant": ("restaurant", "cafe", "dining"),
         "park": ("forest", "field", "meadow", "nature"),
         "office": ("office", "lab", "laboratory", "studio", "workshop", "technology", "computer", "server"),

@@ -1,7 +1,7 @@
 """
 LumReels AI Scene Authoring & Deterministic VideoScene Builder.
 Generates self-contained HTML5 Canvas/Isometric-3D scenes implementing VideoScene.define({ duration, render(t) })
-with inline moving camera choreography, voxel island detail, callout pills, and beat-synced kinetic typography.
+with animated characters, moving town objects, and cinematic multi-shot moving camera choreography.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def rewrite_script_for_template(script_text: str, template_id: str) -> Dict[str,
 
 
 def build_lumreels_scene_html(story_plan: Dict[str, Any], template_id: str = "049") -> str:
-    """Build a deterministic VideoScene.define({ duration, render(t) }) HTML scene matching template 049."""
+    """Build a deterministic VideoScene.define({ duration, render(t) }) HTML scene with animated cast & cinematic camera."""
     tid = str(template_id or "049").replace("lumreels_", "").strip() or "049"
     matches = [t for t in list_lumreels_templates() if t.get("id") == tid]
     tpl_name = str((matches[0].get("name_en") if matches else None) or f"Style #{tid}")
@@ -70,7 +70,7 @@ def build_lumreels_scene_html(story_plan: Dict[str, Any], template_id: str = "04
   <title>{title}</title>
   <style>
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-    html, body {{ width: 100%; height: 100%; overflow: hidden; background: #3b82f6; font-family: system-ui, -apple-system, sans-serif; }}
+    html, body {{ width: 100%; height: 100%; overflow: hidden; background: #2563eb; font-family: system-ui, -apple-system, sans-serif; }}
     canvas {{ display: block; width: 100%; height: 100%; }}
   </style>
 </head>
@@ -142,8 +142,7 @@ function drawIsoBox(cx, cy, size, heightPx, topC, leftC, rightC, drawWindows) {{
   ctx.fill();
 
   if (drawWindows) {{
-    // Skewed isometric glowing windows aligned to face slope
-    ctx.fillStyle = "rgba(254, 249, 195, 0.9)";
+    ctx.fillStyle = "rgba(254, 249, 195, 0.92)";
     const wy = cy - heightPx * 0.62;
     ctx.beginPath();
     ctx.moveTo(cx - dx * 0.62, wy);
@@ -161,6 +160,76 @@ function drawIsoBox(cx, cy, size, heightPx, topC, leftC, rightC, drawWindows) {{
     ctx.closePath();
     ctx.fill();
   }}
+}}
+
+function drawCharacter(x, y, t, scale, coatColor, facing) {{
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale * facing, scale);
+  const stride = Math.sin(t * 7.5);
+  const bounce = Math.abs(Math.cos(t * 7.5)) * 4;
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 18, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Articulated legs
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-4, -18 - bounce);
+  ctx.lineTo(-4 + stride * 12, 2);
+  ctx.moveTo(4, -18 - bounce);
+  ctx.lineTo(4 - stride * 12, 2);
+  ctx.stroke();
+
+  // Coat / torso
+  ctx.fillStyle = coatColor;
+  ctx.beginPath();
+  ctx.roundRect(-13, -48 - bounce, 26, 32, 9);
+  ctx.fill();
+
+  // Swinging arm + flashlight/lantern
+  ctx.strokeStyle = "#fde68a";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(6, -42 - bounce);
+  ctx.lineTo(18 + stride * 6, -24 - bounce);
+  ctx.stroke();
+  ctx.fillStyle = "#facc15";
+  ctx.beginPath();
+  ctx.arc(20 + stride * 6, -22 - bounce, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head + eyes
+  ctx.fillStyle = "#fed7aa";
+  ctx.beginPath();
+  ctx.arc(0, -60 - bounce, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.arc(5, -62 - bounce, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Beanie / cap
+  ctx.fillStyle = "#ef4444";
+  ctx.beginPath();
+  ctx.arc(0, -65 - bounce, 12, Math.PI, 0);
+  ctx.fill();
+  ctx.restore();
+}}
+
+function drawTownCar(x, y, color) {{
+  ctx.save();
+  ctx.translate(x, y);
+  drawIsoBox(0, 0, 18, 12, color, "#1e293b", "#0f172a", false);
+  ctx.fillStyle = "#fef08a";
+  ctx.beginPath();
+  ctx.arc(14, -4, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }}
 
 function drawPill(x, y, text, dotColor) {{
@@ -211,17 +280,20 @@ window.VideoScene.define({{
     const progress = Math.max(0, Math.min(1, t / Math.max(0.1, DURATION)));
     const active = BEATS.find(b => t >= b.start && t < b.end) || BEATS[BEATS.length - 1] || {{ text: TITLE, index: 1, purpose: "HOOK", start: 0, end: DURATION }};
     const localT = Math.max(0, Math.min(1, (t - active.start) / Math.max(0.2, active.end - active.start)));
+    const beatIdx = (active.index || 1) - 1;
 
-    // Bright daylight sky gradient matching style 049
+    // Sky transitions subtly from dawn blue -> golden midday -> twilight mystery
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, "#2563eb");
-    sky.addColorStop(0.55, "#60a5fa");
+    sky.addColorStop(0, `hsl(${{218 + progress * 22}}, 72%, ${{46 - progress * 14}}%)`);
+    sky.addColorStop(0.55, `hsl(${{212 + progress * 18}}, 80%, ${{62 - progress * 12}}%)`);
     sky.addColorStop(1, "#bae6fd");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
     // Sun glow
-    const sunGrad = ctx.createRadialGradient(W * 0.78, H * 0.24, 10, W * 0.78, H * 0.24, 240);
+    const sunX = W * (0.78 - progress * 0.25);
+    const sunY = H * (0.24 + Math.sin(progress * Math.PI) * 0.04);
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 240);
     sunGrad.addColorStop(0, "rgba(255,255,255,0.95)");
     sunGrad.addColorStop(0.35, "rgba(254,249,195,0.45)");
     sunGrad.addColorStop(1, "rgba(255,255,255,0)");
@@ -229,21 +301,22 @@ window.VideoScene.define({{
     ctx.fillRect(0, 0, W, H);
 
     // Drifting clouds
-    drawCloud(190 + Math.sin(t * 0.28) * 35, 390, 1.15);
-    drawCloud(780 - Math.cos(t * 0.22) * 30, 310, 1.35);
+    drawCloud(((t * 28) % 1300) - 150, 385, 1.15);
+    drawCloud(1020 - ((t * 18) % 1200), 305, 1.35);
 
-    // Inline moving camera: smooth orbit + push-in + gentle pan
-    const camAngle = t * 0.28;
-    const camZoom = 1.0 + Math.sin(t * 0.5) * 0.07 + localT * 0.06;
-    const camPanX = Math.cos(t * 0.42) * 38;
-    const camPanY = Math.sin(t * 0.55) * 20;
+    // Cinematic multi-shot camera choreography per beat (wide -> tracking -> close-up push-in -> reveal)
+    const camAngle = t * 0.32;
+    const shotZooms = [0.95, 1.18, 1.32, 1.42, 1.12];
+    const baseZoom = shotZooms[beatIdx % shotZooms.length];
+    const camZoom = baseZoom + localT * 0.14;
+    const camPanX = Math.cos(t * 0.52) * 58 - (beatIdx === 2 ? 40 : 0);
+    const camPanY = Math.sin(t * 0.65) * 28 + (beatIdx >= 2 ? 32 : 0);
 
     ctx.save();
     ctx.translate(W / 2 + camPanX, H * 0.47 + camPanY);
     ctx.scale(camZoom, camZoom);
 
-    const bob = Math.sin(t * 1.5) * 12;
-    // Stepped dirt underside & checkerboard grass voxel island
+    const bob = Math.sin(t * 1.5) * 10;
     drawIsoBox(0, 145 + bob, 320, 70, "#4d7c0f", "#78350f", "#451a03", false);
     for (let gx = -3; gx <= 3; gx++) {{
       for (let gy = -3; gy <= 3; gy++) {{
@@ -254,28 +327,50 @@ window.VideoScene.define({{
       }}
     }}
 
-    // Swapping & orbiting isometric voxel houses
-    const swapLerp = 0.5 - 0.5 * Math.cos(Math.min(1, (t % 5.0) / 1.4) * Math.PI);
-    const swapDir = Math.floor(t / 5.0) % 2;
+    // Houses physically lift, swap places in 3D, and settle with shadows
+    const swapCycle = t % 4.5;
+    const swapLerp = 0.5 - 0.5 * Math.cos(Math.min(1, swapCycle / 1.6) * Math.PI);
+    const swapLift = Math.sin(Math.min(1, swapCycle / 1.6) * Math.PI) * 52;
+    const swapDir = Math.floor(t / 4.5) % 2;
     const f = swapDir === 0 ? swapLerp : 1 - swapLerp;
+
     const sorted = BLOCKS.map((b, i) => {{
-      let gx = b.gx, gy = b.gy;
-      if (i === 1) {{ gx = 0 + (-2 - 0) * f; gy = -2 + (0 - (-2)) * f; }}
-      if (i === 3) {{ gx = -2 + (0 - (-2)) * f; gy = 0 + (-2 - 0) * f; }}
+      let gx = b.gx, gy = b.gy, lift = 0;
+      if (i === 1) {{ gx = 0 + (-2 - 0) * f; gy = -2 + (0 - (-2)) * f; lift = swapLift; }}
+      if (i === 3) {{ gx = -2 + (0 - (-2)) * f; gy = 0 + (-2 - 0) * f; lift = swapLift; }}
       const rx = gx * Math.cos(camAngle * 0.22) - gy * Math.sin(camAngle * 0.22);
       const ry = gx * Math.sin(camAngle * 0.22) + gy * Math.cos(camAngle * 0.22);
-      return {{ ...b, rx, ry, depth: rx + ry }};
+      return {{ ...b, rx, ry, lift, depth: rx + ry }};
     }}).sort((a, b) => a.depth - b.depth);
 
     let focusPoint = null;
-    for (let i = 0; i < sorted.length; i++) {{
-      const b = sorted[i];
+    for (const b of sorted) {{
       const px = (b.rx - b.ry) * 68;
-      const py = (b.rx + b.ry) * 38 + 44 + bob;
+      const py = (b.rx + b.ry) * 38 + 44 + bob - b.lift;
       const hPx = b.h * 58;
       drawIsoBox(px, py, 48, hPx, b.top, b.left, b.right, true);
       if (b.label === "Swapped Home") focusPoint = {{ x: px, y: py - hPx }};
     }}
+
+    // Moving town vehicles along the isometric street
+    const carPhase = (t * 0.45) % 1;
+    const carGx = -2.4 + carPhase * 4.8;
+    const carPx = (carGx - 1.0) * 68;
+    const carPy = (carGx + 1.0) * 38 + 46 + bob;
+    drawTownCar(carPx, carPy, "#f97316");
+
+    // Moving protagonist & neighbor walking through the block town
+    const heroGx = -1.6 + Math.sin(t * 0.7) * 1.4;
+    const heroGy = 1.1 + Math.cos(t * 0.5) * 0.8;
+    const heroPx = (heroGx - heroGy) * 68;
+    const heroPy = (heroGx + heroGy) * 38 + 48 + bob;
+    drawCharacter(heroPx, heroPy, t, 1.05, "#2563eb", Math.cos(t * 0.7) >= 0 ? 1 : -1);
+
+    const neighborGx = 1.4 - Math.sin(t * 0.55) * 1.1;
+    const neighborGy = -0.8 + Math.cos(t * 0.6) * 0.7;
+    const neighborPx = (neighborGx - neighborGy) * 68;
+    const neighborPy = (neighborGx + neighborGy) * 38 + 48 + bob;
+    drawCharacter(neighborPx, neighborPy, t + 1.4, 0.95, "#16a34a", Math.sin(t * 0.55) >= 0 ? -1 : 1);
 
     if (focusPoint) {{
       ctx.strokeStyle = "rgba(255,255,255,0.9)";
@@ -288,10 +383,8 @@ window.VideoScene.define({{
     }}
     ctx.restore();
 
-    // Top status pill matching 049 layout
+    // Top status pill & style headline
     drawPill(210, 108, `${{active.purpose || "STORY"}} · #${{STYLE_ID}}`, "#16a34a");
-
-    // Green headline pill
     ctx.save();
     ctx.fillStyle = "#15803d";
     ctx.beginPath();
@@ -303,7 +396,7 @@ window.VideoScene.define({{
     ctx.fillText(STYLE_NAME.slice(0, 32), W / 2, 216);
     ctx.restore();
 
-    // Lower-third crisp caption card
+    // Lower-third caption card
     const lines = wrapText(active.text, W - 180, 48);
     const boxH = Math.max(120, lines.length * 64 + 54);
     const boxY = H * 0.74;
