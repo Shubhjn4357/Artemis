@@ -447,11 +447,10 @@ def produce_vertical_reel(
     # render its flat cast inside the reusable Three.js world rather than
     # silently substituting the legacy 2D card track or a paid video model.
     style_id_raw = str(story_plan.get("visual_style") or story_plan.get("format_type") or "").strip().lower()
-    use_lumreels = (
-        str(story_plan.get("animation_skill") or "").strip().lower() == "lumreels"
-        or style_id_raw.startswith("lumreels_")
-    )
-    if use_lumreels or style_id_raw == "hybrid_2d_3d_story":
+    explicit_video_model = str(story_plan.get("video_model") or "auto").strip().lower()
+    use_threejs_only = style_id_raw == "hybrid_2d_3d_story"
+    use_lumreels = (not use_threejs_only) and explicit_video_model not in {"wan_2_2", "wan2.2", "ltx"}
+    if use_lumreels or use_threejs_only:
         from src.universal_studio.engines.threejs_engine import ThreeJsEngine
         from src.universal_studio.planner import classify_and_plan
         from src.universal_studio.schemas import StudioProjectRequest
@@ -493,15 +492,20 @@ def produce_vertical_reel(
         rendered = engine.render(engine_project_dir, brief, visual_identity, storyboard)
         if rendered.status != "rendered" or not rendered.output_path:
             detail = rendered.error or rendered.missing_dependency or rendered.metadata.get("auto_debug") or rendered.status
-            raise RuntimeError(f"Local Three.js story render failed: {detail}")
+            raise RuntimeError(f"Story render failed: {detail}")
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        final_mp4 = OUTPUT_DIR / f"nexus_{job_id}.mp4"
+        if Path(rendered.output_path).resolve() != final_mp4.resolve():
+            shutil.copy2(rendered.output_path, final_mp4)
+        actual_eng = "lumreels_playwright_pipe" if use_lumreels else "threejs_webgl"
         return {
             "artifact_id": f"art-{uuid.uuid4().hex[:8]}",
-            "file_path": rendered.output_path,
+            "file_path": str(final_mp4),
             "width": rendered.width or brief.width,
             "height": rendered.height or brief.height,
             "duration_seconds": rendered.duration_sec or brief.target_duration_sec,
             "asset_ids": [],
-            "model_history": [{"scene_id": scene.id, "actual_engine": "threejs_webgl", "model_id": "local_procedural_world", "status": "rendered"} for scene in storyboard.scenes],
+            "model_history": [{"scene_id": scene.id, "actual_engine": actual_eng, "model_id": "local_procedural_world", "status": "rendered"} for scene in storyboard.scenes],
             "render_metadata": rendered.metadata,
         }
 
