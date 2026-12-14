@@ -278,10 +278,22 @@ def _spoken_beats_for_concept(
             ("turn", "Tracing that contradiction back to its source reveals why the anomaly started in the first place.", "follows the trail directly to the hidden mechanism", "core mechanism room", ["control dial", "blueprint"]),
             ("payoff", f"Once {name} reveals the hidden rule behind {subject}, the entire mystery snaps into focus.", "resets the mechanism as the scene settles into clarity", "overlook at sunrise", ["resolved device", "town view"]),
         ]
-    return hook, [
-        {"purpose": purpose, "narration": narration, "action": action, "location": location, "props": props, "emotion": "curious" if index < 3 else "resolute"}
-        for index, (purpose, narration, action, location, props) in enumerate(rows)
-    ]
+    max_total_words = max(24, int(intent.target_duration_sec * 2.15))
+    per_scene_cap = max(6, max_total_words // max(1, len(rows)))
+    scenes_out = []
+    for index, (purpose, narration, action, location, props) in enumerate(rows):
+        words = str(narration).split()
+        if sum(len(r[1].split()) for r in rows) > max_total_words and len(words) > per_scene_cap:
+            narration = " ".join(words[:per_scene_cap]).rstrip(" ,;:-") + "."
+        scenes_out.append({
+            "purpose": purpose,
+            "narration": narration,
+            "action": action,
+            "location": location,
+            "props": props,
+            "emotion": "curious" if index < 3 else "resolute",
+        })
+    return (scenes_out[0]["narration"] if scenes_out else hook), scenes_out
 
 
 def _concise_topic_anchor(topic: str, max_words: int = 8) -> str:
@@ -576,7 +588,7 @@ def _try_llm_story(
     try:
         from src.config import WORKSPACE_DIR
         hf_token = str(os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_HUB_TOKEN") or "").strip()
-        hf_model = "Qwen/Qwen2.5-7B-Instruct"
+        hf_model = "Qwen/Qwen2.5-72B-Instruct"
         cfg_path = WORKSPACE_DIR / "coder_bridge_config.json"
         if cfg_path.exists():
             cfg_data = json.loads(cfg_path.read_text(encoding="utf-8"))
