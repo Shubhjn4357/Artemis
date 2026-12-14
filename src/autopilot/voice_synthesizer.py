@@ -47,7 +47,7 @@ def _synthesize_kokoro(text: str, language: str, out_audio_path: Path) -> bool:
         lang_code = "h" if language == "hinglish" else "a"
         voice = "hm_omega" if language == "hinglish" else "am_michael"
         pipeline = KPipeline(lang_code=lang_code)
-        chunks = [audio for _, _, audio in pipeline(text, voice=voice, speed=1.08)]
+        chunks = [audio for _, _, audio in pipeline(text, voice=voice, speed=1.18)]
         if not chunks:
             return False
         wav = np.concatenate(chunks)
@@ -55,7 +55,11 @@ def _synthesize_kokoro(text: str, language: str, out_audio_path: Path) -> bool:
         sf.write(str(raw_wav), wav, 24000)
         ffmpeg_cmd, _ = get_ffmpeg_paths()
         subprocess.run(
-            [ffmpeg_cmd, "-y", "-i", str(raw_wav), "-ac", "2", "-ar", "44100", str(out_audio_path)],
+            [
+                ffmpeg_cmd, "-y", "-i", str(raw_wav),
+                "-af", "asetrate=24000*1.08,aresample=24000,atempo=0.9259",
+                "-ac", "2", "-ar", "44100", str(out_audio_path),
+            ],
             capture_output=True,
             check=True,
             timeout=30,
@@ -71,6 +75,10 @@ async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path) -> None:
     from src.video_studio.voice_catalog_data import resolve_tts_voice
 
     speaker, rate, pitch = resolve_tts_voice(voice)
+    if rate in ("+0%", "+2%", "0%"):
+        rate = "+16%"
+    if pitch in ("+0Hz", "0Hz"):
+        pitch = "+6Hz"
     communicate = edge_tts.Communicate(text=text, voice=speaker, rate=rate, pitch=pitch)
     await communicate.save(str(out_mp3))
 
