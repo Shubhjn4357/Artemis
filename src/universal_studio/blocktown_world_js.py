@@ -73,8 +73,8 @@ function makeSignTexture(titleText, lines, subBanner) {
   g.font = "900 32px Impact, Arial Black, sans-serif";
   g.fillText("WATCH EVERY NIGHT", 256, 418);
   g.fillStyle = "#111827";
-  g.font = "900 34px Impact, Arial Black, sans-serif";
-  g.fillText(subBanner.slice(0, 24), 256, 470);
+  g.font = "900 28px Impact, Arial Black, sans-serif";
+  g.fillText(subBanner.slice(0, 22), 256, 468);
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 4;
   return tex;

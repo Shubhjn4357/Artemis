@@ -39,44 +39,75 @@ def rewrite_script_for_template(script_text: str, template_id: str) -> Dict[str,
     }
 
 
-def extract_lumreels_timing(story_plan: Dict[str, Any]) -> Dict[str, Any]:
-    """Extract normalized beat list plus hook_sec, twist_sec, and total duration."""
+def extract_lumreels_timing(
+    story_plan: Dict[str, Any],
+    target_duration_sec: float | None = None,
+) -> Dict[str, Any]:
+    """Extract normalized beat list aligned to target_duration_sec with hook_sec and twist_sec."""
     scenes_in = story_plan.get("scenes") if isinstance(story_plan.get("scenes"), list) else []
-    beats: List[Dict[str, Any]] = []
-    cursor = 0.0
-    hook_end = 3.0
-    twist_sec = None
+    raw_beats: List[Dict[str, Any]] = []
     for idx, sc in enumerate(scenes_in):
         if not isinstance(sc, dict):
             continue
         dur = max(2.4, float(sc.get("duration_sec") or 4.0))
         purpose = str(sc.get("purpose") or "beat").strip().lower()
         narration = str(sc.get("caption_text") or sc.get("narration") or "").strip()
+        raw_beats.append({"index": idx + 1, "dur": dur, "purpose": purpose.upper(), "text": narration})
+
+    req_dur = float(target_duration_sec or story_plan.get("total_duration_sec") or 0.0)
+    raw_total = sum(b["dur"] for b in raw_beats) or 12.0
+    if req_dur >= 8.0 and raw_beats:
+        if len(raw_beats) > 1 and req_dur >= 12.0:
+            hook_dur = min(3.6, max(2.8, raw_beats[0]["dur"]))
+            raw_rest = max(1.0, raw_total - raw_beats[0]["dur"])
+            scale = (req_dur - hook_dur) / raw_rest
+            raw_beats[0]["dur"] = hook_dur
+            for b in raw_beats[1:]:
+                b["dur"] = max(2.0, b["dur"] * scale)
+        else:
+            scale = req_dur / raw_total
+            for b in raw_beats:
+                b["dur"] *= scale
+
+    beats: List[Dict[str, Any]] = []
+    cursor = 0.0
+    hook_end = 3.2
+    twist_sec = None
+    for idx, b in enumerate(raw_beats):
         start = round(cursor, 3)
-        end = round(cursor + dur, 3)
-        beats.append({"index": idx + 1, "start": start, "end": end, "purpose": purpose.upper(), "text": narration})
+        end = round(cursor + b["dur"], 3)
+        beats.append({"index": b["index"], "start": start, "end": end, "purpose": b["purpose"], "text": b["text"]})
         if idx == 0:
             hook_end = min(3.8, max(2.6, end))
-        if twist_sec is None and any(k in purpose for k in ("twist", "climax", "reveal", "escalat")):
-            twist_sec = start + min(1.2, dur * 0.25)
-        cursor += dur
+        if twist_sec is None and any(k in b["purpose"].lower() for k in ("twist", "climax", "reveal", "escalat")):
+            twist_sec = start + min(1.5, b["dur"] * 0.25)
+        cursor += b["dur"]
 
-    total_duration = max(12.0, round(cursor, 3))
+    total_duration = round(req_dur, 3) if req_dur >= 8.0 else max(12.0, round(cursor, 3))
+    if beats:
+        beats[-1]["end"] = total_duration
     if twist_sec is None:
         twist_sec = round(beats[2]["start"] + 0.8, 3) if len(beats) >= 3 else round(total_duration * 0.54, 3)
     twist_sec = min(total_duration - 4.2, max(hook_end + 4.0, twist_sec))
     return {"beats": beats, "total_duration": total_duration, "hook_sec": round(hook_end, 3), "twist_sec": round(twist_sec, 3)}
 
 
-def build_lumreels_scene_html(story_plan: Dict[str, Any], template_id: str = "049") -> str:
+def build_lumreels_scene_html(
+    story_plan: Dict[str, Any],
+    template_id: str = "049",
+    target_duration_sec: float | None = None,
+) -> str:
     """Build deterministic Three.js Block Town VideoScene.define HTML with synced captions & seamless loop."""
     tid = str(template_id or "049").replace("lumreels_", "").strip() or "049"
-    timing = extract_lumreels_timing(story_plan)
+    timing = extract_lumreels_timing(story_plan, target_duration_sec=target_duration_sec)
     beats = timing["beats"]
-    hook_rule = str(story_plan.get("winning_hook") or (beats[0]["text"] if beats else "") or "IN BLOCK TOWN, NOTHING STAYS STILL AFTER MIDNIGHT.").strip()
-    if len(hook_rule) > 68:
-        hook_rule = hook_rule[:65].rsplit(" ", 1)[0] + "..."
-    short_banner = "ONE HOUSE SWAPS PLACES" if ("swap" in hook_rule.lower() or "block" in hook_rule.lower()) else (hook_rule.upper()[:22].rsplit(" ", 1)[0] if len(hook_rule) > 22 else hook_rule.upper())
+    raw_hook = str(story_plan.get("winning_hook") or (beats[0]["text"] if beats else "") or "").strip()
+    if raw_hook.lower().startswith("what detail about ") or len(raw_hook) > 58:
+        raw_hook = str(story_plan.get("topic") or raw_hook).strip()
+    hook_rule = raw_hook or "In Block Town, nothing stays still after midnight."
+    if len(hook_rule) > 56:
+        hook_rule = hook_rule[:54].rsplit(" ", 1)[0]
+    short_banner = "ONE HOUSE SWAPS PLACES" if ("swap" in hook_rule.lower() or "block" in hook_rule.lower()) else hook_rule.upper()[:20]
     title = html.escape(str(story_plan.get("topic") or f"Block Town #{tid}"))
 
     return f"""<!doctype html>

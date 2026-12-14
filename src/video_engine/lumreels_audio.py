@@ -141,7 +141,7 @@ def swap_video_audio(
         filter_complex = (
             f"[1:a]aresample=48000,highpass=f=85,acompressor=threshold=-18dB:ratio=3:attack=8:release=120[v];"
             f"[2:a]aresample=48000,volume={music_gain}[m];"
-            f"[v][m]amix=inputs=2:duration=first:dropout_transition=1.5,"
+            f"[v][m]amix=inputs=2:duration=longest:dropout_transition=1.5,"
             f"loudnorm=I={target_lufs}:TP=-1.5:LRA=9[aout]"
         )
         cmd.extend(["-filter_complex", filter_complex, "-map", "0:v:0", "-map", "[aout]"])

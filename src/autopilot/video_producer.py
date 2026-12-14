@@ -480,7 +480,8 @@ def produce_vertical_reel(
             from src.universal_studio.lumreels_author import build_lumreels_scene_html, extract_lumreels_timing
 
             tpl_id = style_id_raw.replace("lumreels_", "") or "049"
-            timing = extract_lumreels_timing(story_plan)
+            target_dur = float(brief.target_duration_sec or story_plan.get("total_duration_sec") or 45.0)
+            timing = extract_lumreels_timing(story_plan, target_duration_sec=target_dur)
             audio_out = engine_project_dir / "voiceover.wav"
             voice_res = synthesize_story_voiceover(story_plan, audio_out, [language])
             if voice_res.get("ok") and not voice_res.get("fallback") and audio_out.exists():
@@ -488,7 +489,11 @@ def produce_vertical_reel(
             storyboard.project["lumreels_mood"] = "suspense"
             storyboard.project["lumreels_hook_sec"] = timing["hook_sec"]
             storyboard.project["lumreels_twist_sec"] = timing["twist_sec"]
-            storyboard.project["lumreels_scene_html"] = build_lumreels_scene_html(story_plan, template_id=tpl_id)
+            storyboard.project["lumreels_scene_html"] = build_lumreels_scene_html(
+                story_plan,
+                template_id=tpl_id,
+                target_duration_sec=target_dur,
+            )
             engine = LumReelsEngine()
         else:
             engine = ThreeJsEngine()
