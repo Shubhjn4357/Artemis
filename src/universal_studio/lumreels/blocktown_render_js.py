@@ -329,7 +329,9 @@ window.__LUMREELS_SCENE__ = {
     }
 
     camera.fov = fov; camera.updateProjectionMatrix();
-    camera.position.set(camPos[0], camPos[1], camPos[2]);
+    const driftX = Math.sin(t * 1.65) * 0.035;
+    const driftY = Math.cos(t * 1.25) * 0.025;
+    camera.position.set(camPos[0] + driftX, camPos[1] + driftY, camPos[2]);
     camera.lookAt(camLook[0], camLook[1], camLook[2]);
     minHand.rotation.z = -t * 0.85;
     hourHand.rotation.z = -1.6;

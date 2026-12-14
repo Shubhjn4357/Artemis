@@ -20,22 +20,50 @@ HINGLISH_MARKERS = {
 
 
 def detect_narration_language(text: str, preferred_languages: List[str] | None = None) -> str:
-    """Detects whether narration should use Hinglish or English neural voice."""
+    """Detects whether narration should use Hinglish or English neural voice (defaults to Hinglish)."""
     words = set(re.findall(r"[a-zA-Z]+", text.lower()))
     if words & HINGLISH_MARKERS:
         return "hinglish"
-    if preferred_languages and any("hinglish" in l.lower() or "hindi" in l.lower() for l in preferred_languages):
-        # Use en-IN neural voice for Indian English / Hinglish blend
-        return "en-in"
+    if not preferred_languages or any("hinglish" in l.lower() or "hindi" in l.lower() for l in preferred_languages):
+        return "hinglish"
     return "english"
 
 
 def select_neural_voice(language: str) -> str:
     if language == "hinglish":
-        return "hi-IN-SwaraNeural"
+        return "hi-IN-MadhurNeural"
     if language == "en-in":
         return "en-IN-NeerjaNeural"
     return "en-US-AndrewMultilingualNeural"
+
+
+def _synthesize_kokoro(text: str, language: str, out_audio_path: Path) -> bool:
+    """Synthesize speech using Kokoro local neural TTS (default when installed)."""
+    try:
+        import numpy as np
+        import soundfile as sf
+        from kokoro import KPipeline
+
+        lang_code = "h" if language == "hinglish" else "a"
+        voice = "hm_omega" if language == "hinglish" else "am_michael"
+        pipeline = KPipeline(lang_code=lang_code)
+        chunks = [audio for _, _, audio in pipeline(text, voice=voice, speed=1.08)]
+        if not chunks:
+            return False
+        wav = np.concatenate(chunks)
+        raw_wav = out_audio_path.with_suffix(".kokoro.wav")
+        sf.write(str(raw_wav), wav, 24000)
+        ffmpeg_cmd, _ = get_ffmpeg_paths()
+        subprocess.run(
+            [ffmpeg_cmd, "-y", "-i", str(raw_wav), "-ac", "2", "-ar", "44100", str(out_audio_path)],
+            capture_output=True,
+            check=True,
+            timeout=30,
+        )
+        raw_wav.unlink(missing_ok=True)
+        return out_audio_path.exists() and out_audio_path.stat().st_size > 1024
+    except Exception:
+        return False
 
 
 async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path) -> None:
@@ -63,6 +91,15 @@ def synthesize_story_voiceover(
     voice = explicit_voice if (explicit_voice and explicit_voice.lower() != "auto") else select_neural_voice(lang)
     out_audio_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_mp3 = out_audio_path.with_suffix(".mp3")
+
+    if _synthesize_kokoro(full_script, lang, out_audio_path):
+        return {
+            "ok": True,
+            "voice": "kokoro:" + ("hm_omega" if lang == "hinglish" else "am_michael"),
+            "language": lang,
+            "audio_path": str(out_audio_path),
+            "fallback": False,
+        }
 
     if scenes and any(s.get("delivery") for s in scenes):
         try:
