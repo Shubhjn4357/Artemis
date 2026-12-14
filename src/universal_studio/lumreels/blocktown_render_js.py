@@ -151,11 +151,19 @@ const cRim = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.24, 24), ma
 cRim.rotation.z = Math.PI / 2; cRim.position.y = 3.15;
 const cFace = new THREE.Mesh(new THREE.CircleGeometry(0.74, 24), new THREE.MeshBasicMaterial({ map: makeClockTexture() }));
 cFace.rotation.y = Math.PI / 2; cFace.position.set(0.13, 3.15, 0);
+const hourPivot = new THREE.Group();
+hourPivot.position.set(0.15, 3.15, 0);
 const hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.36, 0.06), makeMat("#0f172a"));
-hourHand.position.set(0.15, 3.15, 0);
+hourHand.position.y = 0.16;
+hourPivot.add(hourHand);
+
+const minPivot = new THREE.Group();
+minPivot.position.set(0.17, 3.15, 0);
 const minHand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.56, 0.04), makeMat("#dc2626"));
-minHand.position.set(0.16, 3.15, 0);
-clockGroup.add(cPole, cRim, cFace, hourHand, minHand);
+minHand.position.y = 0.25;
+minPivot.add(minHand);
+
+clockGroup.add(cPole, cRim, cFace, hourPivot, minPivot);
 scene.add(clockGroup);
 
 // Hero Town Rules Wooden Billboard (ref_11s.png) on plaza corner
@@ -219,6 +227,9 @@ function easeOutBack(x) {
 
 const NIGHT_BG = new THREE.Color("#0b1938");
 const DUSK_BG = new THREE.Color("#1d3b6f");
+const SUNRISE_BG = new THREE.Color("#d97706");
+const NIGHT_SUN = new THREE.Color("#e0ecff");
+const WARM_SUN = new THREE.Color("#fde68a");
 const CAP_EL = document.getElementById("caption");
 const RULE_EL = document.getElementById("rule-card");
 
@@ -233,11 +244,14 @@ window.__LUMREELS_SCENE__ = {
     const payoffStart = Math.min(DURATION - 3.8, TWIST_SEC + 4.4);
     const loopBlendStart = Math.max(payoffStart + 1.4, DURATION - 2.2);
 
-    // Subtle day-to-night cycle that matches opening at t=0 and t=DURATION
+    // Day/dusk square cut + warm sunrise during payoff, blending cleanly back to night at t=DURATION
     const squareDay = smoothstep((t - c3End) / 0.4) * (1 - smoothstep((t - holdStart) / 0.4));
+    const sunriseAmt = smoothstep((t - payoffStart) / 0.7) * (1 - smoothstep((t - loopBlendStart) / (DURATION - loopBlendStart)));
     scene.background.lerpColors(NIGHT_BG, DUSK_BG, squareDay * 0.85);
+    scene.background.lerp(SUNRISE_BG, sunriseAmt * 0.65);
     scene.fog.color.copy(scene.background);
-    moonSun.intensity = 1.15 + squareDay * 0.9;
+    moonSun.color.lerpColors(NIGHT_SUN, WARM_SUN, sunriseAmt);
+    moonSun.intensity = 1.2 + squareDay * 0.85 + sunriseAmt * 1.1;
 
     // House Swap Kinematics: swapped cleanly at TWIST_SEC, then glides back inside final 2.0s for seamless loop
     const swapT = clamp01((t - TWIST_SEC) / 2.3);
@@ -262,17 +276,22 @@ window.__LUMREELS_SCENE__ = {
       p.userData.rightArm.rotation.x = panic > 0.3 ? -2.2 - sw * 0.4 : sw * 0.85;
       p.userData.head.rotation.y = Math.sin(t * 2.2 + idx) * 0.28;
       if (idx === 0) {
-        p.position.set(-3.1 + Math.sin(u * Math.PI * 2) * 0.3, 0.14, 1.2 - smoothstep(t / payoffStart) * 5.0 * (1 - resetT));
-        p.rotation.y = t >= TWIST_SEC ? 0.15 : Math.PI;
+        // Walks briskly past the 3:33 clock, then sprints forward after twist
+        const walkZ = 2.8 - smoothstep(t / payoffStart) * 8.5 * (1 - resetT);
+        p.position.set(-2.9 + Math.sin(t * 1.8) * 0.25, 0.14, walkZ);
+        p.rotation.y = t >= TWIST_SEC ? 0.18 : Math.PI;
       } else if (idx === 1) {
-        p.position.set(1.4, 0.04, -17.5 + (t >= TWIST_SEC ? clamp01((t - TWIST_SEC) / 5.0) * 18.0 * (1 - resetT) : Math.sin(u * Math.PI * 2) * 1.4));
-        p.rotation.y = 0;
+        // Points at Town Rules during setup, then sprints toward camera
+        const runZ = t >= TWIST_SEC ? -17.5 + clamp01((t - TWIST_SEC) / 4.8) * 19.0 * (1 - resetT) : -17.5 + Math.sin(t * 2.1) * 1.6;
+        p.position.set(1.4, 0.04, runZ);
+        p.rotation.y = t >= TWIST_SEC ? 0 : Math.PI * 0.85;
       } else if (idx === 2) {
-        p.position.set(-1.3, 0.04, -16.8 + (t >= TWIST_SEC ? clamp01((t - TWIST_SEC) / 5.2) * 16.5 * (1 - resetT) : Math.cos(u * Math.PI * 2) * 1.2));
-        p.rotation.y = 0.1;
+        const runZ = t >= TWIST_SEC ? -16.8 + clamp01((t - TWIST_SEC) / 5.0) * 17.5 * (1 - resetT) : -16.8 + Math.cos(t * 2.0) * 1.5;
+        p.position.set(-1.3, 0.04, runZ);
+        p.rotation.y = t >= TWIST_SEC ? 0.1 : -Math.PI * 0.75;
       } else {
-        p.position.set(3.2, 0.14, -4.5 + Math.sin(u * Math.PI * 2) * 2.4);
-        p.rotation.y = Math.PI;
+        p.position.set(3.2, 0.14, -2.5 - Math.sin(t * 1.5) * 3.8 * (1 - resetT));
+        p.rotation.y = Math.cos(t * 1.5) >= 0 ? Math.PI : 0;
       }
     });
 
@@ -342,8 +361,8 @@ window.__LUMREELS_SCENE__ = {
     const driftY = Math.cos(t * 1.25) * 0.025;
     camera.position.set(camPos[0] + driftX, camPos[1] + driftY, camPos[2]);
     camera.lookAt(camLook[0], camLook[1], camLook[2]);
-    minHand.rotation.z = -t * 0.85;
-    hourHand.rotation.z = -1.6;
+    minPivot.rotation.x = -(3.3 + t * 0.65);
+    hourPivot.rotation.x = -1.75;
     renderer.render(scene, camera);
 
     // Hook bold rule card (0:00 - 0:03.2)
