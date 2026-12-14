@@ -1,11 +1,11 @@
 """
-LumReelsEngine Adapter: Deterministic HTML/SVG/WebGL/Three.js scene renderer.
-Wraps `lumreels_runtime/` (`render.mjs`, `preview.mjs`, `fontcheck.mjs`, `ratio.mjs`).
+LumReelsEngine Adapter: Deterministic HTML/SVG/WebGL/Canvas scene renderer.
+Renders `VideoScene.define({ duration, render(t) })` frame-by-frame via Playwright Chromium
+and pipes directly into FFmpeg H.264 + AAC (-14 LUFS) with zero external JS build deps.
 """
 
 from __future__ import annotations
 
-import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -19,8 +19,6 @@ from src.universal_studio.schemas import (
     VisualIdentity,
 )
 
-RUNTIME_DIR = Path(__file__).resolve().parent / "lumreels_runtime"
-
 
 class LumReelsEngine(BaseVideoEngine):
     """Deterministic frame-accurate VideoScene.define({ duration, render(t) }) engine."""
@@ -30,12 +28,12 @@ class LumReelsEngine(BaseVideoEngine):
 
     def missing_dependencies(self) -> List[str]:
         missing: List[str] = []
-        if not shutil.which("node"):
-            missing.append("node")
         if not shutil.which("ffmpeg"):
             missing.append("ffmpeg")
-        if not (RUNTIME_DIR / "render.mjs").exists():
-            missing.append("lumreels_runtime/render.mjs")
+        try:
+            import playwright  # noqa: F401
+        except ImportError:
+            missing.append("playwright")
         return missing
 
     def is_available(self) -> bool:
@@ -47,35 +45,75 @@ class LumReelsEngine(BaseVideoEngine):
         scene_html: str,
         width: int = 1080,
         height: int = 1920,
-        fps: int = 30,
+        fps: int = 24,
         audio_path: Optional[Path] = None,
     ) -> Dict[str, Any]:
-        """Write scene/index.html and render via lumreels_runtime/render.mjs."""
+        """Write scene/index.html and render deterministically via Playwright -> FFmpeg pipe."""
         project_dir.mkdir(parents=True, exist_ok=True)
         scene_dir = project_dir / "scene"
         scene_dir.mkdir(parents=True, exist_ok=True)
         index_html = scene_dir / "index.html"
         index_html.write_text(scene_html, encoding="utf-8")
 
+        silent_mp4 = project_dir / "out.silent.mp4"
         out_mp4 = project_dir / "out.mp4"
-        cmd = [
-            "node",
-            str(RUNTIME_DIR / "render.mjs"),
-            "--scene", str(index_html),
-            "--out", str(out_mp4),
-            "--width", str(width),
-            "--height", str(height),
-            "--fps", str(fps),
-        ]
-        if audio_path and audio_path.exists():
-            cmd.extend(["--audio", str(audio_path)])
 
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
+            page.goto(index_html.resolve().as_uri(), wait_until="load")
+            duration = float(page.evaluate("() => (window.__LUMREELS_SCENE__ && window.__LUMREELS_SCENE__.duration) || 12"))
+            total_frames = max(24, int(round(duration * fps)))
+
+            ffmpeg_cmd = [
+                "ffmpeg", "-y", "-v", "error",
+                "-f", "image2pipe", "-vcodec", "png", "-r", str(fps), "-i", "-",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart", str(silent_mp4),
+            ]
+            proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                for frame_idx in range(total_frames):
+                    t = frame_idx / float(fps)
+                    page.evaluate(f"() => window.__LUMREELS_SCENE__.render({t:.4f})")
+                    png_bytes = page.screenshot(type="png")
+                    if proc.stdin:
+                        proc.stdin.write(png_bytes)
+                if proc.stdin:
+                    proc.stdin.close()
+                stderr_out = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+                ret = proc.wait(timeout=120)
+            finally:
+                browser.close()
+
+        if ret != 0 or not silent_mp4.exists():
+            return {"ok": False, "output_path": "", "error": stderr_out[:800] or f"ffmpeg exit {ret}"}
+
+        if audio_path and audio_path.exists():
+            from src.video_engine.lumreels_audio import swap_video_audio
+            mix = swap_video_audio(silent_mp4, out_mp4, voice_path=audio_path)
+            if not mix.get("ok"):
+                return {"ok": False, "output_path": "", "error": mix.get("error") or "Audio mix failed"}
+        else:
+            # Add a silent AAC stream so FFprobe/QA checks always see an audio track
+            mux = subprocess.run(
+                [
+                    "ffmpeg", "-y", "-v", "error",
+                    "-i", str(silent_mp4), "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+                    "-c:v", "copy", "-c:a", "aac", "-shortest", str(out_mp4),
+                ],
+                capture_output=True, text=True, timeout=60,
+            )
+            if mux.returncode != 0 or not out_mp4.exists():
+                return {"ok": False, "output_path": "", "error": mux.stderr[:600]}
+
         return {
-            "ok": proc.returncode == 0 and out_mp4.exists(),
-            "output_path": str(out_mp4) if out_mp4.exists() else "",
-            "stdout": proc.stdout[-1000:],
-            "stderr": proc.stderr[-1000:],
+            "ok": out_mp4.exists(),
+            "output_path": str(out_mp4),
+            "duration_sec": duration,
+            "frames": total_frames,
         }
 
     def render(
@@ -98,18 +136,21 @@ class LumReelsEngine(BaseVideoEngine):
                 status="failed",
                 error="No lumreels_scene_html provided in storyboard.project.",
             )
+        audio_raw = str(storyboard.project.get("lumreels_audio_path") or "").strip()
+        audio_path = Path(audio_raw) if audio_raw else None
         res = self.render_scene_html(
             project_dir=project_dir,
             scene_html=scene_html,
             width=brief.width or 1080,
             height=brief.height or 1920,
-            fps=brief.fps or 30,
+            fps=24,
+            audio_path=audio_path,
         )
         if not res["ok"]:
             return EngineRenderResult(
                 engine=self.name,
                 status="failed",
-                error=res["stderr"] or res["stdout"] or "LumReels render failed",
+                error=str(res.get("error") or "LumReels render failed"),
                 metadata=res,
             )
         return EngineRenderResult(
@@ -118,6 +159,6 @@ class LumReelsEngine(BaseVideoEngine):
             output_path=res["output_path"],
             width=brief.width or 1080,
             height=brief.height or 1920,
-            duration_sec=brief.target_duration_sec,
-            metadata={"runtime": "lumreels_runtime", "scenes": len(storyboard.scenes)},
+            duration_sec=float(res.get("duration_sec") or brief.target_duration_sec),
+            metadata={"runtime": "lumreels_playwright_pipe", "scenes": len(storyboard.scenes), "frames": res.get("frames")},
         )

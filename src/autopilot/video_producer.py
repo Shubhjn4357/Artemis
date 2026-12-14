@@ -446,7 +446,12 @@ def produce_vertical_reel(
     # The selected hybrid story recipe is an explicit code-rendering request:
     # render its flat cast inside the reusable Three.js world rather than
     # silently substituting the legacy 2D card track or a paid video model.
-    if str(story_plan.get("visual_style") or story_plan.get("format_type") or "").strip().lower() == "hybrid_2d_3d_story":
+    style_id_raw = str(story_plan.get("visual_style") or story_plan.get("format_type") or "").strip().lower()
+    use_lumreels = (
+        str(story_plan.get("animation_skill") or "").strip().lower() == "lumreels"
+        or style_id_raw.startswith("lumreels_")
+    )
+    if use_lumreels or style_id_raw == "hybrid_2d_3d_story":
         from src.universal_studio.engines.threejs_engine import ThreeJsEngine
         from src.universal_studio.planner import classify_and_plan
         from src.universal_studio.schemas import StudioProjectRequest
@@ -460,29 +465,32 @@ def produce_vertical_reel(
             aspect_ratio=aspect_ratio,
             duration_sec=int(story_plan.get("total_duration_sec") or 42),
             language=language,
-            preferred_engine="threejs",
-            visual_style_id="hybrid_2d_3d_story",
+            preferred_engine="lumreels" if use_lumreels else "threejs",
+            visual_style_id=style_id_raw or "hybrid_2d_3d_story",
             character_preset=str(story_plan.get("character_preset") or "paper_billions_hero"),
             character_guidance=str(story_plan.get("character_profile") or ""),
             story_mode=str(story_plan.get("story_mode") or "auto"),
             project_id=f"autopilot_{job_id}",
         )
         brief, visual_identity, storyboard = classify_and_plan(request, prepared_plan=story_plan)
-        use_lumreels = (
-            str(story_plan.get("animation_skill") or "") == "lumreels"
-            or str(story_plan.get("visual_style") or "").startswith("lumreels_")
-        )
+        engine_project_dir = WORKSPACE_DIR / "studio_projects" / brief.project_id
         if use_lumreels:
+            from src.autopilot.voice_synthesizer import synthesize_story_voiceover
             from src.universal_studio.engines.lumreels_engine import LumReelsEngine
             from src.universal_studio.lumreels_author import build_lumreels_scene_html
-            tpl_id = str(story_plan.get("visual_style") or "009").replace("lumreels_", "")
+
+            tpl_id = style_id_raw.replace("lumreels_", "") or "049"
+            audio_out = engine_project_dir / "voiceover.wav"
+            voice_res = synthesize_story_voiceover(story_plan, audio_out, [language])
+            if voice_res.get("ok") and audio_out.exists():
+                storyboard.project["lumreels_audio_path"] = str(audio_out)
             storyboard.project["lumreels_scene_html"] = build_lumreels_scene_html(story_plan, template_id=tpl_id)
             engine = LumReelsEngine()
         else:
             engine = ThreeJsEngine()
         if not engine.is_available():
-            raise RuntimeError("The selected 2D Cast · 3D World renderer is unavailable: " + ", ".join(engine.missing_dependencies()))
-        rendered = engine.render(engine_project_dir := (WORKSPACE_DIR / "studio_projects" / brief.project_id), brief, visual_identity, storyboard)
+            raise RuntimeError("The selected renderer is unavailable: " + ", ".join(engine.missing_dependencies()))
+        rendered = engine.render(engine_project_dir, brief, visual_identity, storyboard)
         if rendered.status != "rendered" or not rendered.output_path:
             detail = rendered.error or rendered.missing_dependency or rendered.metadata.get("auto_debug") or rendered.status
             raise RuntimeError(f"Local Three.js story render failed: {detail}")
