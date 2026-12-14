@@ -56,11 +56,20 @@ class LumReelsEngine(BaseVideoEngine):
         height: int = 1920,
         fps: int = 24,
         audio_path: Optional[Path] = None,
+        music_path: Optional[Path] = None,
+        mood: str = "suspense",
+        hook_sec: float = 2.9,
+        twist_sec: float = 11.2,
     ) -> Dict[str, Any]:
         """Write scene/index.html and render deterministically via Playwright -> FFmpeg pipe."""
         project_dir.mkdir(parents=True, exist_ok=True)
         scene_dir = project_dir / "scene"
         scene_dir.mkdir(parents=True, exist_ok=True)
+        three_src = Path(__file__).resolve().parents[2] / "animation_studio" / "hybrid_renderer" / "three.min.js"
+        three_dst = scene_dir / "three.min.js"
+        if three_src.exists() and not three_dst.exists():
+            import shutil
+            shutil.copy2(three_src, three_dst)
         index_html = scene_dir / "index.html"
         index_html.write_text(scene_html, encoding="utf-8")
 
@@ -72,15 +81,29 @@ class LumReelsEngine(BaseVideoEngine):
 
         ffmpeg_bin, _ = get_ffmpeg_paths()
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
-            page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
+            browser = pw.chromium.launch(
+                headless=True,
+                args=[
+                    "--no-sandbox",
+                    "--disable-setuid-sandbox",
+                    "--enable-webgl",
+                    "--ignore-gpu-blocklist",
+                    "--use-gl=angle",
+                    "--use-angle=swiftshader",
+                ],
+            )
+            render_w = min(width, 720) if width >= 720 else width
+            render_h = int(round(render_w * (height / float(width))))
+            page = browser.new_page(viewport={"width": render_w, "height": render_h}, device_scale_factor=1)
             page.goto(index_html.resolve().as_uri(), wait_until="load")
             duration = float(page.evaluate("() => (window.__LUMREELS_SCENE__ && window.__LUMREELS_SCENE__.duration) || 12"))
             total_frames = max(24, int(round(duration * fps)))
 
+            vf_arg = f"scale={width}:{height}:flags=lanczos" if (render_w != width or render_h != height) else "null"
             ffmpeg_cmd = [
                 ffmpeg_bin, "-y", "-v", "error",
-                "-f", "image2pipe", "-vcodec", "png", "-r", str(fps), "-i", "-",
+                "-f", "image2pipe", "-vcodec", "mjpeg", "-r", str(fps), "-i", "-",
+                "-vf", vf_arg,
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart", str(silent_mp4),
             ]
@@ -89,9 +112,9 @@ class LumReelsEngine(BaseVideoEngine):
                 for frame_idx in range(total_frames):
                     t = frame_idx / float(fps)
                     page.evaluate(f"() => window.__LUMREELS_SCENE__.render({t:.4f})")
-                    png_bytes = page.screenshot(type="png")
+                    frame_bytes = page.screenshot(type="jpeg", quality=92)
                     if proc.stdin:
-                        proc.stdin.write(png_bytes)
+                        proc.stdin.write(frame_bytes)
                 if proc.stdin:
                     proc.stdin.close()
                 stderr_out = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
@@ -102,13 +125,32 @@ class LumReelsEngine(BaseVideoEngine):
         if ret != 0 or not silent_mp4.exists():
             return {"ok": False, "output_path": "", "error": stderr_out[:800] or f"ffmpeg exit {ret}"}
 
-        if audio_path and audio_path.exists():
-            from src.video_engine.lumreels_audio import swap_video_audio
-            mix = swap_video_audio(silent_mp4, out_mp4, voice_path=audio_path)
+        from src.video_engine.lumreels_audio import swap_video_audio, synthesize_layered_soundtrack
+
+        bed_path = music_path
+        if bed_path is None or not bed_path.exists():
+            synth_wav = project_dir / "soundtrack_bed.wav"
+            synth_res = synthesize_layered_soundtrack(
+                synth_wav,
+                duration_sec=duration,
+                mood=mood,
+                hook_sec=hook_sec,
+                twist_sec=twist_sec,
+            )
+            if synth_res.get("ok") and synth_wav.exists():
+                bed_path = synth_wav
+
+        if (audio_path and audio_path.exists()) or (bed_path and bed_path.exists()):
+            mix = swap_video_audio(
+                silent_mp4,
+                out_mp4,
+                voice_path=audio_path if (audio_path and audio_path.exists()) else None,
+                music_path=bed_path if (bed_path and bed_path.exists()) else None,
+            )
             if not mix.get("ok"):
                 return {"ok": False, "output_path": "", "error": mix.get("error") or "Audio mix failed"}
         else:
-            # Add a silent AAC stream so FFprobe/QA checks always see an audio track
+            # Safe fallback silent AAC stream if synthesizer unavailable
             mux = subprocess.run(
                 [
                     ffmpeg_bin, "-y", "-v", "error",
@@ -149,6 +191,8 @@ class LumReelsEngine(BaseVideoEngine):
             )
         audio_raw = str(storyboard.project.get("lumreels_audio_path") or "").strip()
         audio_path = Path(audio_raw) if audio_raw else None
+        music_raw = str(storyboard.project.get("lumreels_music_path") or "").strip()
+        music_path = Path(music_raw) if music_raw else None
         res = self.render_scene_html(
             project_dir=project_dir,
             scene_html=scene_html,
@@ -156,6 +200,10 @@ class LumReelsEngine(BaseVideoEngine):
             height=brief.height or 1920,
             fps=24,
             audio_path=audio_path,
+            music_path=music_path,
+            mood=str(storyboard.project.get("lumreels_mood") or "suspense"),
+            hook_sec=float(storyboard.project.get("lumreels_hook_sec") or 2.9),
+            twist_sec=float(storyboard.project.get("lumreels_twist_sec") or 11.2),
         )
         if not res["ok"]:
             return EngineRenderResult(

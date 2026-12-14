@@ -477,13 +477,17 @@ def produce_vertical_reel(
         if use_lumreels:
             from src.autopilot.voice_synthesizer import synthesize_story_voiceover
             from src.universal_studio.engines.lumreels_engine import LumReelsEngine
-            from src.universal_studio.lumreels_author import build_lumreels_scene_html
+            from src.universal_studio.lumreels_author import build_lumreels_scene_html, extract_lumreels_timing
 
             tpl_id = style_id_raw.replace("lumreels_", "") or "049"
+            timing = extract_lumreels_timing(story_plan)
             audio_out = engine_project_dir / "voiceover.wav"
             voice_res = synthesize_story_voiceover(story_plan, audio_out, [language])
-            if voice_res.get("ok") and audio_out.exists():
+            if voice_res.get("ok") and not voice_res.get("fallback") and audio_out.exists():
                 storyboard.project["lumreels_audio_path"] = str(audio_out)
+            storyboard.project["lumreels_mood"] = "suspense"
+            storyboard.project["lumreels_hook_sec"] = timing["hook_sec"]
+            storyboard.project["lumreels_twist_sec"] = timing["twist_sec"]
             storyboard.project["lumreels_scene_html"] = build_lumreels_scene_html(story_plan, template_id=tpl_id)
             engine = LumReelsEngine()
         else:
