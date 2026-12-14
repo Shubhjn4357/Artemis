@@ -295,10 +295,19 @@ window.__LUMREELS_SCENE__ = {
       camLook = [-6.2, 2.2, -5.8];
       fov = 46;
     } else if (t < holdStart) {
-      const k = (t - c3End) / (holdStart - c3End);
-      camPos = [-0.4 + k * 1.8, 2.05, -14.8 - k * 1.6];
-      camLook = [2.0, 2.15, -22.5];
-      fov = 44;
+      // Snappy 2.5s sub-cuts during longer setup sections
+      const setupSpan = holdStart - c3End;
+      const subCut = Math.floor((t - c3End) / 2.6) % 2;
+      const k = ((t - c3End) % 2.6) / 2.6;
+      if (subCut === 0) {
+        camPos = [-0.4 + k * 1.6, 2.05, -14.8 - k * 1.4];
+        camLook = [2.0, 2.15, -22.5];
+        fov = 44;
+      } else {
+        camPos = [3.1 - k * 1.4, 1.45, -6.0 + k * 2.2];
+        camLook = [-6.5, 2.3, -8.5];
+        fov = 45;
+      }
     } else if (t < TWIST_SEC) {
       const k = smoothstep((t - holdStart) / (TWIST_SEC - holdStart));
       camPos = [2.4 - k * 1.2, 2.6, -5.8];

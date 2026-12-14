@@ -20,12 +20,12 @@ HINGLISH_MARKERS = {
 
 
 def detect_narration_language(text: str, preferred_languages: List[str] | None = None) -> str:
-    """Detects whether narration should use Hinglish or English neural voice (defaults to Hinglish)."""
+    """Detects whether narration should use Hinglish or English neural voice based on actual script text."""
     words = set(re.findall(r"[a-zA-Z]+", text.lower()))
     if words & HINGLISH_MARKERS:
         return "hinglish"
-    if not preferred_languages or any("hinglish" in l.lower() or "hindi" in l.lower() for l in preferred_languages):
-        return "hinglish"
+    if preferred_languages and any("hinglish" in l.lower() or "hindi" in l.lower() for l in preferred_languages):
+        return "en-in"
     return "english"
 
 
