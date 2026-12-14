@@ -477,7 +477,7 @@ def produce_vertical_reel(
         if use_lumreels:
             from src.autopilot.voice_synthesizer import synthesize_story_voiceover
             from src.universal_studio.engines.lumreels_engine import LumReelsEngine
-            from src.universal_studio.lumreels_author import build_lumreels_scene_html, extract_lumreels_timing
+            from src.universal_studio.lumreels import build_lumreels_scene_html, extract_lumreels_timing
 
             tpl_id = style_id_raw.replace("lumreels_", "") or "049"
             target_dur = float(brief.target_duration_sec or story_plan.get("total_duration_sec") or 45.0)

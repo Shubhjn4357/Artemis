@@ -421,7 +421,7 @@ async def get_lumreels_template_route(template_id: str):
 
 @studio_router.post("/lumreels/rewrite")
 async def rewrite_lumreels_script_route(payload: Dict[str, Any]):
-    from src.universal_studio.lumreels_author import rewrite_script_for_template
+    from src.universal_studio.lumreels import rewrite_script_for_template
     script_text = str(payload.get("script") or "").strip()
     template_id = str(payload.get("template_id") or "009").strip()
     if not script_text:

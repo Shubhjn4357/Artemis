@@ -10,8 +10,8 @@ import html
 import json
 from typing import Any, Dict, List
 
-from src.universal_studio.blocktown_render_js import generate_render_loop_js
-from src.universal_studio.blocktown_world_js import generate_world_builders_js
+from src.universal_studio.lumreels.blocktown_render_js import generate_render_loop_js
+from src.universal_studio.lumreels.blocktown_world_js import generate_world_builders_js
 from src.video_studio.lumreels_catalog import list_lumreels_templates
 
 
