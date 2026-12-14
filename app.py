@@ -87,8 +87,17 @@ import gradio as gr
 import uvicorn
 from src.web_studio.server import app
 
+def _gpu_warmup(prompt: str = "ready") -> str:
+    return f"Artemis ZeroGPU ready: {prompt}"
+
+if "spaces" in globals() and hasattr(spaces, "GPU"):
+    _gpu_warmup = spaces.GPU(_gpu_warmup)
+
 with gr.Blocks(title="Artemis Studio Backend") as status_ui:
     gr.Markdown("# Artemis Studio Backend\nFastAPI backend is running. Use `/api/status` or connect this Space URL in your frontend Settings.")
+    _ping_btn = gr.Button("Check GPU Worker", visible=False)
+    _ping_out = gr.Textbox(visible=False)
+    _ping_btn.click(_gpu_warmup, outputs=_ping_out)
 
 mount_kwargs = {"path": "/hf-ui"}
 if "ssr_mode" in inspect.signature(gr.mount_gradio_app).parameters:
