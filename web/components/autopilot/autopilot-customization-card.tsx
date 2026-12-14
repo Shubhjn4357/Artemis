@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { AnimationRefSelector } from "@/components/video-studio/animation-ref-selector";
 import { CaptionStylePicker } from "@/components/video-studio/caption-style-picker";
 import { TemplateStyleShelf } from "@/components/video-studio/template-style-shelf";
 import { VoicePickerDialog } from "@/components/video-studio/voice-picker-dialog";
@@ -407,21 +406,6 @@ export function AutopilotCustomizationCard({
           />
         </div>
       </div>
-
-      <AnimationRefSelector
-        animationMode={animationMode}
-        videoModel={videoModel}
-        characterPreset={characterPreset}
-        negativePrompt={negativePrompt}
-        onUpdate={(patch) => {
-          setIsDirty(true);
-          if (patch.animation_mode !== undefined) setAnimationMode(patch.animation_mode);
-          if (patch.video_model !== undefined) setVideoModel(patch.video_model);
-          if (patch.character_preset !== undefined) setCharacterPreset(patch.character_preset);
-          if (patch.character_prompt !== undefined) setCharacterGuidance(patch.character_prompt);
-          if (patch.negative_prompt !== undefined) setNegativePrompt(patch.negative_prompt);
-        }}
-      />
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-3 text-xs">
         <div className="flex flex-wrap items-center gap-4">
