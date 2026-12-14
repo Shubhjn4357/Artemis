@@ -26,6 +26,15 @@ class LumReelsEngine(BaseVideoEngine):
     name = "lumreels"
     display_name = "LumReels Deterministic Scene Engine"
 
+    def capabilities(self) -> List[str]:
+        return [
+            "deterministic_html_canvas",
+            "isometric_3d_voxel",
+            "kinetic_typography",
+            "inline_moving_camera",
+            "lufs_14_audio_mix",
+        ]
+
     def missing_dependencies(self) -> List[str]:
         missing: List[str] = []
         if not shutil.which("ffmpeg"):
