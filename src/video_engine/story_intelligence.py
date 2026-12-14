@@ -258,15 +258,25 @@ def _spoken_beats_for_concept(
             ("turn", "With the fire wind shifting, the villagers brace the hose while Mira seals the joint with a tire patch.", "presses a rubber patch over the leaking joint", "well under orange sky", ["tire patch", "hose clamp"]),
             ("payoff", "Water reaches the bucket just as the first embers fall. The machine worked because everyone held one part.", "fills a bucket as neighbors pass water along the line", "village square", ["water bucket", "bicycle pump"]),
         ]
-    else:
-        subject = _concise_topic_anchor(topic, max_words=7)
-        hook = f"{subject} appears on a sealed letter dated tomorrow—but who wrote it?"
+    elif any(word in topic_low for word in ("block", "town", "house", "swap", "neighbor", "city", "island")):
+        subject = _concise_topic_anchor(topic, max_words=8)
+        hook = f"Every morning in {subject}, one house wakes up on a completely different street."
         rows = [
-            ("hook", hook, f"finds a sealed letter stamped with {subject}", "quiet archive room", ["sealed letter", "date stamp"]),
-            ("setup", f"This is an original fictional story: {name} opens it and finds a map to a place missing from every atlas.", "unfolds a hand-drawn map beside an atlas", "archive table", ["hand-drawn map", "old atlas"]),
-            ("clue", "A red mark moves each time the clock ticks, tracing a route through the closed city library.", "tracks the moving mark across the map", "dark library corridor", ["moving map", "wall clock"]),
-            ("turn", "At the last shelf, the route ends at a book carrying the same tomorrow date.", "pulls one marked book from a shadowed shelf", "sealed reading room", ["marked book", "dusty shelf"]),
-            ("payoff", f"Inside is {name}'s own unfinished map. The letter was a warning: choose what the next page leaves out.", "turns to a blank final page and draws a safer route", "library desk at sunrise", ["blank page", "pencil"]),
+            ("hook", hook, f"steps onto the porch and finds an unfamiliar street sign in {subject}", "block town street", ["house number", "street sign"]),
+            ("setup", f"{name} marks chalk arrows along the curb to prove which homes moved overnight.", "draws bright chalk arrows at the base of two neighboring houses", "cobblestone block corner", ["white chalk", "house foundation"]),
+            ("clue", "By noon, the baker's red chimney stands beside the clocktower, yet no one heard a sound.", "points up as a red-roofed voxel house sits next to the clocktower", "town square", ["red rooftop", "clocktower"]),
+            ("turn", "Beneath the cobblestones, brass tracks glow faintly—someone is rotating the town grid from below.", "lifts a loose paving block to reveal glowing brass tracks", "underground grid junction", ["paving block", "brass tracks"]),
+            ("payoff", f"{name} locks the central lever at midnight, and for the first time, every neighbor wakes up at the same address.", "pulls the brass control lever into place as morning light hits the town", "central control chamber", ["brass lever", "town map"]),
+        ]
+    else:
+        subject = _concise_topic_anchor(topic, max_words=8)
+        hook = f"What happens the moment {subject} breaks its own unspoken rule?"
+        rows = [
+            ("hook", hook, f"notices the first unexpected change inside {subject}", "opening scene", ["central prop", "notebook"]),
+            ("setup", f"{name} tests the pattern up close, recording every shift before anyone else notices.", "measures the change and writes down the sequence", "observation post", ["measuring tape", "field notes"]),
+            ("clue", "Instead of stopping, the shift speeds up—leaving one clear contradiction in plain sight.", "spots a matching clue that contradicts the first assumption", "main corridor", ["clue marker", "lantern"]),
+            ("turn", "Tracing that contradiction back to its source reveals why the anomaly started in the first place.", "follows the trail directly to the hidden mechanism", "core mechanism room", ["control dial", "blueprint"]),
+            ("payoff", f"Once {name} reveals the hidden rule behind {subject}, the entire mystery snaps into focus.", "resets the mechanism as the scene settles into clarity", "overlook at sunrise", ["resolved device", "town view"]),
         ]
     return hook, [
         {"purpose": purpose, "narration": narration, "action": action, "location": location, "props": props, "emotion": "curious" if index < 3 else "resolute"}
@@ -566,33 +576,38 @@ def _try_llm_story(
     try:
         from src.config import WORKSPACE_DIR
         hf_token = str(os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_HUB_TOKEN") or "").strip()
-        if not hf_token:
-            cfg_path = WORKSPACE_DIR / "coder_bridge_config.json"
-            if cfg_path.exists():
-                hf_token = str(json.loads(cfg_path.read_text(encoding="utf-8")).get("hf_token") or "").strip()
+        hf_model = "Qwen/Qwen2.5-7B-Instruct"
+        cfg_path = WORKSPACE_DIR / "coder_bridge_config.json"
+        if cfg_path.exists():
+            cfg_data = json.loads(cfg_path.read_text(encoding="utf-8"))
+            hf_token = hf_token or str(cfg_data.get("hf_token") or "").strip()
+            hf_model = str(cfg_data.get("hf_model") or hf_model).strip() or hf_model
         if hf_token:
             import requests
-            r = requests.post(
-                "https://router.huggingface.co/v1/chat/completions",
-                headers={"Authorization": f"Bearer {hf_token}", "Content-Type": "application/json"},
-                json={
-                    "model": "Qwen/Qwen2.5-7B-Instruct",
-                    "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}],
-                    "temperature": 0.65,
-                    "max_tokens": 1600,
-                },
-                timeout=45,
-            )
-            if r.ok:
-                raw_content = str((((r.json().get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip()
-                cleaned = raw_content.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-                start_i, end_i = cleaned.find("{"), cleaned.rfind("}")
-                if start_i >= 0 and end_i > start_i:
-                    parsed = json.loads(cleaned[start_i:end_i + 1])
-                    if isinstance(parsed, dict) and parsed.get("scenes"):
-                        return parsed, "hf_router:Qwen/Qwen2.5-7B-Instruct"
-    except Exception:
-        pass
+            for candidate_model in dict.fromkeys([hf_model, "Qwen/Qwen2.5-7B-Instruct", "Qwen/Qwen2.5-72B-Instruct"]):
+                r = requests.post(
+                    "https://router.huggingface.co/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {hf_token}", "Content-Type": "application/json"},
+                    json={
+                        "model": candidate_model,
+                        "messages": [{"role": "system", "content": sys_msg}, {"role": "user", "content": user_msg}],
+                        "temperature": 0.65,
+                        "max_tokens": 1600,
+                    },
+                    timeout=45,
+                )
+                if r.ok:
+                    raw_content = str((((r.json().get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip()
+                    cleaned = raw_content.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+                    start_i, end_i = cleaned.find("{"), cleaned.rfind("}")
+                    if start_i >= 0 and end_i > start_i:
+                        parsed = json.loads(cleaned[start_i:end_i + 1])
+                        if isinstance(parsed, dict) and parsed.get("scenes"):
+                            return parsed, f"hf_router:{candidate_model}"
+                else:
+                    local_failure += f" | HF Router ({candidate_model}) HTTP {r.status_code}: {r.text[:140]}"
+    except Exception as hf_exc:
+        local_failure += f" | HF Router error: {type(hf_exc).__name__}"
 
     # Story generation is free/local by default. Hosted providers may incur
     # charges, so they are never called just because their API key is present.
