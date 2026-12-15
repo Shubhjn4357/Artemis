@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PROVIDER_SPECS, getProviderCredentials } from "@/lib/social-hub";
+import { PROVIDER_SPECS, getProviderCredentials, normalizeSocialProvider } from "@/lib/social-hub";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +7,8 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ provider: string }> }
 ) {
-  const { provider } = await params;
+  const { provider: rawProvider } = await params;
+  const provider = normalizeSocialProvider(rawProvider);
   const spec = PROVIDER_SPECS[provider];
   if (!spec) {
     return NextResponse.json({ detail: `Unsupported OAuth provider: ${provider}` }, { status: 400 });

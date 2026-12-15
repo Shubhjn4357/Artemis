@@ -42,7 +42,7 @@ export function AtlasStudioWorkspace() {
   const [screeningStyle, setScreeningStyle] = useState<CppStyleSummary | null>(null);
   const [studioStyle, setStudioStyle] = useState<CppStyleSummary | null>(null);
   const [activeDrawer, setActiveDrawer] = useState<WorkspaceDrawer>(() => {
-    if (searchParams.get("connected")) return "social";
+    if (searchParams.get("connected") || searchParams.get("error")) return "social";
     return isValidDrawer(searchParams.get("view"));
   });
   const [autopilotEnabled, setAutopilotEnabled] = useState(false);
@@ -50,8 +50,12 @@ export function AtlasStudioWorkspace() {
 
   useEffect(() => {
     const connectedProvider = searchParams.get("connected");
+    const oauthError = searchParams.get("error");
     if (connectedProvider) {
       toast.success(`Connected ${connectedProvider} account`);
+    }
+    if (oauthError) {
+      toast.error(oauthError);
     }
   }, [searchParams]);
 

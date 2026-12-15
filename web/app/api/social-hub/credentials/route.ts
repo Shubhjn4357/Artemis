@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PROVIDER_SPECS, saveProviderCredentials } from "@/lib/social-hub";
+import { PROVIDER_SPECS, normalizeSocialProvider, saveProviderCredentials } from "@/lib/social-hub";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const provider = String(body?.provider || "").trim();
+  const provider = normalizeSocialProvider(String(body?.provider || ""));
   const clientId = String(body?.client_id || "").trim();
   const clientSecret = String(body?.client_secret || "").trim();
 

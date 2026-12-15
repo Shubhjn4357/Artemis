@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PROVIDER_SPECS, upsertSocialConnection } from "@/lib/social-hub";
+import { PROVIDER_SPECS, normalizeSocialProvider, upsertSocialConnection } from "@/lib/social-hub";
+import { syncFrontendTokensToBackend } from "@/lib/automation-sync";
+import { resolveBackendUrl } from "@/lib/backend-url";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const provider = String(body?.provider || "").trim();
+  const provider = normalizeSocialProvider(String(body?.provider || ""));
   const accessToken = String(body?.access_token || "").trim();
 
   if (!PROVIDER_SPECS[provider]) {
@@ -59,5 +61,10 @@ export async function POST(req: NextRequest) {
     meta: { api_base: apiBase, source: "direct_token" },
   });
 
-  return NextResponse.json({ status: "connected", account: { id: accountId, username, picture: avatarUrl } });
+  await syncFrontendTokensToBackend(await resolveBackendUrl(req)).catch(() => {});
+
+  return NextResponse.json({
+    status: "connected",
+    account: { id: accountId, platform: provider, username, picture: avatarUrl },
+  });
 }

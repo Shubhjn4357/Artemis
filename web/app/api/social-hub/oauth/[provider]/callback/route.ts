@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PROVIDER_SPECS, getProviderCredentials, upsertSocialConnection } from "@/lib/social-hub";
+import { PROVIDER_SPECS, getProviderCredentials, normalizeSocialProvider, upsertSocialConnection } from "@/lib/social-hub";
+import { syncFrontendTokensToBackend } from "@/lib/automation-sync";
+import { resolveBackendUrl } from "@/lib/backend-url";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +9,8 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ provider: string }> }
 ) {
-  const { provider } = await params;
+  const { provider: rawProvider } = await params;
+  const provider = normalizeSocialProvider(rawProvider);
   const spec = PROVIDER_SPECS[provider];
   if (!spec) {
     return NextResponse.json({ detail: `Unsupported provider: ${provider}` }, { status: 400 });
@@ -186,6 +189,8 @@ export async function GET(
     expiresInSec,
     meta: { api_base: apiBase },
   });
+
+  await syncFrontendTokensToBackend(await resolveBackendUrl(req)).catch(() => {});
 
   const redirectRes = NextResponse.redirect(new URL(`/social?connected=${encodeURIComponent(provider)}`, req.nextUrl.origin));
   redirectRes.cookies.delete(`social_oauth_${provider}`);

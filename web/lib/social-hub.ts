@@ -13,6 +13,12 @@ export interface ProviderSpec {
   maxLength: number;
 }
 
+export function normalizeSocialProvider(provider: string): string {
+  const clean = (provider || "").trim().toLowerCase();
+  if (clean === "instagram") return "instagram-standalone";
+  return clean;
+}
+
 export const PROVIDER_SPECS: Record<string, ProviderSpec> = {
   youtube: {
     id: "youtube",
