@@ -17,9 +17,12 @@ interface ClipSummary {
   id?: string;
   clip_id?: string;
   title?: string;
+  hook_title?: string;
   filename?: string;
+  video_url?: string;
   preview_url?: string;
   stream_url?: string;
+  duration?: number;
   duration_seconds?: number;
 }
 
@@ -163,14 +166,15 @@ export function LibraryDrawer({ open, onPublishItem, onClose }: LibraryDrawerPro
             <h3 className="text-xs font-medium uppercase tracking-wider text-[#9d9da6]">Rendered Pipeline Clips</h3>
             <div className="grid gap-3 sm:grid-cols-2">
               {clips.map((c, idx) => {
-                const rawUrl = c.preview_url || c.stream_url || (c.filename ? `/api/media/${c.filename}` : "");
+                const rawUrl = c.video_url || c.preview_url || c.stream_url || (c.filename ? `/api/media/${c.filename}` : "");
                 const fullUrl = rawUrl ? `${baseUrl}${rawUrl}` : "";
+                const dur = c.duration_seconds ?? c.duration;
                 return (
                   <div key={c.id ?? c.clip_id ?? idx} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#121216] p-3">
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-[#faf8f2]">{c.title || c.filename || "Rendered Clip"}</div>
-                      {typeof c.duration_seconds === "number" && (
-                        <div className="text-xs text-[#9d9da6]">{c.duration_seconds.toFixed(1)}s</div>
+                      <div className="truncate text-sm font-medium text-[#faf8f2]">{c.hook_title || c.title || c.filename || "Rendered Clip"}</div>
+                      {typeof dur === "number" && (
+                        <div className="text-xs text-[#9d9da6]">{dur.toFixed(1)}s</div>
                       )}
                     </div>
                     {fullUrl && (

@@ -9,6 +9,7 @@ export async function GET(req: NextRequest) {
     const res = await fetch(`${backendBase}/api/status`, {
       cache: "no-store",
       headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(8_000),
     });
     if (res.ok) {
       const data = await res.json();

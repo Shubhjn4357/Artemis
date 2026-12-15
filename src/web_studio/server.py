@@ -93,9 +93,14 @@ async def lifespan(app: FastAPI):
     task_queue.auto_cancel_stale_jobs()
     import threading
     from src.web_studio.routes_automation import resume_autopilot_if_enabled
+    from src.cpp_3d_styles.atlas_queries import get_cpp_atlas_catalog, get_cpp_sprite_sheet_path
     t = threading.Timer(15.0, resume_autopilot_if_enabled)
     t.daemon = True
     t.start()
+    def _warm_atlas() -> None:
+        get_cpp_atlas_catalog()
+        get_cpp_sprite_sheet_path()
+    threading.Thread(target=_warm_atlas, daemon=True).start()
     retention_task = asyncio.create_task(_retention_sweep_loop())
     try:
         yield

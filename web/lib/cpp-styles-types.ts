@@ -109,10 +109,19 @@ export const EMPTY_FACET_FILTERS: CppFacetFilterState = {
   colour: "",
 };
 
+export interface CppSpriteSheetSpec {
+  url: string;
+  cols: number;
+  rows: number;
+  tile_w: number;
+  tile_h: number;
+}
+
 export interface CppAtlasResponse {
   ok: boolean;
   total: number;
   facets: CppStyleFacets;
+  sprite?: CppSpriteSheetSpec;
   items: CppStyleSummary[];
 }
 

@@ -173,6 +173,12 @@ def test_cpp_styles_api_routes():
     assert atlas_json["total"] == 630
     assert len(atlas_json["items"]) == 630
     assert "facets" in atlas_json
+    assert atlas_json["sprite"]["url"] == "/api/cpp-styles/sprite-sheet"
+
+    r_sheet = client.get("/api/cpp-styles/sprite-sheet")
+    assert r_sheet.status_code == 200
+    assert r_sheet.headers["content-type"].startswith("image/webp")
+    assert len(r_sheet.content) > 50_000
 
     r_similar = client.get("/api/cpp-styles/503/similar?limit=6")
     assert r_similar.status_code == 200

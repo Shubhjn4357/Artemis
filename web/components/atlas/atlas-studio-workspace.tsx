@@ -189,6 +189,7 @@ export function AtlasStudioWorkspace() {
       ) : isSpatialSurface ? (
         <AtlasSpatialCanvas
           items={atlas.filteredItems}
+          spriteSheet={atlas.spriteSheet}
           surface={atlas.surface === "grid" ? "globe" : atlas.surface}
           groupOrder={atlas.groupOrder}
           motionEnabled={atlas.motionEnabled}
@@ -202,6 +203,7 @@ export function AtlasStudioWorkspace() {
       ) : (
         <AtlasGrid
           items={atlas.filteredItems}
+          spriteSheet={atlas.spriteSheet}
           groupOrder={atlas.groupOrder}
           bookmarksOnly={atlas.bookmarksOnly}
           bookmarkSet={atlas.bookmarkSet}

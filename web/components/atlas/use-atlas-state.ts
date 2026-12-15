@@ -7,6 +7,7 @@ import {
   AtlasSurfaceMode,
   CppAtlasResponse,
   CppFacetFilterState,
+  CppSpriteSheetSpec,
   CppStatusInfo,
   CppStyleFacets,
   CppStyleSummary,
@@ -42,6 +43,7 @@ export function useAtlasState() {
     colour: [],
   });
   const [statusInfo, setStatusInfo] = useState<CppStatusInfo | null>(null);
+  const [spriteSheet, setSpriteSheet] = useState<CppSpriteSheetSpec | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,6 +75,7 @@ export function useAtlasState() {
         if (active && atlasJson.ok) {
           setItems(atlasJson.items);
           setFacets(atlasJson.facets);
+          setSpriteSheet(atlasJson.sprite ?? null);
         }
         if (active && statusRes.ok) {
           const st = (await statusRes.json()) as CppStatusInfo;
@@ -233,6 +236,7 @@ export function useAtlasState() {
     items,
     filteredItems,
     facets,
+    spriteSheet,
     statusInfo,
     loading,
     error,

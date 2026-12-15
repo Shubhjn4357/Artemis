@@ -5,9 +5,11 @@ import { Bookmark } from "lucide-react";
 import {
   AtlasGroupOrder,
   AtlasSurfaceMode,
+  CppSpriteSheetSpec,
   CppStyleSummary,
   formatStyleNumber,
 } from "@/lib/cpp-styles-types";
+import { getBackendUrl } from "@/lib/backend-url-client";
 import {
   ProjectedNode,
   buildSpatialLayout,
@@ -17,6 +19,7 @@ import {
 
 interface AtlasSpatialCanvasProps {
   items: CppStyleSummary[];
+  spriteSheet: CppSpriteSheetSpec | null;
   surface: Exclude<AtlasSurfaceMode, "grid">;
   groupOrder: AtlasGroupOrder;
   motionEnabled: boolean;
@@ -30,6 +33,7 @@ interface AtlasSpatialCanvasProps {
 
 export function AtlasSpatialCanvas({
   items,
+  spriteSheet,
   surface,
   groupOrder,
   motionEnabled,
@@ -41,7 +45,7 @@ export function AtlasSpatialCanvas({
   onZoomChange,
 }: AtlasSpatialCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const imagesRef = useRef<Map<number, HTMLImageElement>>(new Map());
+  const spriteImgRef = useRef<HTMLImageElement | null>(null);
   const projectedRef = useRef<ProjectedNode[]>([]);
 
   const [hovered, setHovered] = useState<{ item: CppStyleSummary; x: number; y: number; w: number } | null>(null);
@@ -71,33 +75,16 @@ export function AtlasSpatialCanvas({
   );
 
   useEffect(() => {
-    const cache = imagesRef.current;
-    let cancelled = false;
-    // Load middle-of-sphere / visible equator styles first so the front globe populates immediately
-    const prioritized = [...items].sort((a, b) => Math.abs(a.number - 315) - Math.abs(b.number - 315));
-    let idx = 0;
-    const batchSize = 20;
-
-    const loadNext = () => {
-      if (cancelled || idx >= prioritized.length) return;
-      const end = Math.min(prioritized.length, idx + batchSize);
-      for (let i = idx; i < end; i++) {
-        const item = prioritized[i];
-        if (!cache.has(item.number)) {
-          const img = new Image();
-          img.decoding = "async";
-          img.src = getThumbSrc(item);
-          cache.set(item.number, img);
-        }
-      }
-      idx = end;
-      if (idx < prioritized.length) window.setTimeout(loadNext, 75);
-    };
-    loadNext();
+    if (!spriteSheet) return;
+    const base = getBackendUrl().replace(/\/$/, "");
+    const img = new Image();
+    img.decoding = "async";
+    img.src = `${base}${spriteSheet.url}`;
+    spriteImgRef.current = img;
     return () => {
-      cancelled = true;
+      spriteImgRef.current = null;
     };
-  }, [items]);
+  }, [spriteSheet]);
 
   const hitTest = useCallback((clientX: number, clientY: number): ProjectedNode | null => {
     const canvas = canvasRef.current;
@@ -155,7 +142,8 @@ export function AtlasSpatialCanvas({
           viewRef.current,
           motionEnabled,
           zoom,
-          imagesRef.current,
+          spriteImgRef.current,
+          spriteSheet,
           bookmarkSet
         );
       }
@@ -164,7 +152,7 @@ export function AtlasSpatialCanvas({
 
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [layoutPoints, surface, motionEnabled, zoom, bookmarkSet]);
+  }, [layoutPoints, spriteSheet, surface, motionEnabled, zoom, bookmarkSet]);
 
   return (
     <div className="atlas-stage-vignette relative h-dvh w-full overflow-hidden select-none">

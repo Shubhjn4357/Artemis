@@ -1,6 +1,7 @@
 import {
   AtlasGroupOrder,
   AtlasSurfaceMode,
+  CppSpriteSheetSpec,
   CppStyleSummary,
   getStyleGroupValue,
 } from "@/lib/cpp-styles-types";
@@ -102,7 +103,8 @@ export function renderSpatialFrame(
   st: CanvasViewState,
   motionEnabled: boolean,
   zoom: number,
-  images: Map<number, HTMLImageElement>,
+  spriteImg: HTMLImageElement | null,
+  spriteSpec: CppSpriteSheetSpec | null,
   bookmarkSet: Set<number>
 ): ProjectedNode[] {
   const useGlobe = surface === "globe" && layoutPoints.length >= 24;
@@ -172,9 +174,21 @@ export function renderSpatialFrame(
     ctx.roundRect(x0, y0, node.sw, node.sh, r);
     ctx.clip();
 
-    const img = images.get(node.item.number);
-    if (img && img.complete && img.naturalWidth > 0) {
-      ctx.drawImage(img, x0, y0, node.sw, node.sh);
+    if (spriteImg && spriteSpec && spriteImg.complete && spriteImg.naturalWidth > 0 && node.item.number >= 1) {
+      const idx = node.item.number - 1;
+      const col = idx % spriteSpec.cols;
+      const row = Math.floor(idx / spriteSpec.cols);
+      ctx.drawImage(
+        spriteImg,
+        col * spriteSpec.tile_w,
+        row * spriteSpec.tile_h,
+        spriteSpec.tile_w,
+        spriteSpec.tile_h,
+        x0,
+        y0,
+        node.sw,
+        node.sh
+      );
     } else {
       ctx.fillStyle = node.item.palette[0] ?? "#1b1b20";
       ctx.fillRect(x0, y0, node.sw, node.sh);

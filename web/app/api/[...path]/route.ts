@@ -64,10 +64,23 @@ function pickProxyTimeoutMs(method: string, subPath: string): number {
   if (method === "POST" || method === "PATCH" || method === "PUT") {
     return 45_000;
   }
-  if (low.startsWith("media/")) {
+  if (low.startsWith("media/") || low.startsWith("cpp-styles/")) {
     return 120_000;
   }
-  return 15_000;
+  return 30_000;
+}
+
+function isPublicReadOnlyPath(method: string, subPath: string): boolean {
+  if (method !== "GET" && method !== "HEAD") return false;
+  const low = subPath.toLowerCase();
+  return (
+    low.startsWith("cpp-styles") ||
+    low.startsWith("voices/") ||
+    low.startsWith("captions/") ||
+    low.startsWith("media/") ||
+    low === "status" ||
+    low === "health"
+  );
 }
 
 const BACKEND_BRIDGE_JWT_TTL_SECONDS = 300;
@@ -157,19 +170,23 @@ async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ pa
     }
   });
 
+  const method = req.method;
+  const isPublicGet = isPublicReadOnlyPath(method, subPath);
+
   let bridgeAuth: BridgeAuthState = "no-secret";
-  try {
-    const bridge = await mintBackendBridgeJwt(req);
-    bridgeAuth = bridge.state;
-    if (bridge.token && !headers.has("authorization")) {
-      headers.set("authorization", `Bearer ${bridge.token}`);
+  if (!isPublicGet) {
+    try {
+      const bridge = await mintBackendBridgeJwt(req);
+      bridgeAuth = bridge.state;
+      if (bridge.token && !headers.has("authorization")) {
+        headers.set("authorization", `Bearer ${bridge.token}`);
+      }
+    } catch {
+      // Session bridging is best-effort and must never break proxying.
+      bridgeAuth = "mint-error";
     }
-  } catch {
-    // Session bridging is best-effort and must never break proxying.
-    bridgeAuth = "mint-error";
   }
 
-  const method = req.method;
   const isBodyAllowed = method !== "GET" && method !== "HEAD";
   const contentType = (req.headers.get("content-type") || "").toLowerCase();
   const isMultipart = contentType.includes("multipart/form-data");
@@ -196,7 +213,7 @@ async function proxyRequest(req: NextRequest, { params }: { params: Promise<{ pa
         redirect: "manual",
         ...(isMultipart && streamBody ? { duplex: "half" as const } : {}),
         signal: AbortSignal.timeout(timeoutMs),
-        cache: "no-store",
+        cache: isPublicGet && subPath.startsWith("cpp-styles/") ? "force-cache" : "no-store",
       };
       const response = await fetch(targetUrl, fetchInit);
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from src.cpp_3d_styles.atlas_queries import (
     find_similar_cpp_styles,
     get_cpp_atlas_catalog,
+    get_cpp_sprite_sheet_path,
     get_cpp_style_source,
 )
 from src.cpp_3d_styles.catalog import (

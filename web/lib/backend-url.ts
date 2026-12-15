@@ -14,7 +14,7 @@ export const BACKEND_URL_SETTING_KEY = "backend_url";
 
 let _cachedDbBackendUrl: string | null = null;
 let _cachedDbBackendTs = 0;
-const BACKEND_CACHE_TTL_MS = 10_000;
+const BACKEND_CACHE_TTL_MS = 60_000;
 
 /**
  * Immediately clears or refreshes the in-process backend URL cache after Settings changes.
@@ -71,30 +71,34 @@ export async function resolveBackendUrl(req?: NextRequest | Request): Promise<st
     }
   }
 
-  if (_cachedDbBackendUrl && Date.now() - _cachedDbBackendTs < BACKEND_CACHE_TTL_MS) {
-    return _cachedDbBackendUrl;
-  }
-
-  try {
-    await ensureDatabase();
-    const { systemSettings } = activeSchema;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const database = db as any;
-    const rows = await database
-      .select()
-      .from(systemSettings)
-      .where(eq(systemSettings.key, BACKEND_URL_SETTING_KEY))
-      .limit(1);
-    if (rows?.[0]?.value) {
-      const check = validateBackendUrl(rows[0].value);
-      if (check.valid) {
-        _cachedDbBackendUrl = check.url;
-        _cachedDbBackendTs = Date.now();
-        return check.url;
+  if (_cachedDbBackendTs > 0 && Date.now() - _cachedDbBackendTs < BACKEND_CACHE_TTL_MS) {
+    if (_cachedDbBackendUrl) return _cachedDbBackendUrl;
+  } else {
+    try {
+      await ensureDatabase();
+      const { systemSettings } = activeSchema;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const database = db as any;
+      const rows = await database
+        .select()
+        .from(systemSettings)
+        .where(eq(systemSettings.key, BACKEND_URL_SETTING_KEY))
+        .limit(1);
+      if (rows?.[0]?.value) {
+        const check = validateBackendUrl(rows[0].value);
+        if (check.valid) {
+          _cachedDbBackendUrl = check.url;
+          _cachedDbBackendTs = Date.now();
+          return check.url;
+        }
       }
+      _cachedDbBackendUrl = null;
+      _cachedDbBackendTs = Date.now();
+    } catch {
+      // DB may be unavailable in some edge/test contexts; fall through to env
+      _cachedDbBackendUrl = null;
+      _cachedDbBackendTs = Date.now();
     }
-  } catch {
-    // DB may be unavailable in some edge/test contexts; fall through to env
   }
 
   const envUrl =

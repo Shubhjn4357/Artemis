@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import { Bookmark, Search } from "lucide-react";
 import {
   AtlasGroupOrder,
+  CppSpriteSheetSpec,
   CppStyleSummary,
   formatStyleNumber,
   getStyleGroupValue,
@@ -12,6 +13,7 @@ import { getBackendUrl } from "@/lib/backend-url-client";
 
 interface AtlasGridProps {
   items: CppStyleSummary[];
+  spriteSheet: CppSpriteSheetSpec | null;
   groupOrder: AtlasGroupOrder;
   bookmarksOnly: boolean;
   bookmarkSet: Set<number>;
@@ -33,6 +35,7 @@ const CLUSTER_KEYS = new Set<AtlasGroupOrder>([
 
 export function AtlasGrid({
   items,
+  spriteSheet,
   groupOrder,
   bookmarksOnly,
   bookmarkSet,
@@ -107,14 +110,28 @@ export function AtlasGrid({
                     className="relative aspect-video w-full overflow-hidden rounded-lg bg-[#0d0e0c] text-left ring-1 ring-white/10 transition hover:ring-[#ffdb86]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffdb86]"
                     aria-label={`${formatStyleNumber(item.number)} · ${item.name}`}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`${baseUrl}${item.still_url}`}
-                      alt={item.description || item.name}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                    />
+                    {spriteSheet ? (
+                      <div
+                        role="img"
+                        aria-label={item.description || item.name}
+                        className="h-full w-full transition duration-300 group-hover:scale-[1.03]"
+                        style={{
+                          backgroundImage: `url("${baseUrl}${spriteSheet.url}")`,
+                          backgroundSize: `${spriteSheet.cols * 100}% ${spriteSheet.rows * 100}%`,
+                          backgroundPosition: `${(((item.number - 1) % spriteSheet.cols) / Math.max(1, spriteSheet.cols - 1)) * 100}% ${(Math.floor((item.number - 1) / spriteSheet.cols) / Math.max(1, spriteSheet.rows - 1)) * 100}%`,
+                          backgroundRepeat: "no-repeat",
+                        }}
+                      />
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={`${baseUrl}${item.still_url}`}
+                        alt={item.description || item.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                      />
+                    )}
                   </button>
 
                   <button

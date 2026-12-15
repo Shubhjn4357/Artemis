@@ -126,6 +126,36 @@ def _find_thumbnail(stem: str) -> Optional[str]:
     return next((str(OUTPUT_DIR / n) for n in names if (OUTPUT_DIR / n).exists()), None)
 
 
+_CLIP_DURATION_CACHE: Dict[tuple[str, int, int], float] = {}
+_CLIP_CACHE_LOCK = threading.Lock()
+
+
+def _cached_clip_duration(mp4: Path) -> float:
+    """Return cached video duration keyed by (path, mtime_ns, size) to avoid repeated FUSE reads."""
+    try:
+        st = mp4.stat()
+        key = (str(mp4), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return 58.0
+    with _CLIP_CACHE_LOCK:
+        if key in _CLIP_DURATION_CACHE:
+            return _CLIP_DURATION_CACHE[key]
+    dur = 58.0
+    try:
+        import cv2
+        cap = cv2.VideoCapture(str(mp4))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        cnt = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+        cap.release()
+        if cnt > 0:
+            dur = round(cnt / fps, 2)
+    except (OSError, ImportError, RuntimeError):
+        pass
+    with _CLIP_CACHE_LOCK:
+        _CLIP_DURATION_CACHE[key] = dur
+    return dur
+
+
 def list_studio_clips() -> List[Dict[str, Any]]:
     """Scans ./output/ and ./workspace/ for generated video clips and metadata."""
     clips = []
@@ -201,6 +231,23 @@ def list_studio_clips() -> List[Dict[str, Any]]:
             pass
 
     # 2. Check general standalone MP4 outputs in ./output/ (skipping packs and duplicates)
+    report_file = WORKSPACE_DIR / "viral_report.json"
+    default_hook_title = "VIRAL VIDEO"
+    default_score = 80
+    default_pacing_wpm = 150.0
+    if report_file.exists():
+        try:
+            with open(report_file, "r", encoding="utf-8") as f:
+                rep = json.load(f)
+                default_score = rep.get("hook_strength_score", 80)
+                default_pacing_wpm = rep.get("pacing_wpm", 150.0)
+                if rep.get("suggested_titles"):
+                    default_hook_title = rep["suggested_titles"][0][:45]
+        except (OSError, ValueError):
+            pass
+
+    t_text = " ".join(w["word"] for w in words) if words else ""
+
     for mp4 in OUTPUT_DIR.glob("**/*.mp4"):
         if mp4.parent.name.endswith("_shorts_pack"):
             continue
@@ -210,34 +257,11 @@ def list_studio_clips() -> List[Dict[str, Any]]:
         # Skip if flat name matches an existing pack clip id
         if any(c.get("id", "").endswith(mp4.stem) or mp4.stem.endswith(c.get("id", "")) for c in clips):
             continue
-        report_file = WORKSPACE_DIR / "viral_report.json"
-        hook_title = "VIRAL VIDEO"
-        score = 80
-        pacing_wpm = 150.0
-        if report_file.exists():
-            try:
-                with open(report_file, "r", encoding="utf-8") as f:
-                    rep = json.load(f)
-                    score = rep.get("hook_strength_score", 80)
-                    pacing_wpm = rep.get("pacing_wpm", 150.0)
-                    if rep.get("suggested_titles"):
-                        hook_title = rep["suggested_titles"][0][:45]
-            except Exception:
-                pass
-
+        hook_title = default_hook_title
+        score = default_score
+        pacing_wpm = default_pacing_wpm
         thumb_path = _find_thumbnail(mp4.stem)
-        t_text = " ".join(w["word"] for w in words) if words else ""
-        clip_dur = 58.0
-        try:
-            import cv2
-            _cap = cv2.VideoCapture(str(mp4))
-            _fps = _cap.get(cv2.CAP_PROP_FPS) or 30.0
-            _cnt = _cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
-            _cap.release()
-            if _cnt > 0:
-                clip_dur = round(_cnt / _fps, 2)
-        except Exception:
-            pass
+        clip_dur = _cached_clip_duration(mp4)
 
         clips.append({
             "id": mp4.stem,

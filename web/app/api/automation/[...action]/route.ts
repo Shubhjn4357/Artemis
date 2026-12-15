@@ -50,8 +50,8 @@ async function proxyAutomation(
     const timeoutMs = subPath.includes("benchmark") || subPath.includes("analyze")
       ? 45_000
       : method === "GET"
-        ? 6_000
-        : 20_000;
+        ? 20_000
+        : 30_000;
     const upstream = await fetch(target, {
       method,
       headers: {

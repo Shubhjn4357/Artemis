@@ -8,7 +8,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from src.config import WORKSPACE_DIR
 from src.cpp_3d_styles.catalog import (
+    STILLS_DIR,
     _format_summary,
     _open_db,
     _read_recipe_by_number,
@@ -16,6 +18,43 @@ from src.cpp_3d_styles.catalog import (
     get_cpp_facets,
     get_cpp_style,
 )
+
+SPRITE_COLS = 21
+SPRITE_ROWS = 30
+SPRITE_TILE_W = 128
+SPRITE_TILE_H = 72
+
+
+def get_cpp_sprite_sheet_path() -> Path:
+    """Build (once) and return the cached 21x30 WebP sprite sheet of all 630 C++ 3D style stills."""
+    WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
+    sheet_path = WORKSPACE_DIR / "cpp3d_sprite_sheet_v1.webp"
+    if sheet_path.is_file() and sheet_path.stat().st_size > 10_000:
+        return sheet_path
+
+    from PIL import Image
+
+    sheet_w = SPRITE_COLS * SPRITE_TILE_W
+    sheet_h = SPRITE_ROWS * SPRITE_TILE_H
+    canvas = Image.new("RGB", (sheet_w, sheet_h), (13, 14, 12))
+    for num in range(1, SPRITE_COLS * SPRITE_ROWS + 1):
+        still = STILLS_DIR / f"{num}.webp"
+        if not still.is_file():
+            continue
+        idx = num - 1
+        col = idx % SPRITE_COLS
+        row = idx // SPRITE_COLS
+        try:
+            with Image.open(still) as im:
+                tile = im.convert("RGB").resize((SPRITE_TILE_W, SPRITE_TILE_H), Image.Resampling.LANCZOS)
+                canvas.paste(tile, (col * SPRITE_TILE_W, row * SPRITE_TILE_H))
+        except OSError:
+            continue
+
+    tmp_path = sheet_path.with_suffix(".tmp.webp")
+    canvas.save(tmp_path, format="WEBP", quality=75, method=4)
+    tmp_path.replace(sheet_path)
+    return sheet_path
 
 
 @lru_cache(maxsize=1)
@@ -48,6 +87,13 @@ def get_cpp_atlas_catalog() -> Dict[str, Any]:
     return {
         "total": len(items),
         "facets": get_cpp_facets(),
+        "sprite": {
+            "url": "/api/cpp-styles/sprite-sheet",
+            "cols": SPRITE_COLS,
+            "rows": SPRITE_ROWS,
+            "tile_w": SPRITE_TILE_W,
+            "tile_h": SPRITE_TILE_H,
+        },
         "items": items,
     }
 

@@ -10,6 +10,7 @@ from src.config import OUTPUT_DIR, WORKSPACE_DIR
 from src.cpp_3d_styles.atlas_queries import (
     find_similar_cpp_styles,
     get_cpp_atlas_catalog,
+    get_cpp_sprite_sheet_path,
     get_cpp_style_source,
 )
 from src.cpp_3d_styles.catalog import (
@@ -42,6 +43,17 @@ async def get_cpp_atlas():
     """Return all 630 style summaries and facets for the full-bleed spatial atlas."""
     atlas = await asyncio.to_thread(get_cpp_atlas_catalog)
     return {"ok": True, **atlas}
+
+
+@cpp_styles_router.get("/sprite-sheet")
+async def get_cpp_sprite_sheet():
+    """Serve the packed 21x30 WebP sprite sheet covering all 630 styles in a single HTTP request."""
+    sheet_path = await asyncio.to_thread(get_cpp_sprite_sheet_path)
+    return FileResponse(
+        path=str(sheet_path),
+        media_type="image/webp",
+        headers={"Cache-Control": "public, max-age=86400, immutable"},
+    )
 
 
 @cpp_styles_router.get("/facets")

@@ -30,7 +30,10 @@ export async function GET(req: NextRequest) {
     // Fallback: discover rendered studio clips directly from backend
     try {
       const backendBase = await resolveBackendUrl(req);
-    const pyRes = await fetch(`${backendBase}/api/clips`);
+      const pyRes = await fetch(`${backendBase}/api/clips`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      });
       if (pyRes.ok) {
         const pyData = await pyRes.json();
         const rawClips = Array.isArray(pyData.clips) ? pyData.clips : [];
