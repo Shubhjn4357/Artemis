@@ -129,25 +129,35 @@ def _detect_storytelling(prompt: str, direction: str) -> Tuple[str, str, str]:
 
 
 def select_production_engine(prompt: str, direction: str, preferred_engine: str = "auto", visual_style_id: str = "auto") -> Tuple[str, str]:
-    """Select the most suitable engine adapter based on creative requirements and local tools."""
-    valid = {"remotion", "blender", "threejs", "canvas", "ai_video", "hybrid"}
+    """Select the most suitable engine adapter; defaults permanently to Cpp3DEngine when available."""
+    valid = {"cpp3d", "remotion", "blender", "threejs", "canvas", "ai_video", "hybrid"}
     pref = (preferred_engine or "auto").strip().lower()
+    if pref == "lumreels":
+        pref = "cpp3d"
     if pref in valid:
         return pref, f"Explicitly requested '{pref}' engine by user."
 
-    if str(visual_style_id or "").strip().lower() == "hybrid_2d_3d_story":
-        return "hybrid", "The selected 2D Cast · 3D World recipe routes to the local 3D stage with a synchronized 2D/Canvas overlay path."
+    from src.cpp_3d_styles.compiler import find_cpp_compiler
+
+    cpp_ready = find_cpp_compiler() is not None
+    style_low = str(visual_style_id or "").strip().lower()
+    if style_low.startswith("cpp_"):
+        return "cpp3d", f"Selected C++20 3D Styles engine for '{style_low}'."
 
     p = prompt.lower()
-    if any(k in p for k in ("2d", "whiteboard", "diagram", "vector", "minimal", "math", "quantum")):
-        return "canvas", "Clean procedural 2D illustration & scientific diagram animation suits CanvasEngine."
-    if any(k in p for k in ("3d", "black hole", "space", "smartwatch", "product", "isometric", "world")):
-        if any(k in p for k in ("diagram", "hud", "caption", "mixed", "2d", "hinglish")):
-            return "hybrid", "Combines 3D world staging with 2D Canvas diagrams/HUD overlays."
-        return "hybrid", "Offline hybrid route selected; 3D assets can be authored with Forma and the rendered timeline uses the local Canvas compositor."
     if any(k in p for k in ("anime", "ai video", "text-to-video", "image-to-video")):
         return "ai_video", "Generative character/environment style suits AIVideoEngine."
-    return "canvas", "Defaulting to the runnable local Canvas renderer for versatile, API-free storytelling."
+
+    if cpp_ready:
+        return "cpp3d", "Primary C++20 3D Styles engine selected for procedural software-rasterized 3D production."
+
+    if style_low == "hybrid_2d_3d_story":
+        return "hybrid", "Fallback 2D Cast · 3D World route (no local C++20 compiler detected)."
+    if any(k in p for k in ("2d", "whiteboard", "diagram", "vector", "minimal", "math", "quantum")):
+        return "canvas", "Fallback 2D Canvas renderer (no local C++20 compiler detected)."
+    if any(k in p for k in ("3d", "black hole", "space", "smartwatch", "product", "isometric", "world")):
+        return "hybrid", "Fallback hybrid route (no local C++20 compiler detected)."
+    return "canvas", "Fallback local Canvas renderer (no local C++20 compiler detected)."
 
 
 def derive_visual_identity(direction: str, engine: str) -> VisualIdentity:
@@ -169,13 +179,14 @@ def derive_visual_identity(direction: str, engine: str) -> VisualIdentity:
     }
     head_f, body_f, mono_f = typo_map.get(direction, ("Inter", "Inter", "JetBrains Mono"))
     anim_cat = {
+        "cpp3d": "3d_cpp_procedural_rasterizer",
         "canvas": "2d_procedural_vector",
         "threejs": "3d_realtime_webgl",
         "blender": "3d_cinematic_path_traced",
         "remotion": "motion_graphics_react",
         "ai_video": "ai_generative_hybrid",
         "hybrid": "hybrid_3d_and_2d_canvas",
-    }.get(engine, "hybrid_3d_and_2d_canvas")
+    }.get(engine, "3d_cpp_procedural_rasterizer")
 
     return VisualIdentity(
         art_direction=direction.replace("_", " ").title(),
@@ -241,6 +252,26 @@ def classify_and_plan(
         assumptions=[f"Defaulted resolution to {w}x{h} @ {fps}fps for {plat}"],
     )
     visual_identity = derive_visual_identity(direction, engine)
+    try:
+        from src.cpp_3d_styles.catalog import resolve_cpp_style_id
+        cpp_style = resolve_cpp_style_id(request.visual_style_id, prompt=request.prompt, genre=genre)
+        if selected_style.startswith("cpp_") and cpp_style.get("palette"):
+            pal = cpp_style["palette"]
+            visual_identity.art_direction = f"C++3D #{cpp_style['number']} · {cpp_style['name']}"
+            visual_identity.color_tokens = {
+                **visual_identity.color_tokens,
+                "background": pal[0],
+                "surface": pal[1] if len(pal) > 1 else pal[0],
+                "primary": pal[2] if len(pal) > 2 else pal[0],
+                "accent": pal[3] if len(pal) > 3 else pal[-1],
+                "text_primary": pal[4] if len(pal) > 4 else "#F8FAFC",
+            }
+            if cpp_style.get("light"):
+                visual_identity.lighting_model = str(cpp_style["light"])
+            if cpp_style.get("camera"):
+                visual_identity.camera_language = str(cpp_style["camera"])
+    except Exception:
+        cpp_style = None
     storyboard = build_universal_storyboard(
         brief,
         visual_identity,
@@ -248,6 +279,10 @@ def classify_and_plan(
         request=request,
         prepared_plan=prepared_plan,
     )
+    if cpp_style:
+        storyboard.project["cpp_style_id"] = cpp_style["style_id"]
+        storyboard.project["cpp_style_number"] = cpp_style["number"]
+        storyboard.project["cpp_style_name"] = cpp_style["name"]
     return brief, visual_identity, storyboard
 
 

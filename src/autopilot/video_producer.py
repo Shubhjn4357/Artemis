@@ -443,18 +443,20 @@ def produce_vertical_reel(
     job_id: str,
     progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
-    """Produces a template-styled 30fps H.264/AAC MP4 video locked to MasterTimeline & Character Bible."""
-    # The selected hybrid story recipe is an explicit code-rendering request:
-    # render its flat cast inside the reusable Three.js world rather than
-    # silently substituting the legacy 2D card track or a paid video model.
+    """Produces a template-styled 24/30fps H.264/AAC MP4 video via the permanent C++20 3D Styles engine."""
     style_id_raw = str(story_plan.get("visual_style") or story_plan.get("format_type") or "").strip().lower()
     explicit_video_model = str(story_plan.get("video_model") or "auto").strip().lower()
-    use_threejs_only = style_id_raw == "hybrid_2d_3d_story"
-    use_lumreels = (not use_threejs_only) and explicit_video_model not in {"wan_2_2", "wan2.2", "ltx"}
-    if use_lumreels or use_threejs_only:
+    use_external_diffusion = explicit_video_model in {"wan_2_2", "wan2.2", "ltx"}
+    if not use_external_diffusion:
+        from src.autopilot.voice_synthesizer import synthesize_story_voiceover
+        from src.cpp_3d_styles.catalog import resolve_cpp_style_id
+        from src.universal_studio.engines.cpp3d_engine import Cpp3DEngine
         from src.universal_studio.engines.threejs_engine import ThreeJsEngine
         from src.universal_studio.planner import classify_and_plan
         from src.universal_studio.schemas import StudioProjectRequest
+
+        cpp_engine = Cpp3DEngine()
+        use_cpp3d = cpp_engine.is_available()
 
         aspect_ratio = str(story_plan.get("aspect_ratio") or "9:16")
         language = str(story_plan.get("language") or "en")
@@ -465,8 +467,8 @@ def produce_vertical_reel(
             aspect_ratio=aspect_ratio,
             duration_sec=int(story_plan.get("total_duration_sec") or 42),
             language=language,
-            preferred_engine="lumreels" if use_lumreels else "threejs",
-            visual_style_id=style_id_raw or "hybrid_2d_3d_story",
+            preferred_engine="cpp3d" if use_cpp3d else "threejs",
+            visual_style_id=style_id_raw or "cpp_auto",
             character_preset=str(story_plan.get("character_preset") or "paper_billions_hero"),
             character_guidance=str(story_plan.get("character_profile") or ""),
             story_mode=str(story_plan.get("story_mode") or "auto"),
@@ -474,29 +476,32 @@ def produce_vertical_reel(
         )
         brief, visual_identity, storyboard = classify_and_plan(request, prepared_plan=story_plan)
         engine_project_dir = WORKSPACE_DIR / "studio_projects" / brief.project_id
-        if use_lumreels:
-            from src.autopilot.voice_synthesizer import synthesize_story_voiceover
-            from src.universal_studio.engines.lumreels_engine import LumReelsEngine
-            from src.universal_studio.lumreels import build_lumreels_scene_html, extract_lumreels_timing
-
-            tpl_id = style_id_raw.replace("lumreels_", "") or "049"
-            target_dur = float(brief.target_duration_sec or story_plan.get("total_duration_sec") or 45.0)
-            timing = extract_lumreels_timing(story_plan, target_duration_sec=target_dur)
+        if use_cpp3d:
+            cpp_style = resolve_cpp_style_id(style_id_raw, prompt=request.prompt, genre=brief.genre)
+            storyboard.project["cpp_style_id"] = cpp_style["style_id"]
             audio_out = engine_project_dir / "voiceover.wav"
             voice_res = synthesize_story_voiceover(story_plan, audio_out, [language])
             if voice_res.get("ok") and not voice_res.get("fallback") and audio_out.exists():
-                storyboard.project["lumreels_audio_path"] = str(audio_out)
-            storyboard.project["lumreels_mood"] = "suspense"
-            storyboard.project["lumreels_hook_sec"] = timing["hook_sec"]
-            storyboard.project["lumreels_twist_sec"] = timing["twist_sec"]
-            storyboard.project["lumreels_scene_html"] = build_lumreels_scene_html(
-                story_plan,
-                template_id=tpl_id,
-                target_duration_sec=target_dur,
-            )
-            engine = LumReelsEngine()
+                storyboard.project["cpp3d_audio_path"] = str(audio_out)
+            scenes = story_plan.get("scenes") or []
+            if scenes and story_plan.get("subtitles_enabled", True) is not False:
+                ass_out = build_animated_ass_subtitles(
+                    scenes,
+                    engine_project_dir / "captions.ass",
+                    play_res_x=brief.width or 1080,
+                    play_res_y=brief.height or 1920,
+                    caption_style_id=str(story_plan.get("caption_style_id") or "kinetic_yellow_pop"),
+                )
+                if ass_out.exists():
+                    storyboard.project["cpp3d_ass_path"] = str(ass_out)
+            engine = cpp_engine
+            actual_eng = "cpp3d_software_rasterizer"
+            model_label = cpp_style["style_id"]
         else:
             engine = ThreeJsEngine()
+            actual_eng = "threejs_webgl"
+            model_label = "local_procedural_world"
+
         if not engine.is_available():
             raise RuntimeError("The selected renderer is unavailable: " + ", ".join(engine.missing_dependencies()))
         rendered = engine.render(engine_project_dir, brief, visual_identity, storyboard)
@@ -507,7 +512,6 @@ def produce_vertical_reel(
         final_mp4 = OUTPUT_DIR / f"nexus_{job_id}.mp4"
         if Path(rendered.output_path).resolve() != final_mp4.resolve():
             shutil.copy2(rendered.output_path, final_mp4)
-        actual_eng = "lumreels_playwright_pipe" if use_lumreels else "threejs_webgl"
         return {
             "artifact_id": f"art-{uuid.uuid4().hex[:8]}",
             "file_path": str(final_mp4),
@@ -515,7 +519,7 @@ def produce_vertical_reel(
             "height": rendered.height or brief.height,
             "duration_seconds": rendered.duration_sec or brief.target_duration_sec,
             "asset_ids": [],
-            "model_history": [{"scene_id": scene.id, "actual_engine": actual_eng, "model_id": "local_procedural_world", "status": "rendered"} for scene in storyboard.scenes],
+            "model_history": [{"scene_id": scene.id, "actual_engine": actual_eng, "model_id": model_label, "status": "rendered"} for scene in storyboard.scenes],
             "render_metadata": rendered.metadata,
         }
 

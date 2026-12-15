@@ -65,6 +65,8 @@ def route_shot_provider(
 
     # User explicit provider preference if available and affordable
     pref_map = {
+        "cpp3d": "cpp3d",
+        "cpp_3d": "cpp3d",
         "raea": "raea_engine",
         "raea_engine": "raea_engine",
         "shinyobjectz/raea": "raea_engine",
@@ -84,15 +86,15 @@ def route_shot_provider(
     if preferred_model in pref_map and pref_map[preferred_model] in provs:
         ordered_candidates.append(pref_map[preferred_model])
 
-    # Prefer configured, runnable engines; local Wan is the no-cost diffusion route.
+    # Prefer configured, runnable engines; C++20 3D Styles is the primary offline engine.
     if role == "character_closeup":
-        rank = ["seedance_2_5", "kling_4_0", "minimax_h3", "wan_2_2", "ltx_25", "character_keyframe_animator"]
+        rank = ["seedance_2_5", "kling_4_0", "minimax_h3", "wan_2_2", "ltx_25", "cpp3d", "character_keyframe_animator"]
     elif role == "complex_transformation":
-        rank = ["seedance_2_5", "kling_4_0", "ltx_25", "minimax_h3", "pi_h3", "ltx_distilled", "wan_2_2", "character_keyframe_animator"]
+        rank = ["seedance_2_5", "kling_4_0", "ltx_25", "minimax_h3", "pi_h3", "ltx_distilled", "wan_2_2", "cpp3d", "character_keyframe_animator"]
     elif role == "continuity_extension":
-        rank = ["seedance_2_5", "kling_4_0", "wan_2_2", "minimax_h3", "ltx_25", "character_keyframe_animator"]
+        rank = ["seedance_2_5", "kling_4_0", "wan_2_2", "minimax_h3", "ltx_25", "cpp3d", "character_keyframe_animator"]
     else:
-        rank = ["seedance_2_5", "ltx_25", "pi_h3", "ltx_distilled", "wan_2_2", "minimax_h3", "character_keyframe_animator"]
+        rank = ["seedance_2_5", "ltx_25", "pi_h3", "ltx_distilled", "wan_2_2", "minimax_h3", "cpp3d", "character_keyframe_animator"]
 
     for cid in rank:
         if cid not in ordered_candidates:
@@ -177,7 +179,7 @@ def execute_shot_with_fallback(
         f"{shot.camera.shot_type.replace('_', ' ')} shot ({shot.camera.lens_look}), {bible.canonical_prompt_block}; "
         f"{shot.character.action} (visibility: {shot.character.visibility_state}); "
         f"inside {shot.environment.location} ({shot.environment.time_of_day}, {shot.environment.lighting}); "
-        f"camera {shot.camera.movement.replace('_', ' ')} ({shot.camera.direction}), {style_id.replace('_', ' ')}."
+        f"camera {shot.camera.movement.replace('_', ' ')} ({shot.camera.direction}), {style_id}."
     )
     req = VideoGenerationRequest(
         shot_id=shot.scene_id,

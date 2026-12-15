@@ -114,3 +114,35 @@ export function getBackendRequestHeaders(extra?: HeadersInit): Record<string, st
   }
   return out;
 }
+
+/**
+ * Returns empty string so `/api/...` requests flow through the Next.js proxy with auth bridging,
+ * or the user's explicit client backend override when set.
+ */
+export function getBackendUrl(): string {
+  return getClientBackendUrl() ?? "";
+}
+
+/**
+ * Stores or clears a user-configured backend URL override in localStorage.
+ */
+export function setBackendUrl(raw: string): UrlValidationResult {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) {
+    setClientBackendUrl(null);
+    return { valid: true, url: "" };
+  }
+  const check = validateBackendUrl(trimmed);
+  if (check.valid) {
+    setClientBackendUrl(check.url);
+  }
+  return check;
+}
+
+/**
+ * Fetch wrapper that attaches `x-backend-url` headers automatically when configured.
+ */
+export function backendFetch(input: string, init?: RequestInit): Promise<Response> {
+  const headers = getBackendRequestHeaders(init?.headers);
+  return fetch(input, { ...init, headers });
+}

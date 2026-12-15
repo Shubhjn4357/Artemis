@@ -39,6 +39,7 @@ from src.web_studio.routes_auth import auth_router
 from src.web_studio.routes_coder_api import coder_settings_router, openai_compat_router
 from src.web_studio.routes_chatcut import chatcut_router
 from src.web_studio.routes_clips import clips_router
+from src.web_studio.routes_cpp_styles import cpp_styles_router
 from src.web_studio.routes_director import director_router
 from src.web_studio.routes_pro_editor import pro_editor_router
 from src.web_studio.routes_drive import drive_router
@@ -142,6 +143,7 @@ app.include_router(director_router)
 app.include_router(pro_editor_router)
 app.include_router(automation_router)
 app.include_router(opuscar_router)
+app.include_router(cpp_styles_router)
 app.include_router(studio_router)
 
 @app.get("/")

@@ -1,5 +1,7 @@
-import { PageSkeleton } from "@/components/studio/studio-surface";
-
 export default function HomeLoading() {
-  return <PageSkeleton variant="form" cards={2} />;
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-[#09090b] text-sm text-[#bcbcc2]">
+      Loading Artemis C++ 3D Studio…
+    </div>
+  );
 }

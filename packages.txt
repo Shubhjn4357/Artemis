@@ -1,4 +1,6 @@
 ffmpeg
+clang
+g++
 nodejs
 npm
 libasound2

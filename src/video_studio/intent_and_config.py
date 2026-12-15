@@ -93,8 +93,14 @@ def parse_chat_intent(
         cfg.voice.language = "Hinglish"
         changes.append("Hinglish narration")
 
-    # Visual style
-    if "3d" in low and ("realistic" in low or "cinematic" in low):
+    # Visual style (supports cpp_<n>, 'cpp style 503', or legacy template keywords)
+    m_cpp = re.search(r"\b(?:cpp[_-]|cpp\s+style\s*#?\s*|style\s*#\s*)(\d{1,3})\b", low)
+    if m_cpp:
+        num = int(m_cpp.group(1))
+        if 1 <= num <= 630:
+            cfg.visual_style.template_id = f"cpp_{num}"
+            changes.append(f"C++ 3D Style #{num}")
+    elif "3d" in low and ("realistic" in low or "cinematic" in low):
         cfg.visual_style.template_id = "realistic_3d_animation"
         changes.append("Realistic 3D style")
     elif "cartoon" in low or "stylized" in low:

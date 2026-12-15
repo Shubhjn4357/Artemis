@@ -657,8 +657,112 @@ class RaeaEngineProvider(BaseVideoProvider):
         )
 
 
+class Cpp3DProvider(BaseVideoProvider):
+    """Permanent C++20 3D Styles Software-Rasterized Shot Provider."""
+
+    id = "cpp3d"
+
+    def get_capabilities(self) -> ModelCapabilities:
+        from src.cpp_3d_styles.compiler import find_cpp_compiler
+
+        ffmpeg_cmd, _ = get_ffmpeg_paths()
+        compiler = find_cpp_compiler()
+        ready = bool(compiler and ffmpeg_cmd)
+        return ModelCapabilities(
+            model_id="petergpt/cpp-3d-styles",
+            provider="local_cpp20",
+            display_name="C++20 3D Styles Engine (630 Styles)",
+            text_to_video=True,
+            image_to_video=True,
+            first_frame_conditioning=False,
+            resolution_options=["1280x720", "1920x1080", "1080x1920", "1080x1080"],
+            max_duration_sec=120.0,
+            draft_mode=True,
+            camera_control=True,
+            keyframe_control=True,
+            api_available=ready,
+            availability_reason="" if ready else "Requires clang++, g++, or zig on PATH.",
+            cost_per_5s_usd=0.0,
+            known_limitations=["Procedural CPU software rasterizer; requires a C++20 compiler"],
+        )
+
+    def generate(self, request: VideoGenerationRequest) -> GenerationJob:
+        from src.cpp_3d_styles.catalog import resolve_cpp_style_id
+        from src.cpp_3d_styles.compiler import compile_cpp_binary, render_binary_to_mp4
+        from src.cpp_3d_styles.parametric_stage import generate_parametric_cpp_source
+
+        out_path = Path(request.out_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            w, h = (int(x) for x in str(request.resolution or "1080x1920").lower().split("x", 1))
+        except Exception:
+            w, h = 1080, 1920
+        fps = 24
+        dur = max(2.0, float(request.duration_sec or 5.0))
+        frames = max(24, int(round(dur * fps)))
+        render_w = min(w, 540)
+        render_h = max(64, int(round(render_w * (h / float(max(1, w))))) & ~1)
+        import re as _re
+        m_style = _re.search(r"\b(cpp_\d{1,3})\b", str(request.prompt or ""), _re.I)
+        style_item = resolve_cpp_style_id(m_style.group(1) if m_style else None, prompt=request.prompt)
+        build_dir = out_path.parent / f"cpp3d_{request.shot_id}"
+        build_dir.mkdir(parents=True, exist_ok=True)
+        shot_cpp = build_dir / "shot.cpp"
+        shot_cpp.write_text(
+            generate_parametric_cpp_source(
+                style_item,
+                [{"duration_sec": dur, "purpose": "beat"}],
+                width=render_w,
+                height=render_h,
+                fps=fps,
+                total_frames=frames,
+            ),
+            encoding="utf-8",
+        )
+        comp = compile_cpp_binary([shot_cpp], build_dir / "shot_bin")
+        if not comp.get("ok"):
+            return GenerationJob(
+                job_id=f"cpp3d-{uuid.uuid4().hex[:8]}",
+                provider_id=self.id,
+                model_id=style_item["style_id"],
+                status="failed",
+                error=str(comp.get("error") or "C++20 compile failed"),
+                failure_category="infrastructure",
+            )
+        ren = render_binary_to_mp4(
+            [comp["binary_path"], str(render_w), str(render_h), "0", str(frames)],
+            width=render_w,
+            height=render_h,
+            fps=fps,
+            total_frames=frames,
+            out_mp4=out_path,
+            cwd=build_dir,
+            title=style_item["name"],
+            output_width=w,
+            output_height=h,
+        )
+        if ren.get("ok") and out_path.is_file():
+            return GenerationJob(
+                job_id=f"cpp3d-{uuid.uuid4().hex[:8]}",
+                provider_id=self.id,
+                model_id=style_item["style_id"],
+                status="completed",
+                output_path=str(out_path),
+                metadata={"engine": "cpp3d", "style_number": style_item["number"]},
+            )
+        return GenerationJob(
+            job_id=f"cpp3d-{uuid.uuid4().hex[:8]}",
+            provider_id=self.id,
+            model_id=style_item["style_id"],
+            status="failed",
+            error=str(ren.get("error") or "C++3D shot render failed"),
+            failure_category="infrastructure",
+        )
+
+
 def list_all_providers() -> Dict[str, BaseVideoProvider]:
     return {
+        "cpp3d": Cpp3DProvider(),
         "magi_2": Magi2Provider(),
         "raea_engine": RaeaEngineProvider(),
         "seedance_2_5": Seedance25Provider(),

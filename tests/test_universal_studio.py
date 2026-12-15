@@ -17,11 +17,11 @@ from src.universal_studio import (
 from src.web_studio.server import app
 
 
-def test_all_six_engines_registered_and_instantiable():
-    expected = {"remotion", "blender", "threejs", "canvas", "ai_video", "hybrid"}
+def test_all_seven_engines_registered_and_instantiable():
+    expected = {"cpp3d", "remotion", "blender", "threejs", "canvas", "ai_video", "hybrid"}
     assert set(ENGINE_REGISTRY.keys()) == expected
     statuses = list_engines_status()
-    assert len(statuses) == 6
+    assert len(statuses) == 7
     for key in expected:
         eng = create_engine(key)
         assert eng.name == key
@@ -240,7 +240,7 @@ def test_universal_studio_api_routes():
     client = TestClient(app)
     r_eng = client.get("/api/universal-studio/engines")
     assert r_eng.status_code == 200
-    assert len(r_eng.json()["engines"]) == 6
+    assert len(r_eng.json()["engines"]) == 7
 
     r_plan = client.post(
         "/api/universal-studio/plan",
