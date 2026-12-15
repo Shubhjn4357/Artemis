@@ -94,6 +94,7 @@ def render_binary_to_mp4(
     timeout_sec: int = 360,
     output_width: Optional[int] = None,
     output_height: Optional[int] = None,
+    crop_to_aspect: bool = False,
 ) -> Dict[str, object]:
     """Stream raw RGB24 frames from a compiled C++ binary directly into FFmpeg H.264."""
     ffmpeg_bin, _ = get_ffmpeg_paths()
@@ -101,7 +102,15 @@ def render_binary_to_mp4(
     tmp_mp4 = out_mp4.with_suffix(".tmp.mp4")
     target_w = int(output_width or width)
     target_h = int(output_height or height)
-    scale_prefix = f"scale={target_w}:{target_h}:flags=lanczos," if (target_w != width or target_h != height) else ""
+    if crop_to_aspect and target_w > 0 and target_h > 0:
+        scale_prefix = (
+            f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+            f"crop={target_w}:{target_h},"
+        )
+    elif target_w != width or target_h != height:
+        scale_prefix = f"scale={target_w}:{target_h}:flags=lanczos,"
+    else:
+        scale_prefix = ""
 
     ffmpeg_cmd = [
         ffmpeg_bin, "-hide_banner", "-nostdin", "-loglevel", "error", "-y",

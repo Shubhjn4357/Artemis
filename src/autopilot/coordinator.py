@@ -271,7 +271,7 @@ def run_autopilot_cycle(
             candidates = discover_15_candidates(st, cycle_id, offline_mode=offline_research)
             if len(candidates) < 3 and custom_topic:
                 opp_id = f"opp-{uuid.uuid4().hex[:8]}"
-                selected_format = str(cfg.get("visual_style_id") or "lumreels_049")
+                selected_format = str(cfg.get("visual_style_id") or "cpp_auto")
                 story_mode = str(cfg.get("story_mode") or "auto")
                 selected_angle = {
                     "hook": f"Explore the mystery of: {custom_topic}",
@@ -415,25 +415,16 @@ def run_autopilot_cycle(
             st.log_event("STORY_TOPICS_EXHAUSTED", f"Skipped {len(skipped_topics)} unusable story topic(s); Autopilot cycle completed and will continue next run.", job_id=job_id)
             return {"status": "story_topics_skipped", "cycle_id": cycle_id, "job_id": job_id, "skipped_topics": skipped_topics}
         checkpoint["story_plan_id"] = story_plan["id"]
-        configured_skill = str(cfg.get("animation_skill") or "stickman-video-director").strip().lower()
-        if configured_skill == "auto":
-            topic_l = str(story_plan.get("topic") or "").lower()
-            if any(k in topic_l for k in ("rank", "tier", "top ", "best ", "worst ")):
-                configured_skill = "ranking-list"
-            elif any(k in topic_l for k in ("map", "route", "journey", "travel", "city", "road", "km", "mile")):
-                configured_skill = "map-route"
-            elif any(k in topic_l for k in ("growth", "chart", "percent", "%", "billion", "million", "revenue", "rate")):
-                configured_skill = "graph"
-            elif any(k in topic_l for k in ("inside", "how it works", "engine", "chip", "device", "phone", "pump", "build")):
-                configured_skill = "breakdown"
-            else:
-                configured_skill = "stickman-video-director"
-        story_plan["animation_skill"] = configured_skill
-        from src.universal_studio.engines.stickman_styles import get_stickman_style
-        from src.universal_studio.engines.sculta_bridge import get_sculta_status
-        stickman_style = get_stickman_style(cfg.get("visual_style_id"))
-        story_plan["stickman_style"] = stickman_style
-        story_plan["sculta_status"] = get_sculta_status()
+        story_plan["animation_skill"] = "cpp-3d-styles"
+        from src.cpp_3d_styles.catalog import resolve_cpp_style_id
+
+        cpp_style = resolve_cpp_style_id(
+            str(story_plan.get("visual_style") or cfg.get("visual_style_id") or "cpp_auto"),
+            prompt=str(story_plan.get("topic") or opp.get("topic") or ""),
+        )
+        story_plan["visual_style"] = cpp_style["style_id"]
+        story_plan["format_type"] = cpp_style["style_id"]
+        story_plan["cpp_style"] = cpp_style
         model_plan = story_plan.get("model_plan") if isinstance(story_plan.get("model_plan"), list) else []
         scene_models = sorted({
             str(route.get("selected_provider"))
@@ -442,11 +433,11 @@ def run_autopilot_cycle(
         })
         checkpoint["creative_plan"] = {
             "topic": story_plan.get("topic"),
-            "style": story_plan.get("visual_style") or story_plan.get("format_type"),
-            "production_mode": story_plan.get("production_mode"),
+            "style": f"{cpp_style['style_id']} · {cpp_style['name']}",
+            "production_mode": "cpp3d_procedural",
             "story_backend": story_plan.get("generation_backend"),
-            "requested_video_model": story_plan.get("video_model"),
-            "scene_models": scene_models,
+            "requested_video_model": "cpp3d",
+            "scene_models": scene_models or ["cpp3d"],
             "voice_id": story_plan.get("voice_id"),
             "scene_count": len(story_plan.get("scenes") or []),
             "research_source_count": len(story_plan.get("research_sources") or []),

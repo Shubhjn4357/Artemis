@@ -192,3 +192,102 @@ def test_cpp_styles_api_routes():
     assert source_json["number"] == 503
     assert len(source_json["files"]) >= 1
 
+
+def test_autopilot_store_migrates_legacy_lumreels_config(tmp_path: Path):
+    import json
+    from src.autopilot.store import AutopilotStore, utc_now_iso
+
+    store = AutopilotStore(db_path=tmp_path / "legacy_ap.db")
+    with store._conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO automation_config (id, config_json, updated_at) VALUES (?, ?, ?)",
+            (
+                "default",
+                json.dumps(
+                    {
+                        "visual_style_id": "lumreels_145",
+                        "animation_skill": "stickman-video-director",
+                        "animation_mode": "auto_character_first",
+                        "video_model": "auto",
+                    }
+                ),
+                utc_now_iso(),
+            ),
+        )
+    migrated = store.get_config()
+    assert migrated["visual_style_id"] == "cpp_auto"
+    assert migrated["animation_skill"] == "cpp-3d-styles"
+    assert migrated["animation_mode"] == "cpp3d"
+    assert migrated["video_model"] == "cpp3d"
+
+
+def test_native_renderer_take_detection_and_scene_selection(tmp_path: Path):
+    from src.cpp_3d_styles.native_renderer import _detect_take_arg, select_scene_styles
+
+    s503 = get_cpp_style(503)
+    s100 = get_cpp_style(100)
+    assert s503 and s100
+
+    ext_503 = extract_cpp_style(503, tmp_path / "s503")
+    assert _detect_take_arg(ext_503, s503) == "a"
+
+    ext_100 = extract_cpp_style(100, tmp_path / "s100")
+    assert _detect_take_arg(ext_100, s100) == s100["code"][-1]
+
+    varied = select_scene_styles(
+        s503,
+        [
+            {"purpose": "hook", "action": "wet neon tram"},
+            {"purpose": "escalation", "action": "deep underwater kelp luminescence"},
+            {"purpose": "payoff", "action": "golden canyon morning shadows"},
+        ],
+        auto_vary=True,
+        topic="Nocturnal rain",
+    )
+    assert len(varied) == 3
+    assert varied[0]["number"] == 503
+    assert len({item["number"] for item in varied}) >= 2
+
+    locked = select_scene_styles(
+        s503,
+        [{"purpose": "hook"}, {"purpose": "payoff"}],
+        auto_vary=False,
+        topic="Locked style",
+    )
+    assert all(item["number"] == 503 for item in locked)
+
+
+def test_create_film_timeline_routes_to_cpp3d_when_available(tmp_path: Path):
+    from src.video_engine import orchestrator
+
+    fake_audio = type("AudioSpec", (), {"narration_wav_path": str(tmp_path / "voice.wav"), "segments": [], "model_dump": lambda self: {}})()
+    (tmp_path / "voice.wav").write_bytes(b"RIFF" + b"\x00" * 64)
+    fake_timeline = type("Timeline", (), {"total_duration_sec": 10.0, "video_track": [], "model_dump": lambda self: {}})()
+    fake_bible = type("Bible", (), {"canonical_prompt_block": "hero", "model_dump": lambda self: {}})()
+    sentinel = {"ok": True, "file_path": str(tmp_path / "out.mp4"), "model_history": [{"actual_engine": "cpp3d_software_rasterizer"}]}
+
+    plan = {
+        "topic": "Nocturnal street study",
+        "format_type": "cpp_503",
+        "visual_style": "cpp_503",
+        "aspect_ratio": "9:16",
+        "language": "English",
+        "video_model": "auto",
+        "total_duration_sec": 10.0,
+        "scenes": [{"scene_index": 1, "scene_id": "s1", "narration": "Rain falls.", "duration_sec": 5.0}],
+    }
+    with (
+        patch.object(orchestrator, "build_character_bible", return_value=fake_bible),
+        patch.object(orchestrator, "_hydrate_shots_from_plan", return_value=[]),
+        patch.object(orchestrator, "synthesize_aligned_scene_narration", return_value=fake_audio),
+        patch.object(orchestrator, "write_synced_ass_and_subtitles", return_value=(tmp_path / "cap.ass", [])),
+        patch.object(orchestrator, "build_master_timeline", return_value=fake_timeline),
+        patch("src.universal_studio.engines.cpp3d_timeline.render_timeline_with_cpp3d", return_value=sentinel) as mock_cpp3d,
+    ):
+        res = orchestrator.execute_production_timeline(project_id="p1", plan=plan, job_id="j1", draft_mode=True)
+
+    assert mock_cpp3d.called
+    assert res["model_history"][0]["actual_engine"] == "cpp3d_software_rasterizer"
+
+
+

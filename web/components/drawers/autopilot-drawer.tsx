@@ -101,12 +101,14 @@ export function AutopilotDrawer({
     }
   };
 
-  const saveConfig = async () => {
+  const saveConfig = async (overrideStyleId?: string) => {
     setBusy(true);
     try {
+      const targetStyle =
+        overrideStyleId ?? (selectedStyle ? selectedStyle.style_id : status?.config.visual_style_id || "cpp_auto");
       const payload = {
         custom_niche_prompt: nichePrompt.trim(),
-        visual_style_id: selectedStyle ? selectedStyle.style_id : status?.config.visual_style_id || "auto",
+        visual_style_id: targetStyle,
         platforms: { youtube: youtubePublish, instagram: instagramPublish },
         auto_publish: youtubePublish || instagramPublish,
       };
@@ -124,6 +126,9 @@ export function AutopilotDrawer({
       setBusy(false);
     }
   };
+
+  const savedStyleId = status?.config.visual_style_id || "cpp_auto";
+  const isAutoStyle = savedStyleId === "auto" || savedStyleId === "cpp_auto";
 
   const baseUrl = getBackendUrl().replace(/\/$/, "");
 
@@ -194,13 +199,27 @@ export function AutopilotDrawer({
         {/* Niche, Style & Platforms Config */}
         <div className="space-y-3 rounded-2xl border border-white/10 bg-[#121216] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#bcbcc2]">
-            <span>
-              Style lock:{" "}
-              <strong className="text-[#ffdb86]">
-                {selectedStyle
-                  ? `#${formatStyleNumber(selectedStyle.number)} ${selectedStyle.name}`
-                  : status?.config.visual_style_id || "auto"}
-              </strong>
+            <span className="flex flex-wrap items-center gap-2">
+              <span>
+                Style lock:{" "}
+                <strong className="text-[#ffdb86]">
+                  {selectedStyle
+                    ? `#${formatStyleNumber(selectedStyle.number)} ${selectedStyle.name}`
+                    : isAutoStyle
+                      ? "Auto-match (C++20 3D)"
+                      : savedStyleId}
+                </strong>
+              </span>
+              {(!isAutoStyle || selectedStyle) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void saveConfig("cpp_auto")}
+                  className="rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-[#dfdfe2] hover:border-[#ffdb86] hover:text-[#ffdb86]"
+                >
+                  Use Auto-match
+                </button>
+              )}
             </span>
             <div className="flex items-center gap-4 text-[#dfdfe2]">
               <label className="flex items-center gap-1.5">
@@ -236,7 +255,7 @@ export function AutopilotDrawer({
             <button
               type="button"
               disabled={busy}
-              onClick={saveConfig}
+              onClick={() => void saveConfig()}
               className="rounded-full bg-[#faf8f2] px-4 py-1.5 text-xs font-semibold text-[#17171a] transition hover:bg-[#ffdb86]"
             >
               Save Autopilot Settings

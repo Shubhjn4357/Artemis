@@ -410,6 +410,36 @@ def execute_production_timeline(
     )
 
     # Check persistent locked/approved shots on disk so partial revisions preserve unaffected scenes!
+    if str(video_model or "auto").strip().lower() in {"auto", "cpp3d", ""} and (
+        scope == "full_video" or str(style_id or "").strip().lower().startswith("cpp_")
+    ):
+        from src.universal_studio.engines.cpp3d_timeline import render_timeline_with_cpp3d
+
+        cpp_res = render_timeline_with_cpp3d(
+            project_id=project_id,
+            job_id=job_id,
+            plan=plan,
+            shots=shots,
+            timeline=timeline,
+            audio_spec=audio_spec,
+            ass_path=ass_path,
+            intent=intent,
+            bible=bible,
+            width=width,
+            height=height,
+            aspect_ratio=aspect_ratio,
+            language=language,
+            subs_enabled=subs_enabled,
+            draft_mode=draft_mode,
+            scope=scope,
+            d_store=d_store,
+            script_db_path=script_db_path,
+            progress_callback=progress_callback,
+        )
+        if cpp_res is not None:
+            shutil.rmtree(work_dir, ignore_errors=True)
+            return cpp_res
+
     existing_shots = {r["scene_id"]: r for r in d_store.get_project_shots(project_id)}
     gen_state = "DRAFT_GENERATION" if draft_mode else "FINAL_GENERATION"
     d_store.upsert_run(job_id=job_id, project_id=project_id, state=gen_state, active_agent="Generation Supervisor")

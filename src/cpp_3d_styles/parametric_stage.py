@@ -166,3 +166,81 @@ def try_llm_cpp_adaptation(
     except (ValueError, KeyError, OSError):
         return None
     return None
+
+
+def render_parametric_fallback_clip(
+    style_item: Dict[str, Any],
+    scene_rows: List[Dict[str, Any]],
+    out_mp4: Path,
+    *,
+    work_dir: Path,
+    topic: str,
+    width: int,
+    height: int,
+    fps: int,
+    total_frames: int,
+    compile_fn: Any,
+    render_fn: Any,
+) -> Dict[str, Any]:
+    """Compile and render parametric/LLM-adapted C++20 fallback when native study build is unavailable."""
+    render_w = min(width, 540)
+    render_h = max(64, int(round(render_w * (height / float(max(1, width))))) & ~1)
+    shot_cpp = work_dir / "shot.cpp"
+    bin_path = work_dir / "render_shot"
+
+    adapted_code = try_llm_cpp_adaptation(
+        style_item,
+        scene_rows,
+        topic=topic,
+        width=render_w,
+        height=render_h,
+        fps=fps,
+        total_frames=total_frames,
+    )
+    compiled_mode = "parametric_cpp20"
+    comp: Dict[str, Any] = {}
+    if adapted_code:
+        shot_cpp.write_text(adapted_code, encoding="utf-8")
+        comp = compile_fn([shot_cpp], bin_path)
+        if comp.get("ok"):
+            compiled_mode = "llm_adapted_cpp20"
+        else:
+            adapted_code = None
+
+    if not adapted_code:
+        shot_cpp.write_text(
+            generate_parametric_cpp_source(
+                style_item,
+                scene_rows,
+                width=render_w,
+                height=render_h,
+                fps=fps,
+                total_frames=total_frames,
+            ),
+            encoding="utf-8",
+        )
+        comp = compile_fn([shot_cpp], bin_path)
+        if not comp.get("ok"):
+            return {"ok": False, "error": f"C++20 compilation failed: {comp.get('error')}"}
+
+    render_res = render_fn(
+        [comp["binary_path"], str(render_w), str(render_h), "0", str(total_frames)],
+        width=render_w,
+        height=render_h,
+        fps=fps,
+        total_frames=total_frames,
+        out_mp4=out_mp4,
+        cwd=work_dir,
+        title=topic or style_item["name"],
+        output_width=width,
+        output_height=height,
+    )
+    if not render_res.get("ok"):
+        return {"ok": False, "error": str(render_res.get("error") or "C++3D frame render failed")}
+
+    return {
+        "ok": True,
+        "compile_mode": compiled_mode,
+        "compiler": comp.get("compiler") or "cpp20",
+        "source_cpp": str(shot_cpp),
+    }

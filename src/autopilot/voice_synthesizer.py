@@ -9,6 +9,7 @@ import asyncio
 import re
 import subprocess
 import threading
+import warnings
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -47,12 +48,23 @@ def _get_kokoro_pipeline(lang_code: str) -> Any:
         cached = _KOKORO_PIPELINES.get(lang_code)
         if cached is not None:
             return cached
-        from kokoro import KPipeline
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore",
+                message=r".*dropout option adds dropout after all but last recurrent layer.*",
+                category=UserWarning,
+            )
+            warnings.filterwarnings(
+                "ignore",
+                message=r".*torch\.nn\.utils\.weight_norm.*is deprecated.*",
+                category=FutureWarning,
+            )
+            from kokoro import KPipeline
 
-        try:
-            pipeline = KPipeline(lang_code=lang_code, repo_id="hexgrad/Kokoro-82M")
-        except TypeError:
-            pipeline = KPipeline(lang_code=lang_code)
+            try:
+                pipeline = KPipeline(lang_code=lang_code, repo_id="hexgrad/Kokoro-82M")
+            except TypeError:
+                pipeline = KPipeline(lang_code=lang_code)
         _KOKORO_PIPELINES[lang_code] = pipeline
         return pipeline
 

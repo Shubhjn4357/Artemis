@@ -12,7 +12,11 @@ from typing import Any, Dict, List, Optional
 from src.config import get_ffmpeg_paths
 from src.cpp_3d_styles.catalog import extract_cpp_style, get_cpp_style, resolve_cpp_style_id
 from src.cpp_3d_styles.compiler import compile_cpp_binary, find_cpp_compiler, render_binary_to_mp4
-from src.cpp_3d_styles.parametric_stage import generate_parametric_cpp_source, try_llm_cpp_adaptation
+from src.cpp_3d_styles.native_renderer import render_native_storyboard_video, render_native_study_clip
+from src.cpp_3d_styles.parametric_stage import (
+    generate_parametric_cpp_source,
+    render_parametric_fallback_clip,
+)
 from src.universal_studio.engines.base import BaseVideoEngine
 from src.universal_studio.schemas import (
     CreativeBrief,
@@ -43,6 +47,24 @@ def _audio_duration_sec(audio_path: Optional[Path]) -> float:
     return 0.0
 
 
+def _burn_ass_subtitles(silent_mp4: Path, ass_path: Optional[Path], out_mp4: Path) -> Path:
+    if not ass_path or not ass_path.is_file():
+        return silent_mp4
+    ffmpeg_bin, _ = get_ffmpeg_paths()
+    escaped_ass = str(ass_path).replace("\\", "/").replace(":", "\\:")
+    proc = subprocess.run(
+        [
+            ffmpeg_bin, "-y", "-v", "error",
+            "-i", str(silent_mp4),
+            "-vf", f"subtitles='{escaped_ass}'",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
+            "-an", str(out_mp4),
+        ],
+        capture_output=True, text=True, timeout=180, check=False,
+    )
+    return out_mp4 if proc.returncode == 0 and out_mp4.is_file() else silent_mp4
+
+
 def render_cpp_study_preview(
     style_key: Any,
     out_mp4: Path,
@@ -52,19 +74,27 @@ def render_cpp_study_preview(
     height: int = 360,
     frames: int = 72,
 ) -> Dict[str, Any]:
-    """Compile and render a quick MP4 preview for any of the 630 C++ 3D style recipes."""
+    """Compile and render a live MP4 preview using the genuine cpp-3d-styles C++20 source."""
     style_item = get_cpp_style(style_key)
     if not style_item:
         return {"ok": False, "error": f"Style '{style_key}' not found"}
     if find_cpp_compiler() is None:
         return {"ok": False, "error": "No C++20 compiler installed (clang++/g++/zig)."}
 
-    ref_dir = work_dir / f"study_{style_item['number']}"
-    if not ref_dir.exists():
-        try:
-            extract_cpp_style(style_item["number"], ref_dir)
-        except Exception:
-            pass
+    native = render_native_study_clip(
+        style_item,
+        out_mp4,
+        width=width,
+        height=height,
+        fps=24,
+        start_frame=24,
+        frame_count=frames,
+        study_w=width,
+        study_h=height,
+        title=f"{style_item['name']} (#{style_item['number']})",
+    )
+    if native and native.get("ok"):
+        return {**native, "frames": frames, "fps": 24, "width": width, "height": height}
 
     fps = 24
     cpp_src = generate_parametric_cpp_source(
@@ -78,20 +108,13 @@ def render_cpp_study_preview(
     src_file = work_dir / f"preview_{style_item['number']}.cpp"
     src_file.parent.mkdir(parents=True, exist_ok=True)
     src_file.write_text(cpp_src, encoding="utf-8")
-
-    bin_path = work_dir / f"preview_{style_item['number']}"
-    comp = compile_cpp_binary([src_file], bin_path)
+    comp = compile_cpp_binary([src_file], work_dir / f"preview_{style_item['number']}")
     if not comp.get("ok"):
         return {"ok": False, "error": comp.get("error") or "C++ compile failed"}
-
     return render_binary_to_mp4(
         [comp["binary_path"], str(width), str(height), "0", str(frames)],
-        width=width,
-        height=height,
-        fps=fps,
-        total_frames=frames,
-        out_mp4=out_mp4,
-        title=f"{style_item['name']} (#{style_item['number']})",
+        width=width, height=height, fps=fps, total_frames=frames,
+        out_mp4=out_mp4, title=f"{style_item['name']} (#{style_item['number']})",
     )
 
 
@@ -104,7 +127,7 @@ class Cpp3DEngine(BaseVideoEngine):
     def capabilities(self) -> List[str]:
         return [
             "cpp20_software_rasterizer",
-            "630_procedural_3d_styles",
+            "630_native_cpp20_studies",
             "stylized_reflections_and_optics",
             "beat_synced_camera_motion",
             "lufs_14_audio_and_ass_captions",
@@ -153,9 +176,6 @@ class Cpp3DEngine(BaseVideoEngine):
                     "cpp_style_number": style_item["number"],
                     "cpp_style_name": style_item["name"],
                     "palette": style_item["palette"],
-                    "camera": style_item["camera"],
-                    "light": style_item["light"],
-                    "movement": style_item["movement"],
                     "scenes": [
                         {"id": s.id, "start": s.start, "end": s.end, "purpose": s.purpose, "narration": s.narration}
                         for s in storyboard.scenes
@@ -193,12 +213,15 @@ class Cpp3DEngine(BaseVideoEngine):
             try:
                 from src.autopilot.voice_synthesizer import synthesize_story_voiceover
                 auto_wav = project_dir / "voiceover.wav"
-                syn_plan = {
-                    "topic": brief.title,
-                    "total_duration_sec": float(brief.target_duration_sec or 30.0),
-                    "scenes": [{"narration": s.narration} for s in storyboard.scenes],
-                }
-                v_res = synthesize_story_voiceover(syn_plan, auto_wav, [brief.language or "en"])
+                v_res = synthesize_story_voiceover(
+                    {
+                        "topic": brief.title,
+                        "total_duration_sec": float(brief.target_duration_sec or 30.0),
+                        "scenes": [{"narration": s.narration} for s in storyboard.scenes],
+                    },
+                    auto_wav,
+                    [brief.language or "en"],
+                )
                 if v_res.get("ok") and not v_res.get("fallback") and auto_wav.is_file():
                     audio_path = auto_wav
             except Exception:
@@ -209,8 +232,6 @@ class Cpp3DEngine(BaseVideoEngine):
         duration = max(4.0, target_dur, voice_dur + 0.35 if voice_dur > 1.0 else 0.0)
         total_frames = max(24, int(round(duration * fps)))
 
-        render_w = min(width, 540)
-        render_h = max(64, int(round(render_w * (height / float(max(1, width))))) & ~1)
         scene_rows = [
             {
                 "duration_sec": max(1.5, s.end - s.start),
@@ -222,86 +243,63 @@ class Cpp3DEngine(BaseVideoEngine):
 
         cpp_dir = project_dir / "cpp_build"
         cpp_dir.mkdir(parents=True, exist_ok=True)
-        shot_cpp = cpp_dir / "shot.cpp"
-        bin_path = cpp_dir / "render_shot"
+        silent_mp4 = project_dir / "out.silent.mp4"
+        explicit_raw = str(storyboard.project.get("cpp_style_id") or visual_identity.art_direction or "").strip().lower()
+        auto_vary = explicit_raw in {"", "auto", "cpp_auto"} or explicit_raw.startswith("lumreels_")
 
-        adapted_code = try_llm_cpp_adaptation(
+        compiled_mode = "native_cpp20_multi_scene"
+        compiler_name = "cpp20"
+        source_ref = str(cpp_dir / "shot.cpp")
+        scene_styles: List[Dict[str, Any]] = []
+
+        native_res = render_native_storyboard_video(
             style_item,
             scene_rows,
-            topic=brief.title,
-            width=render_w,
-            height=render_h,
+            silent_mp4,
+            work_dir=cpp_dir,
+            topic=brief.title or style_item["name"],
+            width=width,
+            height=height,
             fps=fps,
             total_frames=total_frames,
+            auto_vary=auto_vary,
         )
-        compiled_mode = "parametric_cpp20"
-        if adapted_code:
-            shot_cpp.write_text(adapted_code, encoding="utf-8")
-            comp = compile_cpp_binary([shot_cpp], bin_path)
-            if comp.get("ok"):
-                compiled_mode = "llm_adapted_cpp20"
-            else:
-                adapted_code = None
-
-        if not adapted_code:
-            shot_cpp.write_text(
-                generate_parametric_cpp_source(
-                    style_item,
-                    scene_rows,
-                    width=render_w,
-                    height=render_h,
-                    fps=fps,
-                    total_frames=total_frames,
-                ),
-                encoding="utf-8",
+        if native_res and native_res.get("ok") and silent_mp4.is_file():
+            compiled_mode = str(native_res.get("compile_mode") or compiled_mode)
+            compiler_name = str(native_res.get("compiler") or compiler_name)
+            scene_styles = list(native_res.get("scene_styles") or [])
+            if scene_styles and scene_styles[0].get("main_cpp"):
+                source_ref = str(scene_styles[0]["main_cpp"])
+        else:
+            fb_res = render_parametric_fallback_clip(
+                style_item,
+                scene_rows,
+                silent_mp4,
+                work_dir=cpp_dir,
+                topic=brief.title or style_item["name"],
+                width=width,
+                height=height,
+                fps=fps,
+                total_frames=total_frames,
+                compile_fn=compile_cpp_binary,
+                render_fn=render_binary_to_mp4,
             )
-            comp = compile_cpp_binary([shot_cpp], bin_path)
-            if not comp.get("ok"):
+            if not fb_res.get("ok"):
                 return EngineRenderResult(
                     engine_name=self.name,
                     status="error",
-                    error=f"C++20 compilation failed: {comp.get('error')}",
+                    error=str(fb_res.get("error") or "C++3D fallback render failed"),
                 )
+            compiled_mode = str(fb_res.get("compile_mode") or "parametric_cpp20")
+            compiler_name = str(fb_res.get("compiler") or compiler_name)
+            source_ref = str(fb_res.get("source_cpp") or source_ref)
 
-        silent_mp4 = project_dir / "out.silent.mp4"
-        render_res = render_binary_to_mp4(
-            [comp["binary_path"], str(render_w), str(render_h), "0", str(total_frames)],
-            width=render_w,
-            height=render_h,
-            fps=fps,
-            total_frames=total_frames,
-            out_mp4=silent_mp4,
-            cwd=cpp_dir,
-            title=brief.title or style_item["name"],
-            output_width=width,
-            output_height=height,
-        )
-        if not render_res.get("ok"):
-            return EngineRenderResult(
-                engine_name=self.name,
-                status="error",
-                error=str(render_res.get("error") or "C++3D frame render failed"),
-            )
-
-        visual_mp4 = silent_mp4
         ass_raw = str(storyboard.project.get("cpp3d_ass_path") or "").strip()
-        ass_path = Path(ass_raw) if ass_raw else None
-        if ass_path and ass_path.is_file():
-            ffmpeg_bin, _ = get_ffmpeg_paths()
-            captioned_mp4 = project_dir / "out.captioned.mp4"
-            escaped_ass = str(ass_path).replace("\\", "/").replace(":", "\\:")
-            cap_proc = subprocess.run(
-                [
-                    ffmpeg_bin, "-y", "-v", "error",
-                    "-i", str(silent_mp4),
-                    "-vf", f"subtitles='{escaped_ass}'",
-                    "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
-                    "-an", str(captioned_mp4),
-                ],
-                capture_output=True, text=True, timeout=180, check=False,
-            )
-            if cap_proc.returncode == 0 and captioned_mp4.is_file():
-                visual_mp4 = captioned_mp4
+        visual_mp4 = _burn_ass_subtitles(
+            silent_mp4,
+            Path(ass_raw) if ass_raw else None,
+            project_dir / "out.captioned.mp4",
+        )
 
         out_mp4 = project_dir / "out.mp4"
         from src.video_engine.lumreels_audio import swap_video_audio, synthesize_layered_soundtrack
@@ -337,11 +335,12 @@ class Cpp3DEngine(BaseVideoEngine):
             metadata={
                 "renderer": "cpp3d_software_rasterizer",
                 "compile_mode": compiled_mode,
-                "compiler": comp.get("compiler"),
+                "compiler": compiler_name,
                 "cpp_style_id": style_item["style_id"],
                 "cpp_style_number": style_item["number"],
                 "cpp_style_name": style_item["name"],
+                "scene_styles": scene_styles,
                 "frames": total_frames,
-                "source_cpp": str(shot_cpp),
+                "source_cpp": source_ref,
             },
         )

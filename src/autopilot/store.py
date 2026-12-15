@@ -33,9 +33,9 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "video_format": "9:16",
     "target_duration_seconds": 45,
     "maximum_duration_seconds": 300,
-    "visual_style_id": "stickman_a1_classic_bw",
-    "animation_skill": "stickman-video-director",
-    "voice_id": "en-US-GuyNeural",
+    "visual_style_id": "cpp_auto",
+    "animation_skill": "cpp-3d-styles",
+    "voice_id": "kokoro:am_michael",
     "caption_style_id": "kinetic_yellow_pop",
     "accent_color": "",
     "pacing_mode": "snappy_1_5s",
@@ -44,12 +44,12 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "story_mode": "auto",
     "custom_niche_prompt": "",
     "character_guidance": "",
-    "animation_mode": "auto_character_first",
-    "video_model": "auto",
-    "character_preset": "paper_billions_hero",
+    "animation_mode": "cpp3d",
+    "video_model": "cpp3d",
+    "character_preset": "",
     "negative_prompt": "",
-    "opuscar_style": "swiss-motion",
-    "render_mode": "auto",
+    "opuscar_style": "",
+    "render_mode": "cpp3d",
     "agent_target": "antigravity",
     "style_customizations": {},
     "platforms": {"youtube": True, "instagram": True},
@@ -57,6 +57,56 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "resume_failed_jobs": True,
     "duplicate_protection": True,
 }
+
+_LEGACY_STYLE_IDS = {
+    "paper_billions_comedy",
+    "hybrid_2d_3d_story",
+    "geoglobe_history_map",
+    "kurzgesagt_cosmic",
+    "history_chapter_doc",
+    "cinematic_documentary",
+    "realistic_3d_animation",
+    "stylized_3d_cartoon",
+    "2d_explainer",
+    "neon_cyberpunk",
+    "isometric_tech",
+    "vox_motion_essay",
+    "data_journalism",
+    "anime_sakuga_2d",
+    "manga_action_ink",
+    "medical_atlas",
+    "educational_short",
+    "viral_explainer",
+}
+
+
+def _migrate_legacy_config(cfg: Dict[str, Any]) -> tuple[Dict[str, Any], bool]:
+    """Upgrade persisted pre-revamp Autopilot style/engine keys to permanent C++20 3D defaults."""
+    out = dict(cfg)
+    changed = False
+    style = str(out.get("visual_style_id") or "").strip()
+    low_style = style.lower()
+    if (
+        not style
+        or low_style == "auto"
+        or low_style.startswith("lumreels_")
+        or low_style.startswith("stickman_")
+        or low_style.startswith("opuscar:")
+        or low_style in _LEGACY_STYLE_IDS
+    ):
+        if style != "cpp_auto":
+            out["visual_style_id"] = "cpp_auto"
+            changed = True
+    if str(out.get("animation_skill") or "").strip() in {"", "stickman-video-director"}:
+        out["animation_skill"] = "cpp-3d-styles"
+        changed = True
+    if str(out.get("animation_mode") or "").strip() in {"", "auto_character_first"}:
+        out["animation_mode"] = "cpp3d"
+        changed = True
+    if str(out.get("video_model") or "").strip() in {"", "auto"}:
+        out["video_model"] = "cpp3d"
+        changed = True
+    return out, changed
 
 
 def utc_now_iso() -> str:
@@ -301,7 +351,13 @@ class AutopilotStore:
                 )
                 return merged
             loaded = json.loads(row["config_json"])
-            return {**DEFAULT_CONFIG, **loaded}
+            merged, migrated = _migrate_legacy_config({**DEFAULT_CONFIG, **loaded})
+            if migrated:
+                conn.execute(
+                    "UPDATE automation_config SET config_json=?, updated_at=? WHERE id='default'",
+                    (json.dumps(merged), utc_now_iso()),
+                )
+            return merged
 
     def update_config(self, patch: Dict[str, Any]) -> Dict[str, Any]:
         current = self.get_config()

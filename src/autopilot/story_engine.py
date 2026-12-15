@@ -134,9 +134,9 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         filter_duplicate_script,
         seed_from_published_records,
     )
-    from src.video_studio.intent_and_config import recommend_styles_for_prompt
+    from src.cpp_3d_styles.catalog import recommend_cpp_style, resolve_cpp_style_id
+    from src.universal_studio.engines.cpp3d_engine import Cpp3DEngine
     from src.video_studio.registries import VOICE_REGISTRY
-    from src.web_studio.llm_script_writer import generate_real_video_script
 
     # Seed published titles for script-level comparison. Do not reject an entity
     # just because it appeared before: a new story angle can be original. The
@@ -144,15 +144,11 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
     if not str(cfg.get("custom_niche_prompt") or "").strip():
         seed_from_published_records()
 
-    configured_style = str(cfg.get("visual_style_id") or "auto")
-    if configured_style in ("", "auto"):
-        recommended_styles = recommend_styles_for_prompt(topic)
-        rotation_pool = list(dict.fromkeys([*recommended_styles, "paper_billions_comedy"]))
-        if len(rotation_pool) < 2:
-            rotation_pool.append("geoglobe_history_map")
-        # Auto mode follows the best content/style match; style variation is an
-        # explicit template choice, not a round-robin that can mismatch the story.
-        template_id = rotation_pool[0]
+    configured_style = str(cfg.get("visual_style_id") or "cpp_auto").strip()
+    if configured_style.lower() in ("", "auto", "cpp_auto"):
+        template_id = recommend_cpp_style(topic)["style_id"]
+    elif not configured_style.lower().startswith("cpp_"):
+        template_id = resolve_cpp_style_id(configured_style, prompt=topic)["style_id"]
     else:
         template_id = configured_style
 
@@ -212,6 +208,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
         character_guidance=char_guidance,
         negative_prompt=negative_prompt,
         animation_mode=animation_mode,
+        render_keyframes=not Cpp3DEngine().is_available(),
         variation_seed=uuid.uuid4().int % (2**31),
         interactive_chat=False,
         story_mode=story_mode,
@@ -264,8 +261,7 @@ def build_story_plan(store: AutopilotStore, opportunity: Dict[str, Any], target_
             "camera_motion": cam_move,
             "cut_sync": "beat_synced_hard_cut_2_3s",
         }
-        is_2d_3d = any(k in str(sc.get("purpose") or "").lower() for k in ("diagram", "map", "chart", "explainer", "beat"))
-        render_eng = "shinyobjectz/raea" if is_2d_3d else "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
+        render_eng = "cpp3d" if template_id.lower().startswith("cpp_") else "threejs"
         merged_cam = {
             **(cam_spec.model_dump() if cam_spec else {}),
             **ctx_cam,
