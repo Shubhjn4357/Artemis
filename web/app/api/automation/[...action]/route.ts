@@ -5,6 +5,7 @@ import { resolveBackendUrl } from "@/lib/backend-url";
 const ALLOWED_ACTIONS = new Set([
   "status",
   "config",
+  "configure",
   "enable",
   "disable",
   "cron-tick",

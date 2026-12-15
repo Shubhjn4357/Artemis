@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import uuid
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence
 
@@ -44,6 +45,7 @@ def compile_cpp_binary(
     output_binary.parent.mkdir(parents=True, exist_ok=True)
     if os.name == "nt" and output_binary.suffix.lower() != ".exe":
         output_binary = output_binary.with_suffix(".exe")
+    tmp_binary = output_binary.with_name(f".{output_binary.stem}.{uuid.uuid4().hex[:6]}{output_binary.suffix}")
 
     src_strs = [str(Path(s).resolve()) for s in sources]
     inc_strs = [str(Path(d).resolve()) for d in include_dirs]
@@ -55,23 +57,27 @@ def compile_cpp_binary(
             exe, "/nologo", "/std:c++20", "/O2", "/EHsc",
             *[f"/I{d}" for d in inc_strs],
             *src_strs,
-            f"/Fe:{output_binary}",
+            f"/Fe:{tmp_binary}",
         ]
     elif kind == "zig":
         cmd = [
             exe, "c++", "-std=c++20", "-O3", "-pthread",
             *[arg for d in inc_strs for arg in ("-I", d)],
-            *src_strs, "-o", str(output_binary),
+            *src_strs, "-o", str(tmp_binary),
         ]
     else:
         cmd = [
             exe, "-std=c++20", "-O3", "-fno-math-errno", "-ffp-contract=fast", "-pthread",
             *[arg for d in inc_strs for arg in ("-I", d)],
-            *src_strs, "-o", str(output_binary),
+            *src_strs, "-o", str(tmp_binary),
         ]
 
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_sec, check=False)
-    ok = proc.returncode == 0 and output_binary.is_file()
+    ok = proc.returncode == 0 and tmp_binary.is_file()
+    if ok:
+        tmp_binary.replace(output_binary)
+    else:
+        tmp_binary.unlink(missing_ok=True)
     return {
         "ok": ok,
         "compiler": compiler["name"],

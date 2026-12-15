@@ -215,5 +215,55 @@ def test_api_system_routes(client):
     assert client.get("/api/announcements").status_code == 200
 
 
+def test_automation_config_and_configure_alias(client, tmp_path, monkeypatch):
+    """Both PATCH /api/automation/config and POST /api/automation/configure persist style locks cleanly."""
+    from src.autopilot.store import AutopilotStore
+    from src.web_studio import routes_automation
+
+    isolated_store = AutopilotStore(db_path=tmp_path / "ap_cfg.db")
+    monkeypatch.setattr(routes_automation, "get_autopilot_store", lambda: isolated_store)
+
+    res_patch = client.patch("/api/automation/config", json={"visual_style_id": "cpp_503"})
+    assert res_patch.status_code == 200
+    assert res_patch.json()["config"]["visual_style_id"] == "cpp_503"
+
+    res_post = client.post("/api/automation/configure", json={"visual_style_id": "cpp_auto"})
+    assert res_post.status_code == 200
+    assert res_post.json()["config"]["visual_style_id"] == "cpp_auto"
+
+
+def test_create_video_project_preserves_explicit_config(client, tmp_path, monkeypatch):
+    """Explicit UI config selections must not be overwritten by prompt intent keywords."""
+    from src.video_studio.store import VideoStudioStore
+    from src.web_studio import routes_studio
+
+    studio_store = VideoStudioStore(db_path=tmp_path / "studio_cfg.db")
+    monkeypatch.setattr(routes_studio, "get_video_studio_store", lambda: studio_store)
+    monkeypatch.setattr(
+        routes_studio,
+        "build_preview_storyboard",
+        lambda proj, variation_seed=0, fast_preview=True: {"topic": proj.title, "scenes": []},
+    )
+
+    payload = {
+        "prompt": "A 16:9 documentary about quantum mechanics narrated by a female voice",
+        "config": {
+            "aspect_ratio": "9:16",
+            "duration": {"mode": "custom", "seconds": 30},
+            "visual_style": {"template_id": "cpp_503"},
+            "voice": {"voice_id": "en-US-AndrewMultilingualNeural", "language": "en"},
+            "subtitles": {"caption_style_id": "kinetic_yellow_pop"},
+        },
+    }
+    res = client.post("/api/video-projects", json=payload)
+    assert res.status_code == 200
+    cfg = res.json()["project"]["config"]
+    assert cfg["aspect_ratio"] == "9:16"
+    assert cfg["visual_style"]["template_id"] == "cpp_503"
+    assert cfg["voice"]["voice_id"] == "en-US-AndrewMultilingualNeural"
+    assert cfg["subtitles"]["caption_style_id"] == "kinetic_yellow_pop"
+
+
+
 
 

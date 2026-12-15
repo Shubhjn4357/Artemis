@@ -94,7 +94,20 @@ export function SocialHubForms({
         }),
       });
       if (!res.ok) throw new Error("Publish request failed");
-      toast.success("Queued publish across connected channels");
+      const data = (await res.json()) as {
+        results?: Array<{ provider?: string; ok?: boolean; error?: string }>;
+      };
+      const results = data.results ?? [];
+      const successes = results.filter((r) => r.ok);
+      const failures = results.filter((r) => !r.ok);
+      if (successes.length > 0) {
+        toast.success(`Published to ${successes.map((r) => r.provider).join(", ")}`);
+      }
+      if (failures.length > 0) {
+        toast.error(failures.map((f) => `${f.provider}: ${f.error || "Failed"}`).join(" · "));
+      } else if (results.length === 0) {
+        toast.error("No connected platforms selected for publish");
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Publish error");
     }

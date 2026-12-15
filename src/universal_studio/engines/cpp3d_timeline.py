@@ -54,7 +54,8 @@ def render_timeline_with_cpp3d(
         project_id=f"film_{project_id}_{job_id}",
     )
     brief, visual_identity, storyboard = classify_and_plan(req, prepared_plan=plan)
-    storyboard.project["cpp_style_id"] = style_raw if style_raw.lower().startswith("cpp_") else "cpp_auto"
+    storyboard.project["cpp_style_id"] = cpp_style["style_id"]
+    storyboard.project["cpp_auto_vary"] = style_raw.lower() in {"", "auto", "cpp_auto"} or style_raw.lower().startswith("lumreels_")
     storyboard.project["cpp3d_audio_path"] = str(audio_spec.narration_wav_path)
     if subs_enabled and ass_path.is_file():
         storyboard.project["cpp3d_ass_path"] = str(ass_path)

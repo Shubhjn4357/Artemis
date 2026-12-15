@@ -37,7 +37,7 @@ export function CreatePromptTab({
 }: CreatePromptTabProps) {
   const [prompt, setPrompt] = useState("");
   const [durationSec, setDurationSec] = useState<number>(30);
-  const [voiceId, setVoiceId] = useState("af_heart");
+  const [voiceId, setVoiceId] = useState("en-US-AndrewMultilingualNeural");
   const [project, setProject] = useState<VideoProjectItem | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [versions, setVersions] = useState<VideoVersionItem[]>([]);
@@ -208,7 +208,7 @@ export function CreatePromptTab({
                 </option>
               ))
             ) : (
-              <option value="af_heart">Heart (Kokoro)</option>
+              <option value="en-US-AndrewMultilingualNeural">Andrew (US Neutral)</option>
             )}
           </select>
         </label>
@@ -226,7 +226,7 @@ export function CreatePromptTab({
                 </option>
               ))
             ) : (
-              <option value="hormozi">Hormozi Bold</option>
+              <option value="kinetic_yellow_pop">Kinetic Yellow Pop</option>
             )}
           </select>
         </label>

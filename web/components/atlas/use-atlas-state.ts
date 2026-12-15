@@ -50,13 +50,21 @@ export function useAtlasState() {
   const [query, setQuery] = useState<string>("");
   const [filters, setFilters] = useState<CppFacetFilterState>(EMPTY_FACET_FILTERS);
   const [bookmarksOnly, setBookmarksOnly] = useState<boolean>(false);
-  const [bookmarkSet, setBookmarkSet] = useState<Set<number>>(() => new Set(loadStoredBookmarks()));
+  const [bookmarkSet, setBookmarkSet] = useState<Set<number>>(() => new Set());
   const [surface, setSurface] = useState<AtlasSurfaceMode>("globe");
   const [groupOrder, setGroupOrder] = useState<AtlasGroupOrder>("number");
   const [shuffleSeed, setShuffleSeed] = useState<number>(1);
   const [motionEnabled, setMotionEnabled] = useState<boolean>(true);
   const [pivotStyle, setPivotStyle] = useState<CppStyleSummary | null>(null);
   const [similarOrderIds, setSimilarOrderIds] = useState<number[] | null>(null);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const saved = loadStoredBookmarks();
+      if (saved.length > 0) setBookmarkSet(new Set(saved));
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     let active = true;

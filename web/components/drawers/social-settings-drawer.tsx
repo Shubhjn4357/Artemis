@@ -156,7 +156,9 @@ export function SocialSettingsDrawer({
           </div>
 
           <SocialHubForms
-            connectedIds={Object.keys(connections)}
+            connectedIds={Array.from(
+              new Set(Object.keys(connections).map((k) => (k === "instagram" ? "instagram-standalone" : k)))
+            )}
             initialTitle={publishDraft?.title ?? ""}
             initialVideoUrl={publishDraft?.videoUrl ?? ""}
             onConnected={() => void loadData()}

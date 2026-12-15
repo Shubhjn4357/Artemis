@@ -42,6 +42,8 @@ export async function POST(req: NextRequest) {
     });
 
     // 3. Dispatch to Python Heavy Rendering Engine (FastAPI)
+    let pyStatus = 502;
+    let pyError = "Backend worker unreachable";
     try {
       const backendBase = await resolveBackendUrl(req);
       const pyRes = await fetch(`${backendBase}/api/pipeline/start`, {
@@ -54,26 +56,38 @@ export async function POST(req: NextRequest) {
           reel_count: targetK,
           extract_shorts: body.extract_shorts !== undefined ? body.extract_shorts : true,
         }),
+        signal: AbortSignal.timeout(20_000),
       });
 
-      if (!pyRes.ok) {
-        const errorText = await pyRes.text();
-        console.warn("Python pipeline trigger returned non-200:", pyRes.status, errorText);
+      if (pyRes.ok) {
+        return NextResponse.json({
+          status: "started",
+          project_id: projectId,
+          job_id: jobId,
+          input_source: inputSource,
+          style: body.style || "hormozi",
+          extract_shorts: true,
+          reel_count: targetK,
+        });
       }
-    } catch (dispatchErr: any) {
-      console.warn("Could not immediately reach Python worker:", dispatchErr.message);
+      pyStatus = pyRes.status;
+      pyError = (await pyRes.text().catch(() => "")) || `Backend returned ${pyRes.status}`;
+    } catch (dispatchErr: unknown) {
+      pyError = dispatchErr instanceof Error ? dispatchErr.message : "Backend worker unreachable";
     }
 
-    return NextResponse.json({
-      status: "started",
-      project_id: projectId,
-      job_id: jobId,
-      input_source: inputSource,
-      style: body.style || "Hormozi",
-      extract_shorts: true,
-      reel_count: targetK,
-    });
-  } catch (err: any) {
-    return NextResponse.json({ error: "Failed to start pipeline", detail: err.message }, { status: 500 });
+    await updateProjectRecord(projectId, {
+      status: "failed",
+      progress: 0,
+      progressMessage: pyError.slice(0, 240),
+    }).catch(() => {});
+
+    return NextResponse.json(
+      { ok: false, error: pyError, project_id: projectId, job_id: jobId },
+      { status: pyStatus >= 400 ? pyStatus : 502 },
+    );
+  } catch (err: unknown) {
+    const detail = err instanceof Error ? err.message : "Unknown error";
+    return NextResponse.json({ error: "Failed to start pipeline", detail }, { status: 500 });
   }
 }

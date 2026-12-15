@@ -26,7 +26,7 @@ export function CreateFilmDrawer({
 }: CreateFilmDrawerProps) {
   const [tab, setTab] = useState<"prompt" | "source">("prompt");
   const [aspectRatio, setAspectRatio] = useState<"9:16" | "16:9">("9:16");
-  const [captionStyleId, setCaptionStyleId] = useState("hormozi");
+  const [captionStyleId, setCaptionStyleId] = useState("kinetic_yellow_pop");
   const [voices, setVoices] = useState<VoiceOption[]>([]);
   const [captions, setCaptions] = useState<CaptionStyleItem[]>([]);
 

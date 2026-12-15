@@ -17,6 +17,7 @@ interface AutopilotDrawerProps {
 
 interface AutomationEventItem {
   id?: string;
+  stage?: string;
   event_type?: string;
   message?: string;
   created_at?: string;
@@ -112,8 +113,8 @@ export function AutopilotDrawer({
         platforms: { youtube: youtubePublish, instagram: instagramPublish },
         auto_publish: youtubePublish || instagramPublish,
       };
-      const res = await backendFetch("/api/automation/configure", {
-        method: "POST",
+      const res = await backendFetch("/api/automation/config", {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -284,7 +285,7 @@ export function AutopilotDrawer({
             <ul className="max-h-44 space-y-1.5 overflow-y-auto text-xs text-[#d6d7d0]">
               {events.map((ev, idx) => (
                 <li key={ev.id ?? idx} className="flex items-start gap-2 border-b border-white/5 pb-1">
-                  <span className="shrink-0 font-mono text-[11px] text-[#ffdb86]">{ev.event_type ?? "LOG"}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-[#ffdb86]">{ev.stage ?? ev.event_type ?? "LOG"}</span>
                   <span className="flex-1">{ev.message}</span>
                 </li>
               ))}

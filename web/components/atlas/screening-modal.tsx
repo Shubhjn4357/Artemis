@@ -193,7 +193,7 @@ export function ScreeningModal({
                 aria-label={isBookmarked ? "Remove bookmark (B)" : "Bookmark style (B)"}
                 aria-pressed={isBookmarked}
                 onClick={() => onToggleBookmark(style.number)}
-                className={`absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/65 ring-1 ring-white/20 transition ${
+                className={`absolute right-3 top-3 z-20 grid h-10 w-10 place-items-center rounded-full bg-black/65 ring-1 ring-white/20 transition ${
                   isBookmarked ? "text-[#ffdb86]" : "text-white hover:text-[#ffdb86]"
                 }`}
               >

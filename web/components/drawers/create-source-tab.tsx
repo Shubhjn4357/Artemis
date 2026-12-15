@@ -32,15 +32,28 @@ export function CreateSourceTab({ aspectRatio, captionStyleId, onSuccess }: Crea
       }
       if (!inputSource) throw new Error("Provide a video URL or upload a clip");
 
+      const stylePreset =
+        captionStyleId.includes("hormozi")
+          ? "hormozi"
+          : captionStyleId.includes("cinema") || captionStyleId.includes("editorial")
+            ? "cinema"
+            : captionStyleId.includes("neon") || captionStyleId.includes("cyber")
+              ? "neon"
+              : captionStyleId.includes("minimal") || captionStyleId.includes("slate")
+                ? "minimal"
+                : "tiktok";
+
       const res = await backendFetch("/api/pipeline/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           input_source: inputSource,
-          style: captionStyleId,
+          style: stylePreset,
+          caption_style_id: captionStyleId,
           aspect: aspectRatio,
           reframe: aspectRatio === "9:16",
           include_broll: includeBroll,
+          broll_mode: includeBroll ? "hybrid" : "off",
           cut_long_pauses: cutPauses,
           extract_shorts: true,
         }),

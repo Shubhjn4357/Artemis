@@ -479,6 +479,10 @@ def produce_vertical_reel(
         if use_cpp3d:
             cpp_style = resolve_cpp_style_id(style_id_raw, prompt=request.prompt, genre=brief.genre)
             storyboard.project["cpp_style_id"] = cpp_style["style_id"]
+            auto_mode_raw = str(story_plan.get("format_type") or story_plan.get("visual_style") or "").strip().lower()
+            storyboard.project["cpp_auto_vary"] = (
+                auto_mode_raw in {"", "auto", "cpp_auto"} or auto_mode_raw.startswith("lumreels_")
+            )
             audio_out = engine_project_dir / "voiceover.wav"
             voice_res = synthesize_story_voiceover(story_plan, audio_out, [language])
             if voice_res.get("ok") and not voice_res.get("fallback") and audio_out.exists():

@@ -77,10 +77,13 @@ async def create_video_project(req: CreateProjectRequest, x_user_id: Optional[st
     store = get_video_studio_store()
     uid = _actor_id(x_user_id)
     base_cfg = req.config or VideoProductionConfig()
-    parsed_cfg, _, summary, _ = parse_chat_intent(req.prompt, base_cfg, is_revision=False)
     rec_styles = recommend_styles_for_prompt(req.prompt)
     if req.config is None:
+        parsed_cfg, _, summary, _ = parse_chat_intent(req.prompt, base_cfg, is_revision=False)
         parsed_cfg.visual_style.template_id = rec_styles[0]
+    else:
+        parsed_cfg = base_cfg.model_copy(deep=True)
+        summary = f"{parsed_cfg.aspect_ratio}, {int(parsed_cfg.duration.seconds or 30)}s, {parsed_cfg.visual_style.template_id}"
 
     proj = store.create_project(req.prompt, parsed_cfg, user_id=uid, title=req.title)
     store.add_message(proj.id, "user", req.prompt)

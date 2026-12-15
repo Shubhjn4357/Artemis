@@ -172,6 +172,8 @@ def execute_pipeline_job(params: Dict[str, Any], progress_cb: Any) -> Dict[str, 
                 pass
 
     try:
+        include_broll = params.get("include_broll")
+        resolved_broll = "off" if include_broll is False else params.get("broll_mode", "hybrid")
         res = run_studio_pipeline(
             input_source=src,
             lang=params.get("lang", "auto"),
@@ -181,7 +183,7 @@ def execute_pipeline_job(params: Dict[str, Any], progress_cb: Any) -> Dict[str, 
             aspect=params.get("aspect", "auto"),
             reframe=params.get("reframe", False),
             reframe_mode=params.get("reframe_mode", "face_track"),
-            broll_mode=params.get("broll_mode", "hybrid"),
+            broll_mode=resolved_broll,
             extract_shorts=params.get("extract_shorts", False),
             top_k=params.get("top_k", 4),
             clip_duration=params.get("clip_duration", 58.0),

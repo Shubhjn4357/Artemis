@@ -452,6 +452,7 @@ async def get_automation_status():
 
 
 @automation_router.patch("/config")
+@automation_router.post("/configure")
 async def patch_automation_config(req: ConfigPatchRequest):
     store = get_autopilot_store()
     prev = store.get_config()

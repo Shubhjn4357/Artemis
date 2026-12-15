@@ -136,7 +136,12 @@ export function LibraryDrawer({ open, onPublishItem, onClose }: LibraryDrawerPro
                             </button>
                             <button
                               type="button"
-                              onClick={() => onPublishItem(p.title, streamUrl)}
+                              onClick={() =>
+                                onPublishItem(
+                                  p.title,
+                                  streamUrl.startsWith("http") ? streamUrl : `${window.location.origin}${streamUrl}`,
+                                )
+                              }
                               className="rounded-full border border-white/15 px-2.5 py-1 text-xs text-[#dfdfe2] hover:text-[#ffdb86]"
                             >
                               <Share2 className="h-3 w-3" />

@@ -245,7 +245,9 @@ class Cpp3DEngine(BaseVideoEngine):
         cpp_dir.mkdir(parents=True, exist_ok=True)
         silent_mp4 = project_dir / "out.silent.mp4"
         explicit_raw = str(storyboard.project.get("cpp_style_id") or visual_identity.art_direction or "").strip().lower()
-        auto_vary = explicit_raw in {"", "auto", "cpp_auto"} or explicit_raw.startswith("lumreels_")
+        auto_vary = bool(storyboard.project.get("cpp_auto_vary")) or (
+            explicit_raw in {"", "auto", "cpp_auto"} or explicit_raw.startswith("lumreels_")
+        )
 
         compiled_mode = "native_cpp20_multi_scene"
         compiler_name = "cpp20"
